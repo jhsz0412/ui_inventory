@@ -6,9 +6,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createMenuItem,
   deleteMenuItem,
+  getMenuGroups,
   getMenuItems,
   updateMenuItem,
-  type MenuItemRequest,
+  type CreateMenuItemRequest,
+  type UpdateMenuItemRequest,
 } from "@/features/menu/api/menu-api";
 import { menuItemsQueryKey } from "@/features/menu/hooks/use-menu-items";
 import type { MenuItem } from "@/features/menu/types/menu-item";
@@ -17,6 +19,7 @@ import {
   type MenuItemFormValues,
 } from "@/features/menu/schemas/menu-item-schema";
 import { ApiError } from "@/services/api-error";
+import { Plus, RefreshCcw, Save } from "lucide-react";
 
 const inputClassName =
   "h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -33,11 +36,14 @@ export default function MenuItemsPage() {
   const [successMessage, setSuccessMessage] = useState("");
   const [actionError, setActionError] = useState("");
 
-  // Fetch every menu item, including inactive items.
-  // The sidebar's useMenuItems hook filters inactive items separately.
+  // Fetch menu items, including inactive items, for administration.
   const menuQuery = useQuery({
     queryKey: menuItemsQueryKey,
     queryFn: getMenuItems,
+  });
+  const groupsQuery = useQuery({
+    queryKey: ["menu-groups"],
+    queryFn: getMenuGroups,
   });
 
   const items = useMemo(() => menuQuery.data ?? [], [menuQuery.data]);
@@ -55,6 +61,7 @@ export default function MenuItemsPage() {
       return [
         item.name,
         item.label,
+        item.groupId ?? "",
         item.route ?? "",
         item.icon ?? "",
         parentName,
@@ -66,16 +73,17 @@ export default function MenuItemsPage() {
     register,
     handleSubmit,
     reset,
+    setError,
     formState: { errors, isSubmitting },
   } = useForm<MenuItemFormValues>({
     resolver: zodResolver(menuItemSchema),
     defaultValues: {
       name: "",
       label: "",
+      groupId: "",
       route: "",
       icon: "",
       parentMenuItemId: "",
-      permissionId: "",
       sortOrder: 0,
     },
   });
@@ -91,8 +99,8 @@ export default function MenuItemsPage() {
             route: selectedItem.route ?? "",
             icon: selectedItem.icon ?? "",
             parentMenuItemId: selectedItem.parentMenuItemId ?? "",
-            permissionId: selectedItem.permissionId ?? "",
             sortOrder: selectedItem.sortOrder,
+            groupId: selectedItem.groupId ?? "",
           }
         : {
             name: "",
@@ -100,8 +108,8 @@ export default function MenuItemsPage() {
             route: "",
             icon: "",
             parentMenuItemId: "",
-            permissionId: "",
             sortOrder: 0,
+            groupId: "",
           },
     );
   }, [isFormOpen, selectedItem, reset]);
@@ -119,48 +127,67 @@ export default function MenuItemsPage() {
 
   const saveMutation = useMutation({
     mutationFn: async (values: MenuItemFormValues) => {
-      const request: MenuItemRequest = {
+      const commonFields = {
         name: values.name.trim(),
         label: values.label.trim(),
         route: values.route.trim() || null,
         icon: values.icon.trim() || null,
         parentMenuItemId: values.parentMenuItemId || null,
-        permissionId: values.permissionId.trim() || null,
         sortOrder: values.sortOrder,
       };
 
       if (selectedItem) {
+        const request: UpdateMenuItemRequest = commonFields;
+
         return updateMenuItem(selectedItem.id, request);
       }
 
+      if (!values.groupId) {
+        throw new Error("Please select an access group.");
+      }
+
+      const request: CreateMenuItemRequest = {
+        ...commonFields,
+        groupId: values.groupId,
+      };
+
       return createMenuItem(request);
     },
-    onSuccess: async (_result, values) => {
-      await queryClient.invalidateQueries({ queryKey: menuItemsQueryKey });
+
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: menuItemsQueryKey,
+      });
 
       setIsFormOpen(false);
       setSelectedItem(null);
       setActionError("");
-      setSuccessMessage(
-        values.name ? "Menu item saved successfully." : "Menu item saved.",
-      );
+      setSuccessMessage("Menu item saved successfully.");
     },
+
     onError: (error) => {
       setActionError(
         error instanceof ApiError
           ? error.message
-          : "Unable to save the menu item. Please try again.",
+          : error instanceof Error
+            ? error.message
+            : "Unable to save the menu item. Please try again.",
       );
     },
   });
 
   const deleteMutation = useMutation({
     mutationFn: deleteMenuItem,
+
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: menuItemsQueryKey });
+      await queryClient.invalidateQueries({
+        queryKey: menuItemsQueryKey,
+      });
+
       setActionError("");
       setSuccessMessage("Menu item deleted successfully.");
     },
+
     onError: (error) => {
       setActionError(
         error instanceof ApiError
@@ -172,6 +199,15 @@ export default function MenuItemsPage() {
 
   const onSubmit: SubmitHandler<MenuItemFormValues> = (values) => {
     setActionError("");
+
+    if (!selectedItem && !values.groupId) {
+      setError("groupId", {
+        type: "required",
+        message: "Please select an access group.",
+      });
+      return;
+    }
+
     saveMutation.mutate(values);
   };
 
@@ -209,9 +245,10 @@ export default function MenuItemsPage() {
           <button
             type="button"
             onClick={openCreateForm}
-            className="inline-flex h-10 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90"
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90"
           >
-            + Create menu item
+            <Plus className="size-4" aria-hidden="true" />
+            Create
           </button>
 
           <button
@@ -220,6 +257,9 @@ export default function MenuItemsPage() {
             disabled={menuQuery.isFetching}
             className="inline-flex h-10 items-center justify-center rounded-md border border-border px-4 text-sm font-medium hover:bg-muted disabled:opacity-60"
           >
+            {" "}
+            <RefreshCcw className="size-4" aria-hidden="true" />
+            &nbsp;
             {menuQuery.isFetching ? "Refreshing..." : "Refresh"}
           </button>
         </div>
@@ -343,12 +383,17 @@ export default function MenuItemsPage() {
                           {item.name}
                         </p>
                       </td>
+
                       <td className="whitespace-nowrap px-4 py-3">
                         {item.route ?? "—"}
                       </td>
+
                       <td className="px-4 py-3">{item.icon ?? "—"}</td>
+
                       <td className="px-4 py-3">{parent?.label ?? "—"}</td>
+
                       <td className="px-4 py-3">{item.sortOrder}</td>
+
                       <td className="px-4 py-3">
                         <span
                           className={
@@ -360,6 +405,7 @@ export default function MenuItemsPage() {
                           {item.isActive ? "Active" : "Inactive"}
                         </span>
                       </td>
+
                       <td className="whitespace-nowrap px-4 py-3">
                         <div className="flex items-center gap-2">
                           <button
@@ -372,6 +418,7 @@ export default function MenuItemsPage() {
                           >
                             Edit
                           </button>
+
                           <button
                             type="button"
                             onClick={() => {
@@ -438,7 +485,7 @@ export default function MenuItemsPage() {
                 </span>
               </button>
             </div>
-
+            {/* Form Handler */}
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
               <div className="grid gap-5 sm:grid-cols-2">
                 <div className="space-y-2">
@@ -455,7 +502,7 @@ export default function MenuItemsPage() {
                     <p className={errorClassName}>{errors.name.message}</p>
                   )}
                 </div>
-
+                {/* Label */}
                 <div className="space-y-2">
                   <label htmlFor="menu-label" className={labelClassName}>
                     Label *
@@ -470,7 +517,69 @@ export default function MenuItemsPage() {
                     <p className={errorClassName}>{errors.label.message}</p>
                   )}
                 </div>
+                {/* Access Group */}
+                {!selectedItem && (
+                  <div className="space-y-2">
+                    <label htmlFor="menu-group" className={labelClassName}>
+                      Access Group *
+                    </label>
 
+                    <select
+                      id="menu-group"
+                      {...register("groupId")}
+                      className={inputClassName}
+                      disabled={groupsQuery.isPending || groupsQuery.isError}
+                      aria-invalid={Boolean(errors.groupId)}
+                    >
+                      <option value="">Select an access group</option>
+
+                      {(groupsQuery.data ?? [])
+                        .filter((group) => group.isActive)
+                        .map((group) => (
+                          <option key={group.id} value={group.id}>
+                            {group.name} ({group.code})
+                          </option>
+                        ))}
+                    </select>
+
+                    {groupsQuery.isPending && (
+                      <p className="text-sm text-muted-foreground">
+                        Loading access groups...
+                      </p>
+                    )}
+
+                    {groupsQuery.isError && (
+                      <div className="space-y-2">
+                        <p role="alert" className={errorClassName}>
+                          Unable to load access groups.
+                        </p>
+
+                        <button
+                          type="button"
+                          onClick={() => void groupsQuery.refetch()}
+                          className="text-sm underline"
+                        >
+                          Try again
+                        </button>
+                      </div>
+                    )}
+
+                    {groupsQuery.data?.filter((group) => group.isActive)
+                      .length === 0 &&
+                      !groupsQuery.isPending &&
+                      !groupsQuery.isError && (
+                        <p className={errorClassName}>
+                          No active groups are available. Create or activate a
+                          group first.
+                        </p>
+                      )}
+
+                    {errors.groupId && (
+                      <p className={errorClassName}>{errors.groupId.message}</p>
+                    )}
+                  </div>
+                )}
+                {/* Route */}
                 <div className="space-y-2">
                   <label htmlFor="menu-route" className={labelClassName}>
                     Route
@@ -486,7 +595,7 @@ export default function MenuItemsPage() {
                     <p className={errorClassName}>{errors.route.message}</p>
                   )}
                 </div>
-
+                {/* Icon */}
                 <div className="space-y-2">
                   <label htmlFor="menu-icon" className={labelClassName}>
                     Lucide icon name
@@ -502,7 +611,7 @@ export default function MenuItemsPage() {
                     <p className={errorClassName}>{errors.icon.message}</p>
                   )}
                 </div>
-
+                {/* Parent */}
                 <div className="space-y-2">
                   <label htmlFor="menu-parent" className={labelClassName}>
                     Parent menu
@@ -527,25 +636,7 @@ export default function MenuItemsPage() {
                     </p>
                   )}
                 </div>
-
-                <div className="space-y-2">
-                  <label htmlFor="menu-permission" className={labelClassName}>
-                    Permission ID
-                  </label>
-                  <input
-                    id="menu-permission"
-                    {...register("permissionId")}
-                    className={inputClassName}
-                    placeholder="Optional permission UUID"
-                    aria-invalid={Boolean(errors.permissionId)}
-                  />
-                  {errors.permissionId && (
-                    <p className={errorClassName}>
-                      {errors.permissionId.message}
-                    </p>
-                  )}
-                </div>
-
+                {/* Sort Order */}
                 <div className="space-y-2">
                   <label htmlFor="menu-sort-order" className={labelClassName}>
                     Sort order *
@@ -564,7 +655,7 @@ export default function MenuItemsPage() {
                   )}
                 </div>
               </div>
-
+              {/* Error Catch */}
               {saveMutation.isError && (
                 <div
                   role="alert"
@@ -575,7 +666,7 @@ export default function MenuItemsPage() {
                     : "Unable to save the menu item."}
                 </div>
               )}
-
+              {/* Save/Cancel Button */}
               <div className="flex flex-col-reverse gap-3 border-t border-border pt-4 sm:flex-row sm:justify-end">
                 <button
                   type="button"
@@ -585,6 +676,7 @@ export default function MenuItemsPage() {
                 >
                   Cancel
                 </button>
+
                 <button
                   type="submit"
                   disabled={saveMutation.isPending || isSubmitting}
@@ -594,7 +686,7 @@ export default function MenuItemsPage() {
                     ? "Saving..."
                     : selectedItem
                       ? "Save changes"
-                      : "Create menu item"}
+                      : "Save"}
                 </button>
               </div>
             </form>

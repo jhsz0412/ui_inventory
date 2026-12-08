@@ -13,13 +13,13 @@ export const menuItemSchema = z.object({
     .min(1, "Label is required.")
     .max(100, "Label must not exceed 100 characters."),
 
+  groupId: z.string(),
+
   route: z.string().trim().max(300, "Route must not exceed 300 characters."),
 
   icon: z.string().trim().max(100, "Icon name must not exceed 100 characters."),
 
   parentMenuItemId: z.string(),
-
-  permissionId: z.string(),
 
   sortOrder: z
     .number()
