@@ -57,11 +57,17 @@ export default function LoginPage() {
         </div>
 
         <div className="rounded-xl border border-border bg-card p-6 shadow-sm sm:p-8">
-          <h2 className="text-lg font-semibold">Sign in</h2>
+          <div className="mb-4 flex justify-center">
+            <img
+              src="/gsd-img.png"
+              alt="Company logo"
+              className="h-28 w-30 rounded-full object-cover"
+            />
+          </div>
+          {/* <h2 className="text-lg font-semibold">Sign in</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             Enter your account credentials to continue.
-          </p>
-
+          </p> */}
           <form
             onSubmit={handleSubmit(onSubmit)}
             className="mt-6 space-y-5"
