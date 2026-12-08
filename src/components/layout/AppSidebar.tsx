@@ -4,6 +4,7 @@ import * as LucideIcons from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Boxes, ChevronDown, Circle, X } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
+
 import { useMenuItems } from "@/features/menu/hooks/use-menu-items";
 import { buildMenuTree } from "@/features/menu/utils/menu-utils";
 import type { MenuItemNode } from "@/features/menu/types/menu-item";
@@ -85,12 +86,10 @@ export default function AppSidebar({ open, onClose }: AppSidebarProps) {
 
     const linkClassName = (isActive: boolean) => {
       if (isActive) {
-        // The currently selected menu item.
         return "flex min-w-0 flex-1 items-center gap-3 rounded-lg bg-primary px-3 py-2.5 text-sm font-medium text-primary-foreground transition-colors";
       }
 
       if (!item.route && branchActive) {
-        // Parent menu with active child.
         return "flex min-w-0 flex-1 items-center gap-3 rounded-lg bg-primary px-3 py-2.5 text-sm font-medium text-foreground transition-colors";
       }
 
@@ -98,7 +97,7 @@ export default function AppSidebar({ open, onClose }: AppSidebarProps) {
     };
 
     return (
-      <div key={item.id}>
+      <div key={item.id} style={{ paddingLeft: depth > 0 ? 12 : 0 }}>
         <div className="flex items-center gap-1">
           {item.route ? (
             <NavLink
