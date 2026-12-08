@@ -6,6 +6,7 @@ import LoginPage from "@/features/auth/pages/LoginPage";
 import ProtectedRoute from "@/app/router/ProtectedRoute";
 import InventoryItemsPage from "@/features/inventory/pages/InventoryItemsPage";
 import MenuItemsPage from "@/features/menu/pages/MenuItemsPage";
+import MenuGroupAssignmentsPage from "@/features/menu/pages/MenuGroupAssignmentsPage";
 
 export default function AppRouter() {
   return (
@@ -20,6 +21,10 @@ export default function AppRouter() {
             <Route path="inventory/items" element={<InventoryItemsPage />} />
             <Route path="inventory/categories" element={<PlaceholderPage />} />
             <Route path="inventory/warehouses" element={<PlaceholderPage />} />
+            <Route
+              path="settings/menu-groups"
+              element={<MenuGroupAssignmentsPage />}
+            />
             <Route
               path="inventory/stock-movements"
               element={<PlaceholderPage />}

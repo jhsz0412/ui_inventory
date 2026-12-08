@@ -17,15 +17,33 @@ function getErrorMessage(payload: unknown, fallback: string): string {
   }
 
   if (payload && typeof payload === "object") {
-    const error = payload as ApiProblemDetails;
+    const error = payload as ApiProblemDetails & {
+      message?: unknown;
+    };
 
-    if (error.detail) return error.detail;
-    if (error.title) return error.title;
+    if (typeof error.message === "string" && error.message.trim()) {
+      return error.message;
+    }
 
-    if (error.errors) {
-      const firstError = Object.values(error.errors).flat().find(Boolean);
+    if (typeof error.detail === "string" && error.detail.trim()) {
+      return error.detail;
+    }
 
-      if (firstError) return firstError;
+    if (typeof error.title === "string" && error.title.trim()) {
+      return error.title;
+    }
+
+    if (error.errors && typeof error.errors === "object") {
+      const firstError = Object.values(error.errors)
+        .flat()
+        .find(
+          (value): value is string =>
+            typeof value === "string" && Boolean(value.trim()),
+        );
+
+      if (firstError) {
+        return firstError;
+      }
     }
   }
 
