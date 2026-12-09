@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Bell, ChevronDown, LogOut, Menu, Search } from "lucide-react";
+import { Bell, ChevronDown, Lock, LogOut, Menu, Search } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useMenuItems } from "@/features/menu/hooks/use-menu-items";
 import {
@@ -7,6 +7,14 @@ import {
   getMenuPageTitle,
 } from "@/features/menu/utils/menu-utils";
 import { useAuth } from "@/features/auth/hooks/use-auth";
+import ChangePasswordForm from "@/features/organization/users/components/ChangePasswordForm";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 type AppHeaderProps = {
   onMenuClick: () => void;
@@ -23,6 +31,7 @@ export default function AppHeader({ onMenuClick }: AppHeaderProps) {
   const pageTitle = getMenuPageTitle(menuTree, pathname);
 
   const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   async function handleLogout() {
@@ -141,6 +150,18 @@ export default function AppHeader({ onMenuClick }: AppHeaderProps) {
                 <button
                   type="button"
                   role="menuitem"
+                  onClick={() => {
+                    setIsProfileOpen(false);
+                    setIsChangePasswordOpen(true);
+                  }}
+                  className="mt-2 flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm text-foreground hover:bg-muted"
+                >
+                  <Lock size={16} />
+                  Change password
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
                   disabled={isLoggingOut}
                   onClick={handleLogout}
                   className="mt-2 flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm text-destructive hover:bg-destructive/10 disabled:cursor-not-allowed disabled:opacity-60"
@@ -153,6 +174,30 @@ export default function AppHeader({ onMenuClick }: AppHeaderProps) {
           )}
         </div>
       </div>
+
+      {isChangePasswordOpen && (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setIsChangePasswordOpen(false);
+          }}
+        >
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle>Change password</DialogTitle>
+              <DialogDescription>
+                Update your account password. Your current password is required.
+              </DialogDescription>
+            </DialogHeader>
+            <ChangePasswordForm
+              onClose={() => setIsChangePasswordOpen(false)}
+              onSuccess={() => {
+                setIsChangePasswordOpen(false);
+              }}
+            />
+          </DialogContent>
+        </Dialog>
+      )}
     </header>
   );
 }

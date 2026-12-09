@@ -1,4 +1,40 @@
-import type { MenuItem, MenuItemNode } from "@/features/menu/types/menu-item";
+import type {
+  FlatMenuItem,
+  MenuItem,
+  MenuItemNode,
+} from "@/features/menu/types/menu-item";
+
+/**
+ * Normalizes a menu route so it can be compared with the browser pathname.
+ * Routes created through the UI may be stored without a leading slash
+ * (for example "organization/roles" instead of "/organization/roles"),
+ * and may include a trailing slash, query string, or hash.
+ */
+export function normalizeMenuRoute(route: string): string {
+  let normalized = route.trim();
+
+  if (!normalized) {
+    return "";
+  }
+
+  if (/^https?:\/\//i.test(normalized)) {
+    try {
+      normalized = new URL(normalized).pathname;
+    } catch {
+      // Keep the original value when it cannot be parsed as a URL.
+    }
+  }
+
+  normalized = normalized.split(/[?#]/, 1)[0];
+
+  if (!normalized.startsWith("/")) {
+    normalized = `/${normalized}`;
+  }
+
+  normalized = normalized.replace(/\/{2,}/g, "/");
+
+  return normalized.replace(/\/+$/, "") || "/";
+}
 
 export function buildMenuTree(items: MenuItem[]): MenuItemNode[] {
   const nodeMap = new Map<string, MenuItemNode>();
@@ -53,21 +89,82 @@ export function getMenuPageTitle(
 
   collect(menuItems);
 
+  const normalizedPathname = normalizeMenuRoute(pathname);
+
   const matchingItem = allItems
-    .filter((item) => {
-      if (!item.route) return false;
-
-      const route = item.route.replace(/\/+$/, "") || "/";
-
-      return (
-        pathname === route ||
-        (route !== "/" && pathname.startsWith(`${route}/`))
-      );
-    })
+    .map((item) => ({
+      item,
+      route: item.route ? normalizeMenuRoute(item.route) : null,
+    }))
+    .filter(
+      ({ route }) =>
+        route !== null &&
+        (normalizedPathname === route ||
+          (route !== "/" && normalizedPathname.startsWith(`${route}/`))),
+    )
     .sort((a, b) => (b.route?.length ?? 0) - (a.route?.length ?? 0))[0];
 
-  if (matchingItem) return matchingItem.label;
-  if (pathname === "/") return "Dashboard";
+  if (matchingItem) return matchingItem.item.label;
+  if (normalizedPathname === "/") return "Dashboard";
 
   return "Page";
+}
+
+function sortMenuSiblings(items: MenuItem[]): MenuItem[] {
+  return [...items].sort(
+    (a, b) => a.sortOrder - b.sortOrder || a.label.localeCompare(b.label),
+  );
+}
+
+/**
+ * Flattens a flat list of menu items into hierarchy order (parents before
+ * their children) and reports each item's depth. Unlike `buildMenuTree`,
+ * this keeps inactive items so it can be used by the administration table.
+ */
+export function flattenMenuItems(items: MenuItem[]): FlatMenuItem[] {
+  const itemsById = new Map(items.map((item) => [item.id, item]));
+  const childrenByParentId = new Map<string, MenuItem[]>();
+  const roots: MenuItem[] = [];
+
+  for (const item of items) {
+    const parentId = item.parentMenuItemId;
+
+    if (parentId && parentId !== item.id && itemsById.has(parentId)) {
+      const siblings = childrenByParentId.get(parentId) ?? [];
+      siblings.push(item);
+      childrenByParentId.set(parentId, siblings);
+    } else {
+      roots.push(item);
+    }
+  }
+
+  const flattened: FlatMenuItem[] = [];
+  const visited = new Set<string>();
+
+  function visit(item: MenuItem, depth: number) {
+    if (visited.has(item.id)) {
+      return;
+    }
+
+    visited.add(item.id);
+    flattened.push({ item, depth });
+
+    for (const child of sortMenuSiblings(
+      childrenByParentId.get(item.id) ?? [],
+    )) {
+      visit(child, depth + 1);
+    }
+  }
+
+  for (const root of sortMenuSiblings(roots)) {
+    visit(root, 0);
+  }
+
+  // Include items that are only reachable through a circular relationship so
+  // the administration table never silently drops a record.
+  for (const item of items) {
+    visit(item, 0);
+  }
+
+  return flattened;
 }

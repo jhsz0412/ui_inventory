@@ -19,10 +19,21 @@ export type UpdateMenuItemRequest = {
   icon: string | null;
   parentMenuItemId: string | null;
   sortOrder: number;
+  isActive: boolean;
 };
 
+/**
+ * Employee-visible menus used to build the sidebar.
+ */
 export function getMenuItems() {
   return apiRequest<MenuItem[]>("/api/menu-items");
+}
+
+/**
+ * Complete administrative catalog, including inactive menu items.
+ */
+export function getMenuCatalog() {
+  return apiRequest<MenuItem[]>("/api/menu-items/catalog");
 }
 
 export function getMenuItemById(id: string) {
@@ -43,13 +54,17 @@ export function updateMenuItem(id: string, request: UpdateMenuItemRequest) {
   });
 }
 
-export function deleteMenuItem(id: string) {
+/**
+ * Deactivates a menu item. The DELETE endpoint is a soft deactivate:
+ * the record remains in the database and can be reactivated by editing it.
+ */
+export function deactivateMenuItem(id: string) {
   return apiRequest<void>(`/api/menu-items/${id}`, {
     method: "DELETE",
   });
 }
 
-//Group Menu
+// Group menu assignments.
 
 export function getMenuGroups() {
   return apiRequest<MenuGroup[]>("/api/groups");

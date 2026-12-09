@@ -6,7 +6,10 @@ import { Boxes, ChevronDown, Circle, X } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 
 import { useMenuItems } from "@/features/menu/hooks/use-menu-items";
-import { buildMenuTree } from "@/features/menu/utils/menu-utils";
+import {
+  buildMenuTree,
+  normalizeMenuRoute,
+} from "@/features/menu/utils/menu-utils";
 import type { MenuItemNode } from "@/features/menu/types/menu-item";
 
 type AppSidebarProps = {
@@ -35,11 +38,13 @@ function isRouteActive(route: string | null, pathname: string): boolean {
     return false;
   }
 
-  const normalizedRoute = route.replace(/\/+$/, "") || "/";
+  const normalizedRoute = normalizeMenuRoute(route);
+  const normalizedPathname = normalizeMenuRoute(pathname);
 
   return (
-    pathname === normalizedRoute ||
-    (normalizedRoute !== "/" && pathname.startsWith(`${normalizedRoute}/`))
+    normalizedPathname === normalizedRoute ||
+    (normalizedRoute !== "/" &&
+      normalizedPathname.startsWith(`${normalizedRoute}/`))
   );
 }
 

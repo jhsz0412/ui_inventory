@@ -1,445 +1,517 @@
 import { useEffect, useMemo, useState } from "react";
-import { useForm, type SubmitHandler } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-
+import { useNavigate } from "react-router-dom";
 import {
-  createMenuItem,
-  deleteMenuItem,
-  getMenuGroups,
-  getMenuItems,
-  updateMenuItem,
-  type CreateMenuItemRequest,
-  type UpdateMenuItemRequest,
-} from "@/features/menu/api/menu-api";
-import { menuItemsQueryKey } from "@/features/menu/hooks/use-menu-items";
+  CheckCircle2,
+  CornerDownRight,
+  Eye,
+  Info,
+  LoaderCircle,
+  Menu as MenuIcon,
+  Pencil,
+  Plus,
+  Power,
+  RefreshCw,
+  RotateCcw,
+  Search,
+  Settings2,
+} from "lucide-react";
+
+import DeactivateMenuItemDialog from "@/features/menu/components/DeactivateMenuItemDialog";
+import MenuItemDetailsDialog from "@/features/menu/components/MenuItemDetailsDialog";
+import MenuItemForm from "@/features/menu/components/MenuItemForm";
+import MenuStatusBadge from "@/features/menu/components/MenuStatusBadge";
+import ReactivateMenuItemDialog from "@/features/menu/components/ReactivateMenuItemDialog";
+import { useMenuCatalog } from "@/features/menu/hooks/use-menu-items";
 import type { MenuItem } from "@/features/menu/types/menu-item";
-import {
-  menuItemSchema,
-  type MenuItemFormValues,
-} from "@/features/menu/schemas/menu-item-schema";
+import { flattenMenuItems } from "@/features/menu/utils/menu-utils";
 import { ApiError } from "@/services/api-error";
-import { Plus, RefreshCcw, Save } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
 
-const inputClassName =
-  "h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring";
+type StatusFilter = "all" | "active" | "inactive";
 
-const labelClassName = "text-sm font-medium";
-const errorClassName = "text-sm text-destructive";
+const selectClassName =
+  "h-10 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-input/30";
 
 export default function MenuItemsPage() {
-  const queryClient = useQueryClient();
+  const navigate = useNavigate();
 
   const [search, setSearch] = useState("");
-  const [isFormOpen, setIsFormOpen] = useState(false);
-  const [selectedItem, setSelectedItem] = useState<MenuItem | null>(null);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [editItem, setEditItem] = useState<MenuItem | null>(null);
+  const [detailsItemId, setDetailsItemId] = useState<string | null>(null);
+  const [deactivateItem, setDeactivateItem] = useState<MenuItem | null>(null);
+  const [reactivateItem, setReactivateItem] = useState<MenuItem | null>(null);
   const [successMessage, setSuccessMessage] = useState("");
-  const [actionError, setActionError] = useState("");
 
-  // Fetch menu items, including inactive items, for administration.
-  const menuQuery = useQuery({
-    queryKey: menuItemsQueryKey,
-    queryFn: getMenuItems,
-  });
-  const groupsQuery = useQuery({
-    queryKey: ["menu-groups"],
-    queryFn: getMenuGroups,
-  });
-
+  const menuQuery = useMenuCatalog();
   const items = useMemo(() => menuQuery.data ?? [], [menuQuery.data]);
+  const flattenedItems = useMemo(() => flattenMenuItems(items), [items]);
+
+  const activeCount = items.filter((item) => item.isActive).length;
+  const inactiveCount = items.length - activeCount;
 
   const filteredItems = useMemo(() => {
     const query = search.trim().toLowerCase();
 
-    if (!query) return items;
+    return flattenedItems.filter(({ item }) => {
+      if (statusFilter === "active" && !item.isActive) return false;
+      if (statusFilter === "inactive" && item.isActive) return false;
+      if (!query) return true;
 
-    return items.filter((item) => {
-      const parentName =
-        items.find((candidate) => candidate.id === item.parentMenuItemId)
-          ?.label ?? "";
+      const parentLabel = item.parentMenuItemId
+        ? (items.find((candidate) => candidate.id === item.parentMenuItemId)
+            ?.label ?? "")
+        : "";
 
       return [
         item.name,
         item.label,
-        item.groupId ?? "",
         item.route ?? "",
         item.icon ?? "",
-        parentName,
+        parentLabel,
       ].some((value) => value.toLowerCase().includes(query));
     });
-  }, [items, search]);
+  }, [flattenedItems, items, search, statusFilter]);
 
-  const {
-    register,
-    handleSubmit,
-    reset,
-    setError,
-    formState: { errors, isSubmitting },
-  } = useForm<MenuItemFormValues>({
-    resolver: zodResolver(menuItemSchema),
-    defaultValues: {
-      name: "",
-      label: "",
-      groupId: "",
-      route: "",
-      icon: "",
-      parentMenuItemId: "",
-      sortOrder: 0,
-    },
-  });
+  const hasFilters = search.trim() !== "" || statusFilter !== "all";
 
   useEffect(() => {
-    if (!isFormOpen) return;
-
-    reset(
-      selectedItem
-        ? {
-            name: selectedItem.name,
-            label: selectedItem.label,
-            route: selectedItem.route ?? "",
-            icon: selectedItem.icon ?? "",
-            parentMenuItemId: selectedItem.parentMenuItemId ?? "",
-            sortOrder: selectedItem.sortOrder,
-            groupId: selectedItem.groupId ?? "",
-          }
-        : {
-            name: "",
-            label: "",
-            route: "",
-            icon: "",
-            parentMenuItemId: "",
-            sortOrder: 0,
-            groupId: "",
-          },
-    );
-  }, [isFormOpen, selectedItem, reset]);
-
-  useEffect(() => {
-    if (!successMessage && !actionError) return;
+    if (!successMessage) return;
 
     const timeoutId = window.setTimeout(() => {
       setSuccessMessage("");
-      setActionError("");
     }, 4000);
 
     return () => window.clearTimeout(timeoutId);
-  }, [successMessage, actionError]);
+  }, [successMessage]);
 
-  const saveMutation = useMutation({
-    mutationFn: async (values: MenuItemFormValues) => {
-      const commonFields = {
-        name: values.name.trim(),
-        label: values.label.trim(),
-        route: values.route.trim() || null,
-        icon: values.icon.trim() || null,
-        parentMenuItemId: values.parentMenuItemId || null,
-        sortOrder: values.sortOrder,
-      };
-
-      if (selectedItem) {
-        const request: UpdateMenuItemRequest = commonFields;
-
-        return updateMenuItem(selectedItem.id, request);
-      }
-
-      if (!values.groupId) {
-        throw new Error("Please select an access group.");
-      }
-
-      const request: CreateMenuItemRequest = {
-        ...commonFields,
-        groupId: values.groupId,
-      };
-
-      return createMenuItem(request);
-    },
-
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: menuItemsQueryKey,
-      });
-
-      setIsFormOpen(false);
-      setSelectedItem(null);
-      setActionError("");
-      setSuccessMessage("Menu item saved successfully.");
-    },
-
-    onError: (error) => {
-      setActionError(
-        error instanceof ApiError
-          ? error.message
-          : error instanceof Error
-            ? error.message
-            : "Unable to save the menu item. Please try again.",
-      );
-    },
-  });
-
-  const deleteMutation = useMutation({
-    mutationFn: deleteMenuItem,
-
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: menuItemsQueryKey,
-      });
-
-      setActionError("");
-      setSuccessMessage("Menu item deleted successfully.");
-    },
-
-    onError: (error) => {
-      setActionError(
-        error instanceof ApiError
-          ? error.message
-          : "Unable to delete the menu item. Please try again.",
-      );
-    },
-  });
-
-  const onSubmit: SubmitHandler<MenuItemFormValues> = (values) => {
-    setActionError("");
-
-    if (!selectedItem && !values.groupId) {
-      setError("groupId", {
-        type: "required",
-        message: "Please select an access group.",
-      });
-      return;
-    }
-
-    saveMutation.mutate(values);
-  };
-
-  function openCreateForm() {
-    setSelectedItem(null);
-    setActionError("");
-    setIsFormOpen(true);
+  function clearFilters() {
+    setSearch("");
+    setStatusFilter("all");
   }
 
-  function openEditForm(item: MenuItem) {
-    setSelectedItem(item);
-    setActionError("");
-    setIsFormOpen(true);
+  function openCreateDialog() {
+    setIsCreateOpen(true);
   }
 
-  function closeForm() {
-    if (saveMutation.isPending || isSubmitting) return;
-
-    setIsFormOpen(false);
-    setSelectedItem(null);
+  function openEditDialog(item: MenuItem) {
+    setDetailsItemId(null);
+    setEditItem(item);
   }
+
+  function openDeactivateDialog(item: MenuItem) {
+    setDetailsItemId(null);
+    setReactivateItem(null);
+    setDeactivateItem(item);
+  }
+
+  function openReactivateDialog(item: MenuItem) {
+    setDetailsItemId(null);
+    setDeactivateItem(null);
+    setReactivateItem(item);
+  }
+
+  function handleCreated() {
+    setIsCreateOpen(false);
+    setSuccessMessage(
+      "Menu item created and assigned to the selected access group.",
+    );
+  }
+
+  function handleUpdated() {
+    setEditItem(null);
+    setSuccessMessage("Menu item updated successfully.");
+  }
+
+  function handleDeactivated(item: MenuItem) {
+    setDeactivateItem(null);
+    setSuccessMessage(
+      `Menu item "${item.label}" was deactivated. Its group assignments were preserved.`,
+    );
+  }
+
+  function handleReactivated(item: MenuItem) {
+    setReactivateItem(null);
+    setSuccessMessage(
+      `Menu item "${item.label}" was reactivated. Existing group assignments are active again.`,
+    );
+  }
+
+  const loadErrorMessage = menuQuery.isError
+    ? menuQuery.error instanceof ApiError
+      ? menuQuery.error.status === 401
+        ? "Your session has expired. Please sign in again."
+        : menuQuery.error.status === 403
+          ? "You do not have permission to view menu items."
+          : menuQuery.error.message
+      : "An unexpected error occurred."
+    : "";
 
   return (
     <section className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Menu Items</h1>
+          <p className="text-sm font-medium text-primary">SETTINGS</p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight">Menu Items</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Configure the menu labels, routes, icons, and parent items used by
-            the application sidebar.
+            Manage application navigation menus and group visibility.
           </p>
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <button
+          <Button
             type="button"
-            onClick={openCreateForm}
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90"
+            variant="outline"
+            onClick={() => navigate("/settings/menu-groups")}
+            className="h-10 px-4"
           >
-            <Plus className="size-4" aria-hidden="true" />
-            Create
-          </button>
+            <Settings2 className="size-4" aria-hidden="true" />
+            Manage group access
+          </Button>
 
-          <button
+          <Button onClick={openCreateDialog} className="h-10 px-4">
+            <Plus className="size-4" aria-hidden="true" />
+            Add menu item
+          </Button>
+
+          <Button
             type="button"
+            variant="outline"
             onClick={() => void menuQuery.refetch()}
             disabled={menuQuery.isFetching}
-            className="inline-flex h-10 items-center justify-center rounded-md border border-border px-4 text-sm font-medium hover:bg-muted disabled:opacity-60"
+            className="h-10 px-4"
           >
-            {" "}
-            <RefreshCcw className="size-4" aria-hidden="true" />
-            &nbsp;
+            <RefreshCw
+              className={cn(
+                "size-4",
+                menuQuery.isFetching && "animate-spin",
+              )}
+              aria-hidden="true"
+            />
             {menuQuery.isFetching ? "Refreshing..." : "Refresh"}
-          </button>
+          </Button>
+        </div>
+      </div>
+
+      <div className="flex gap-3 rounded-lg border border-border bg-muted/30 p-3 text-sm">
+        <Info
+          className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+          aria-hidden="true"
+        />
+        <div>
+          <p className="font-medium">Complete menu catalog</p>
+          <p className="mt-1 text-muted-foreground">
+            This catalog includes active and inactive menu items. Deactivating
+            an item does not remove its group assignments; reactivating it
+            restores visibility through those existing assignments. Use{" "}
+            <button
+              type="button"
+              onClick={() => navigate("/settings/menu-groups")}
+              className="font-medium text-primary underline-offset-4 hover:underline"
+            >
+              Menu Items by Group
+            </button>{" "}
+            to manage assignments.
+          </p>
         </div>
       </div>
 
       {successMessage && (
         <div
           role="status"
-          className="rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-400"
+          className="flex items-start gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-400"
         >
-          {successMessage}
+          <CheckCircle2
+            className="mt-0.5 size-4 shrink-0"
+            aria-hidden="true"
+          />
+          <span>{successMessage}</span>
         </div>
       )}
 
-      {actionError && (
+      {loadErrorMessage && (
         <div
           role="alert"
           className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
         >
-          {actionError}
+          {loadErrorMessage}
         </div>
       )}
 
       <div className="rounded-xl border border-border bg-card">
-        <div className="flex flex-col gap-4 border-b border-border p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 className="font-semibold">All menu items</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {menuQuery.isPending
-                ? "Loading menu items..."
-                : `${filteredItems.length} of ${items.length} menu items`}
-            </p>
-          </div>
+        <div className="border-b border-border p-4">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+            <div>
+              <h2 className="font-semibold">Menu item directory</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {menuQuery.isPending
+                  ? "Loading menu items..."
+                  : `${filteredItems.length} of ${items.length} menu items`}
+              </p>
+              {menuQuery.isSuccess && (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {activeCount} active · {inactiveCount} inactive
+                </p>
+              )}
+            </div>
 
-          <div className="w-full sm:max-w-xs">
-            <label htmlFor="menu-item-search" className="sr-only">
-              Search menu items
-            </label>
-            <input
-              id="menu-item-search"
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search name, route, parent..."
-              className={inputClassName}
-            />
+            <div className="flex w-full flex-col gap-2 sm:flex-row lg:w-auto">
+              <div className="relative flex-1 sm:min-w-64">
+                <label htmlFor="menu-item-search" className="sr-only">
+                  Search menu items
+                </label>
+                <Search
+                  className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <Input
+                  id="menu-item-search"
+                  type="search"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Search label, name, route, parent..."
+                  className="h-10 pl-9"
+                />
+              </div>
+
+              <div className="sm:w-40">
+                <Label htmlFor="menu-item-status" className="sr-only">
+                  Filter by status
+                </Label>
+                <select
+                  id="menu-item-status"
+                  value={statusFilter}
+                  onChange={(event) =>
+                    setStatusFilter(event.target.value as StatusFilter)
+                  }
+                  className={selectClassName}
+                >
+                  <option value="all">All statuses</option>
+                  <option value="active">Active</option>
+                  <option value="inactive">Inactive</option>
+                </select>
+              </div>
+            </div>
           </div>
         </div>
 
         {menuQuery.isPending ? (
           <div
             role="status"
-            className="p-10 text-center text-sm text-muted-foreground"
+            className="flex items-center justify-center gap-2 p-12 text-sm text-muted-foreground"
           >
+            <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
             Loading menu items...
           </div>
         ) : menuQuery.isError ? (
           <div className="p-8 text-center">
-            <p className="font-medium">Unable to load menu items.</p>
+            <p className="font-medium">Unable to load menu items</p>
             <p className="mt-2 text-sm text-muted-foreground">
-              {menuQuery.error instanceof Error
-                ? menuQuery.error.message
-                : "An unexpected error occurred."}
+              {loadErrorMessage}
             </p>
-            <button
+            <Button
               type="button"
+              variant="outline"
               onClick={() => void menuQuery.refetch()}
-              className="mt-4 h-9 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"
+              className="mt-4 h-10 px-4"
             >
               Try again
-            </button>
+            </Button>
           </div>
         ) : filteredItems.length === 0 ? (
-          <div className="p-10 text-center">
-            <p className="font-medium">
-              {search.trim()
-                ? "No matching menu items found."
-                : "No menu items found."}
+          <div className="flex flex-col items-center p-12 text-center">
+            <span className="flex size-11 items-center justify-center rounded-full bg-muted text-muted-foreground">
+              <MenuIcon className="size-5" aria-hidden="true" />
+            </span>
+            <p className="mt-3 font-medium">
+              {hasFilters ? "No matching menu items" : "No menu items yet"}
             </p>
-            <p className="mt-2 text-sm text-muted-foreground">
-              {search.trim()
-                ? "Try a different search term."
-                : "Menu items returned by the backend will appear here."}
+            <p className="mt-1 max-w-md text-sm text-muted-foreground">
+              {hasFilters
+                ? "Try adjusting your search or status filter."
+                : "Create your first menu item to start building navigation."}
             </p>
+            {hasFilters ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={clearFilters}
+                className="mt-4 h-10 px-4"
+              >
+                Clear filters
+              </Button>
+            ) : (
+              <Button onClick={openCreateDialog} className="mt-4 h-10 px-4">
+                <Plus className="size-4" aria-hidden="true" />
+                Add menu item
+              </Button>
+            )}
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="bg-muted/50 text-muted-foreground">
+              <thead className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
-                  {[
-                    "Label / Name",
-                    "Route",
-                    "Icon",
-                    "Parent",
-                    "Sort order",
-                    "Status",
-                    "Actions",
-                  ].map((heading) => (
-                    <th
-                      key={heading}
-                      scope="col"
-                      className="px-4 py-3 font-medium"
-                    >
-                      {heading}
-                    </th>
-                  ))}
+                  <th
+                    scope="col"
+                    className="whitespace-nowrap px-4 py-3 font-medium"
+                  >
+                    Menu item
+                  </th>
+                  <th
+                    scope="col"
+                    className="whitespace-nowrap px-4 py-3 font-medium"
+                  >
+                    Route
+                  </th>
+                  <th
+                    scope="col"
+                    className="whitespace-nowrap px-4 py-3 font-medium"
+                  >
+                    Parent
+                  </th>
+                  <th
+                    scope="col"
+                    className="whitespace-nowrap px-4 py-3 font-medium"
+                  >
+                    Sort order
+                  </th>
+                  <th
+                    scope="col"
+                    className="whitespace-nowrap px-4 py-3 font-medium"
+                  >
+                    Status
+                  </th>
+                  <th
+                    scope="col"
+                    className="whitespace-nowrap px-4 py-3 text-right font-medium"
+                  >
+                    Actions
+                  </th>
                 </tr>
               </thead>
+
               <tbody className="divide-y divide-border">
-                {filteredItems.map((item) => {
-                  const parent = items.find(
-                    (candidate) => candidate.id === item.parentMenuItemId,
-                  );
+                {filteredItems.map(({ item, depth }) => {
+                  const parentLabel = item.parentMenuItemId
+                    ? (items.find(
+                        (candidate) => candidate.id === item.parentMenuItemId,
+                      )?.label ?? "Unknown parent")
+                    : "Top-level";
 
                   return (
                     <tr key={item.id} className="hover:bg-muted/30">
                       <td className="px-4 py-3">
-                        <p className="font-medium">{item.label}</p>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          {item.name}
-                        </p>
-                      </td>
-
-                      <td className="whitespace-nowrap px-4 py-3">
-                        {item.route ?? "—"}
-                      </td>
-
-                      <td className="px-4 py-3">{item.icon ?? "—"}</td>
-
-                      <td className="px-4 py-3">{parent?.label ?? "—"}</td>
-
-                      <td className="px-4 py-3">{item.sortOrder}</td>
-
-                      <td className="px-4 py-3">
-                        <span
-                          className={
-                            item.isActive
-                              ? "inline-flex rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-400"
-                              : "inline-flex rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground"
-                          }
+                        <div
+                          className="flex items-center gap-2"
+                          style={{ paddingLeft: `${depth * 1.25}rem` }}
                         >
-                          {item.isActive ? "Active" : "Inactive"}
-                        </span>
+                          {depth > 0 && (
+                            <CornerDownRight
+                              className="size-4 shrink-0 text-muted-foreground"
+                              aria-hidden="true"
+                            />
+                          )}
+                          <div className="min-w-0">
+                            <p className="truncate font-medium">
+                              {item.label}
+                            </p>
+                            <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                              {item.name}
+                              {item.icon ? ` · ${item.icon}` : ""}
+                            </p>
+                          </div>
+                        </div>
+                      </td>
+
+                      <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
+                        {item.route ? (
+                          <span className="font-mono text-xs">
+                            {item.route}
+                          </span>
+                        ) : (
+                          <span className="text-xs">Grouping menu</span>
+                        )}
+                      </td>
+
+                      <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
+                        {parentLabel}
+                      </td>
+
+                      <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
+                        {item.sortOrder}
                       </td>
 
                       <td className="whitespace-nowrap px-4 py-3">
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => openEditForm(item)}
-                            disabled={
-                              saveMutation.isPending || deleteMutation.isPending
-                            }
-                            className="h-8 rounded-md border border-border px-3 text-sm font-medium hover:bg-muted disabled:opacity-60"
-                          >
-                            Edit
-                          </button>
+                        <MenuStatusBadge isActive={item.isActive} />
+                      </td>
 
-                          <button
+                      <td className="whitespace-nowrap px-4 py-3">
+                        <div className="flex items-center justify-end gap-1">
+                          <Button
                             type="button"
-                            onClick={() => {
-                              if (
-                                window.confirm(
-                                  `Delete menu item "${item.label}"?`,
-                                )
-                              ) {
-                                setActionError("");
-                                deleteMutation.mutate(item.id);
-                              }
-                            }}
-                            disabled={
-                              saveMutation.isPending || deleteMutation.isPending
-                            }
-                            className="h-8 rounded-md border border-destructive/40 px-3 text-sm font-medium text-destructive hover:bg-destructive/10 disabled:opacity-60"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => setDetailsItemId(item.id)}
+                            aria-label={`View details for ${item.label}`}
+                            title="View details"
+                            className="text-muted-foreground"
                           >
-                            {deleteMutation.isPending
-                              ? "Deleting..."
-                              : "Delete"}
-                          </button>
+                            <Eye className="size-4" aria-hidden="true" />
+                          </Button>
+
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => openEditDialog(item)}
+                            aria-label={`Edit ${item.label}`}
+                            title="Edit menu item"
+                            className="text-muted-foreground"
+                          >
+                            <Pencil className="size-4" aria-hidden="true" />
+                          </Button>
+
+                          {item.isActive ? (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => openDeactivateDialog(item)}
+                              aria-label={`Deactivate ${item.label}`}
+                              title="Deactivate menu item"
+                              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                            >
+                              <Power className="size-4" aria-hidden="true" />
+                            </Button>
+                          ) : (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => openReactivateDialog(item)}
+                              aria-label={`Reactivate ${item.label}`}
+                              title="Reactivate menu item"
+                              className="text-emerald-700 hover:bg-emerald-500/10 hover:text-emerald-700 dark:text-emerald-400 dark:hover:text-emerald-400"
+                            >
+                              <RotateCcw
+                                className="size-4"
+                                aria-hidden="true"
+                              />
+                            </Button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -451,247 +523,91 @@ export default function MenuItemsPage() {
         )}
       </div>
 
-      {isFormOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-          onClick={closeForm}
+      {isCreateOpen && (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setIsCreateOpen(false);
+          }}
         >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="menu-item-form-title"
-            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-border bg-card p-5 shadow-xl sm:p-6"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="mb-5 flex items-start justify-between gap-4">
-              <div>
-                <h2 id="menu-item-form-title" className="text-lg font-semibold">
-                  {selectedItem ? "Edit menu item" : "Create menu item"}
-                </h2>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Fields marked * are required. Leave route and parent empty for
-                  a top-level grouping menu.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={closeForm}
-                disabled={saveMutation.isPending || isSubmitting}
-                aria-label="Close menu item form"
-                className="inline-flex size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted"
-              >
-                <span aria-hidden="true" className="text-xl">
-                  ×
-                </span>
-              </button>
-            </div>
-            {/* Form Handler */}
-            <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
-              <div className="grid gap-5 sm:grid-cols-2">
-                <div className="space-y-2">
-                  <label htmlFor="menu-name" className={labelClassName}>
-                    Name *
-                  </label>
-                  <input
-                    id="menu-name"
-                    {...register("name")}
-                    className={inputClassName}
-                    aria-invalid={Boolean(errors.name)}
-                  />
-                  {errors.name && (
-                    <p className={errorClassName}>{errors.name.message}</p>
-                  )}
-                </div>
-                {/* Label */}
-                <div className="space-y-2">
-                  <label htmlFor="menu-label" className={labelClassName}>
-                    Label *
-                  </label>
-                  <input
-                    id="menu-label"
-                    {...register("label")}
-                    className={inputClassName}
-                    aria-invalid={Boolean(errors.label)}
-                  />
-                  {errors.label && (
-                    <p className={errorClassName}>{errors.label.message}</p>
-                  )}
-                </div>
-                {/* Access Group */}
-                {!selectedItem && (
-                  <div className="space-y-2">
-                    <label htmlFor="menu-group" className={labelClassName}>
-                      Access Group *
-                    </label>
+          <DialogContent className="max-w-2xl">
+            <DialogHeader>
+              <DialogTitle>Add menu item</DialogTitle>
+              <DialogDescription>
+                Create a navigation entry and assign it to an access group.
+                Fields marked * are required.
+              </DialogDescription>
+            </DialogHeader>
 
-                    <select
-                      id="menu-group"
-                      {...register("groupId")}
-                      className={inputClassName}
-                      disabled={groupsQuery.isPending || groupsQuery.isError}
-                      aria-invalid={Boolean(errors.groupId)}
-                    >
-                      <option value="">Select an access group</option>
+            <MenuItemForm
+              parentOptions={items}
+              onCancel={() => setIsCreateOpen(false)}
+              onSuccess={handleCreated}
+            />
+          </DialogContent>
+        </Dialog>
+      )}
 
-                      {(groupsQuery.data ?? [])
-                        .filter((group) => group.isActive)
-                        .map((group) => (
-                          <option key={group.id} value={group.id}>
-                            {group.name} ({group.code})
-                          </option>
-                        ))}
-                    </select>
+      {editItem && (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setEditItem(null);
+          }}
+        >
+          <DialogContent className="max-w-2xl">
+            <DialogHeader>
+              <DialogTitle>Edit menu item</DialogTitle>
+              <DialogDescription>
+                Update the navigation metadata and active status for this menu
+                item.
+              </DialogDescription>
+            </DialogHeader>
 
-                    {groupsQuery.isPending && (
-                      <p className="text-sm text-muted-foreground">
-                        Loading access groups...
-                      </p>
-                    )}
+            <MenuItemForm
+              key={editItem.id}
+              menuItem={editItem}
+              parentOptions={items}
+              onCancel={() => setEditItem(null)}
+              onSuccess={handleUpdated}
+            />
+          </DialogContent>
+        </Dialog>
+      )}
 
-                    {groupsQuery.isError && (
-                      <div className="space-y-2">
-                        <p role="alert" className={errorClassName}>
-                          Unable to load access groups.
-                        </p>
+      {detailsItemId && (
+        <MenuItemDetailsDialog
+          menuItemId={detailsItemId}
+          menuItems={items}
+          onClose={() => setDetailsItemId(null)}
+          onEdit={(menuItemId) => {
+            const item = items.find(
+              (candidate) => candidate.id === menuItemId,
+            );
 
-                        <button
-                          type="button"
-                          onClick={() => void groupsQuery.refetch()}
-                          className="text-sm underline"
-                        >
-                          Try again
-                        </button>
-                      </div>
-                    )}
+            if (item) {
+              openEditDialog(item);
+            } else {
+              setDetailsItemId(null);
+            }
+          }}
+        />
+      )}
 
-                    {groupsQuery.data?.filter((group) => group.isActive)
-                      .length === 0 &&
-                      !groupsQuery.isPending &&
-                      !groupsQuery.isError && (
-                        <p className={errorClassName}>
-                          No active groups are available. Create or activate a
-                          group first.
-                        </p>
-                      )}
+      {deactivateItem && (
+        <DeactivateMenuItemDialog
+          menuItem={deactivateItem}
+          onClose={() => setDeactivateItem(null)}
+          onSuccess={handleDeactivated}
+        />
+      )}
 
-                    {errors.groupId && (
-                      <p className={errorClassName}>{errors.groupId.message}</p>
-                    )}
-                  </div>
-                )}
-                {/* Route */}
-                <div className="space-y-2">
-                  <label htmlFor="menu-route" className={labelClassName}>
-                    Route
-                  </label>
-                  <input
-                    id="menu-route"
-                    {...register("route")}
-                    className={inputClassName}
-                    placeholder="/settings/menu-items"
-                    aria-invalid={Boolean(errors.route)}
-                  />
-                  {errors.route && (
-                    <p className={errorClassName}>{errors.route.message}</p>
-                  )}
-                </div>
-                {/* Icon */}
-                <div className="space-y-2">
-                  <label htmlFor="menu-icon" className={labelClassName}>
-                    Lucide icon name
-                  </label>
-                  <input
-                    id="menu-icon"
-                    {...register("icon")}
-                    className={inputClassName}
-                    placeholder="settings"
-                    aria-invalid={Boolean(errors.icon)}
-                  />
-                  {errors.icon && (
-                    <p className={errorClassName}>{errors.icon.message}</p>
-                  )}
-                </div>
-                {/* Parent */}
-                <div className="space-y-2">
-                  <label htmlFor="menu-parent" className={labelClassName}>
-                    Parent menu
-                  </label>
-                  <select
-                    id="menu-parent"
-                    {...register("parentMenuItemId")}
-                    className={inputClassName}
-                  >
-                    <option value="">No parent (top-level)</option>
-                    {items
-                      .filter((candidate) => candidate.id !== selectedItem?.id)
-                      .map((candidate) => (
-                        <option key={candidate.id} value={candidate.id}>
-                          {candidate.label}
-                        </option>
-                      ))}
-                  </select>
-                  {errors.parentMenuItemId && (
-                    <p className={errorClassName}>
-                      {errors.parentMenuItemId.message}
-                    </p>
-                  )}
-                </div>
-                {/* Sort Order */}
-                <div className="space-y-2">
-                  <label htmlFor="menu-sort-order" className={labelClassName}>
-                    Sort order *
-                  </label>
-                  <input
-                    id="menu-sort-order"
-                    type="number"
-                    min="0"
-                    step="1"
-                    {...register("sortOrder", { valueAsNumber: true })}
-                    className={inputClassName}
-                    aria-invalid={Boolean(errors.sortOrder)}
-                  />
-                  {errors.sortOrder && (
-                    <p className={errorClassName}>{errors.sortOrder.message}</p>
-                  )}
-                </div>
-              </div>
-              {/* Error Catch */}
-              {saveMutation.isError && (
-                <div
-                  role="alert"
-                  className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
-                >
-                  {saveMutation.error instanceof ApiError
-                    ? saveMutation.error.message
-                    : "Unable to save the menu item."}
-                </div>
-              )}
-              {/* Save/Cancel Button */}
-              <div className="flex flex-col-reverse gap-3 border-t border-border pt-4 sm:flex-row sm:justify-end">
-                <button
-                  type="button"
-                  onClick={closeForm}
-                  disabled={saveMutation.isPending || isSubmitting}
-                  className="h-10 rounded-md border border-border px-4 text-sm font-medium hover:bg-muted disabled:opacity-60"
-                >
-                  Cancel
-                </button>
-
-                <button
-                  type="submit"
-                  disabled={saveMutation.isPending || isSubmitting}
-                  className="h-10 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-60"
-                >
-                  {saveMutation.isPending
-                    ? "Saving..."
-                    : selectedItem
-                      ? "Save changes"
-                      : "Save"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+      {reactivateItem && (
+        <ReactivateMenuItemDialog
+          menuItem={reactivateItem}
+          onClose={() => setReactivateItem(null)}
+          onSuccess={handleReactivated}
+        />
       )}
     </section>
   );
