@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const menuItemSchema = z.object({
+const baseMenuItemFields = {
   name: z
     .string()
     .trim()
@@ -13,8 +13,6 @@ export const menuItemSchema = z.object({
     .min(1, "Label is required.")
     .max(100, "Label must not exceed 100 characters."),
 
-  groupId: z.string(),
-
   route: z.string().trim().max(300, "Route must not exceed 300 characters."),
 
   icon: z.string().trim().max(100, "Icon name must not exceed 100 characters."),
@@ -25,6 +23,18 @@ export const menuItemSchema = z.object({
     .number()
     .int("Sort order must be a whole number.")
     .min(0, "Sort order cannot be negative."),
+};
+
+export const createMenuItemSchema = z.object({
+  ...baseMenuItemFields,
+  groupId: z.string().min(1, "Please select an access group."),
+  isActive: z.boolean(),
 });
 
-export type MenuItemFormValues = z.infer<typeof menuItemSchema>;
+export const updateMenuItemSchema = z.object({
+  ...baseMenuItemFields,
+  groupId: z.string(),
+  isActive: z.boolean(),
+});
+
+export type MenuItemFormValues = z.infer<typeof createMenuItemSchema>;
