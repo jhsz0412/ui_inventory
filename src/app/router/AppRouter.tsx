@@ -14,6 +14,12 @@ import PositionsPage from "@/features/organization/positions/pages/PositionsPage
 import UsersPage from "@/features/organization/users/pages/UsersPage";
 import RolesPage from "@/features/organization/roles/pages/RolesPage";
 import PermissionsPage from "@/features/organization/permissions/pages/PermissionsPage";
+import FiscalYearsPage from "@/features/planning/pages/FiscalYearsPage";
+import PpmpsPage from "@/features/planning/pages/PpmpsPage";
+import PpmpDetailsPage from "@/features/planning/pages/PpmpDetailsPage";
+import PpmpUtilizationPage from "@/features/planning/pages/PpmpUtilizationPage";
+import RequisitionsPage from "@/features/requisitions/pages/RequisitionsPage";
+import RequisitionDetailsPage from "@/features/requisitions/pages/RequisitionDetailsPage";
 
 export default function AppRouter() {
   return (
@@ -50,7 +56,19 @@ export default function AppRouter() {
               element={<PlaceholderPage />}
             />
 
-            <Route path="requisitions" element={<PlaceholderPage />} />
+            <Route path="planning/fiscal-years" element={<FiscalYearsPage />} />
+            <Route path="planning/ppmps" element={<PpmpsPage />} />
+            <Route path="planning/ppmps/:ppmpId" element={<PpmpDetailsPage />} />
+            <Route
+              path="planning/ppmps/:ppmpId/utilization"
+              element={<PpmpUtilizationPage />}
+            />
+
+            <Route path="requisitions" element={<RequisitionsPage />} />
+            <Route
+              path="requisitions/:requisitionId"
+              element={<RequisitionDetailsPage />}
+            />
             <Route path="deliveries" element={<PlaceholderPage />} />
             <Route path="reports" element={<PlaceholderPage />} />
             <Route path="settings/menu-items" element={<MenuItemsPage />} />
