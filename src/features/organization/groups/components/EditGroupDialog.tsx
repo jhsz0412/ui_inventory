@@ -49,7 +49,7 @@ export default function EditGroupDialog({
         if (!open) onClose();
       }}
     >
-      <DialogContent className="max-w-xl">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>Edit group</DialogTitle>
           <DialogDescription>

@@ -65,7 +65,6 @@ export default function RemoveGroupMemberDialog({
       }}
     >
       <DialogContent
-        className="max-w-md"
         showCloseButton={!removeMutation.isPending}
       >
         <DialogHeader>

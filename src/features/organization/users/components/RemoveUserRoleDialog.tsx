@@ -71,7 +71,7 @@ export default function RemoveUserRoleDialog({
         }
       }}
     >
-      <DialogContent className="max-w-md" showCloseButton={!isRemoving}>
+      <DialogContent showCloseButton={!isRemoving}>
         <DialogHeader>
           <DialogTitle>Remove role assignment?</DialogTitle>
           <DialogDescription>

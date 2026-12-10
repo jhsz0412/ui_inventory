@@ -121,7 +121,7 @@ export default function EmployeeDetailsDialog({
         if (!open) onClose();
       }}
     >
-      <DialogContent className="max-w-2xl">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>Employee details</DialogTitle>
           <DialogDescription>

@@ -746,7 +746,7 @@ export default function EmployeesPage() {
             if (!open) setIsCreateOpen(false);
           }}
         >
-          <DialogContent className="max-w-3xl">
+          <DialogContent>
             <DialogHeader>
               <DialogTitle>Add employee</DialogTitle>
               <DialogDescription>

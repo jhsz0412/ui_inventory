@@ -49,7 +49,7 @@ export default function EditDepartmentDialog({
         if (!open) onClose();
       }}
     >
-      <DialogContent className="max-w-xl">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>Edit department</DialogTitle>
           <DialogDescription>

@@ -67,7 +67,6 @@ export default function GroupStatusDialog({
       }}
     >
       <DialogContent
-        className="max-w-md"
         showCloseButton={!statusMutation.isPending}
       >
         <DialogHeader>

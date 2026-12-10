@@ -443,7 +443,7 @@ export default function DepartmentsPage() {
             if (!open) setIsCreateOpen(false);
           }}
         >
-          <DialogContent className="max-w-xl">
+          <DialogContent>
             <DialogHeader>
               <DialogTitle>Add department</DialogTitle>
               <DialogDescription>

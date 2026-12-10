@@ -59,7 +59,7 @@ export default function RoleAssignedUsersDialog({
         if (!open) onClose();
       }}
     >
-      <DialogContent className="max-w-4xl">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>Assigned users</DialogTitle>
           <DialogDescription>

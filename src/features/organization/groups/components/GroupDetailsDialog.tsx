@@ -79,7 +79,7 @@ export default function GroupDetailsDialog({
         if (!open) onClose();
       }}
     >
-      <DialogContent className="max-w-xl">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>Group details</DialogTitle>
           <DialogDescription>

@@ -68,7 +68,6 @@ export default function DeactivateMenuItemDialog({
       }}
     >
       <DialogContent
-        className="max-w-md"
         showCloseButton={!deactivateMutation.isPending}
       >
         <DialogHeader>

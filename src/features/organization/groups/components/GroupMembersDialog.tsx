@@ -170,7 +170,7 @@ export default function GroupMembersDialog({
         if (!open) onClose();
       }}
     >
-      <DialogContent className="max-w-3xl">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>Group members</DialogTitle>
           <DialogDescription>

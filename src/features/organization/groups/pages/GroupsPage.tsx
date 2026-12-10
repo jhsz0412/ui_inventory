@@ -455,7 +455,7 @@ export default function GroupsPage() {
             if (!open) setIsCreateOpen(false);
           }}
         >
-          <DialogContent className="max-w-xl">
+          <DialogContent>
             <DialogHeader>
               <DialogTitle>Add group</DialogTitle>
               <DialogDescription>

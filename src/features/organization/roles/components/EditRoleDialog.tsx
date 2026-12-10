@@ -53,7 +53,7 @@ export default function EditRoleDialog({
         if (!open) onClose();
       }}
     >
-      <DialogContent className="max-w-xl">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>Edit role</DialogTitle>
           <DialogDescription>

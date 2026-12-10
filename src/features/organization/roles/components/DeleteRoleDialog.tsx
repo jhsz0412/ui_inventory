@@ -71,7 +71,6 @@ export default function DeleteRoleDialog({
       }}
     >
       <DialogContent
-        className="max-w-md"
         showCloseButton={!deleteMutation.isPending}
       >
         <DialogHeader>

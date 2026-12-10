@@ -88,7 +88,7 @@ export default function MenuItemDetailsDialog({
         if (!open) onClose();
       }}
     >
-      <DialogContent className="max-w-xl">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>Menu item details</DialogTitle>
           <DialogDescription>
