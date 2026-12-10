@@ -73,7 +73,6 @@ export default function DeletePermissionDialog({
       }}
     >
       <DialogContent
-        className="max-w-md"
         showCloseButton={!deleteMutation.isPending}
       >
         <DialogHeader>

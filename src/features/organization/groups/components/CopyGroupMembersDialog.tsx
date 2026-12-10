@@ -74,7 +74,7 @@ export default function CopyGroupMembersDialog({
         }
       }}
     >
-      <DialogContent className="max-w-md" showCloseButton={!isBusy}>
+      <DialogContent showCloseButton={!isBusy}>
         <DialogHeader>
           <DialogTitle>Copy members from another group</DialogTitle>
           <DialogDescription>

@@ -72,7 +72,7 @@ export default function PermissionDetailsDialog({
         if (!open) onClose();
       }}
     >
-      <DialogContent className="max-w-xl">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>Permission details</DialogTitle>
           <DialogDescription>

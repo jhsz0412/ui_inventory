@@ -72,7 +72,7 @@ export default function PositionDetailsDialog({
         if (!open) onClose();
       }}
     >
-      <DialogContent className="max-w-xl">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>Position details</DialogTitle>
           <DialogDescription>

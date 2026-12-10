@@ -75,7 +75,7 @@ export default function RoleDetailsDialog({
         if (!open) onClose();
       }}
     >
-      <DialogContent className="max-w-xl">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>Role details</DialogTitle>
           <DialogDescription>

@@ -677,7 +677,7 @@ export default function UsersPage() {
             if (!open) setIsCreateOpen(false);
           }}
         >
-          <DialogContent className="max-w-2xl">
+          <DialogContent>
             <DialogHeader>
               <DialogTitle>Add user</DialogTitle>
               <DialogDescription>

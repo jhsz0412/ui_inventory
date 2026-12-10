@@ -530,7 +530,7 @@ export default function MenuItemsPage() {
             if (!open) setIsCreateOpen(false);
           }}
         >
-          <DialogContent className="max-w-2xl">
+          <DialogContent>
             <DialogHeader>
               <DialogTitle>Add menu item</DialogTitle>
               <DialogDescription>
@@ -555,7 +555,7 @@ export default function MenuItemsPage() {
             if (!open) setEditItem(null);
           }}
         >
-          <DialogContent className="max-w-2xl">
+          <DialogContent>
             <DialogHeader>
               <DialogTitle>Edit menu item</DialogTitle>
               <DialogDescription>

@@ -72,7 +72,7 @@ export default function DepartmentDetailsDialog({
         if (!open) onClose();
       }}
     >
-      <DialogContent className="max-w-xl">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>Department details</DialogTitle>
           <DialogDescription>

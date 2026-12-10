@@ -314,7 +314,7 @@ export default function RolePermissionsDialog({
         }
       }}
     >
-      <DialogContent className="max-w-4xl" showCloseButton={!isSaving}>
+      <DialogContent showCloseButton={!isSaving}>
         <DialogHeader>
           <DialogTitle>Manage permissions</DialogTitle>
           <DialogDescription>

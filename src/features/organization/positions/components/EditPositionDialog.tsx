@@ -49,7 +49,7 @@ export default function EditPositionDialog({
         if (!open) onClose();
       }}
     >
-      <DialogContent className="max-w-xl">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>Edit position</DialogTitle>
           <DialogDescription>

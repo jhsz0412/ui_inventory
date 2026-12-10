@@ -53,7 +53,7 @@ export default function EditPermissionDialog({
         if (!open) onClose();
       }}
     >
-      <DialogContent className="max-w-xl">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>Edit permission</DialogTitle>
           <DialogDescription>

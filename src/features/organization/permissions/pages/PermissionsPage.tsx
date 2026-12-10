@@ -415,7 +415,7 @@ export default function PermissionsPage() {
             if (!open) setIsCreateOpen(false);
           }}
         >
-          <DialogContent className="max-w-xl">
+          <DialogContent>
             <DialogHeader>
               <DialogTitle>Add permission</DialogTitle>
               <DialogDescription>

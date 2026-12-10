@@ -437,7 +437,7 @@ export default function PositionsPage() {
             if (!open) setIsCreateOpen(false);
           }}
         >
-          <DialogContent className="max-w-xl">
+          <DialogContent>
             <DialogHeader>
               <DialogTitle>Add position</DialogTitle>
               <DialogDescription>

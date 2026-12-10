@@ -71,7 +71,6 @@ export default function EmployeeStatusDialog({
       }}
     >
       <DialogContent
-        className="max-w-md"
         showCloseButton={!statusMutation.isPending}
       >
         <DialogHeader>

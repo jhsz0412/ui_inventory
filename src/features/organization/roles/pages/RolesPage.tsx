@@ -431,7 +431,7 @@ export default function RolesPage() {
             if (!open) setIsCreateOpen(false);
           }}
         >
-          <DialogContent className="max-w-xl">
+          <DialogContent>
             <DialogHeader>
               <DialogTitle>Add role</DialogTitle>
               <DialogDescription>

@@ -59,7 +59,7 @@ export default function PermissionRolesDialog({
         if (!open) onClose();
       }}
     >
-      <DialogContent className="max-w-2xl">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>Assigned roles</DialogTitle>
           <DialogDescription>

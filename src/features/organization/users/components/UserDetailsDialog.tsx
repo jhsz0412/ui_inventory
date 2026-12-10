@@ -86,7 +86,7 @@ export default function UserDetailsDialog({
         if (!open) onClose();
       }}
     >
-      <DialogContent className="max-w-xl">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>User details</DialogTitle>
           <DialogDescription>

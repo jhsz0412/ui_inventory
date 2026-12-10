@@ -182,7 +182,7 @@ export default function AppHeader({ onMenuClick }: AppHeaderProps) {
             if (!open) setIsChangePasswordOpen(false);
           }}
         >
-          <DialogContent className="max-w-md">
+          <DialogContent>
             <DialogHeader>
               <DialogTitle>Change password</DialogTitle>
               <DialogDescription>

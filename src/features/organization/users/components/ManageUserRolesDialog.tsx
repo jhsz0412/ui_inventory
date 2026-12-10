@@ -304,7 +304,7 @@ export default function ManageUserRolesDialog({
           }
         }}
       >
-        <DialogContent className="max-w-3xl" showCloseButton={!isSaving}>
+        <DialogContent showCloseButton={!isSaving}>
           <DialogHeader>
             <DialogTitle>Manage roles</DialogTitle>
             <DialogDescription>

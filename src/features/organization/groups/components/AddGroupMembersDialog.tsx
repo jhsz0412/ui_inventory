@@ -217,7 +217,6 @@ export default function AddGroupMembersDialog({
       }}
     >
       <DialogContent
-        className="max-w-2xl"
         showCloseButton={!addMutation.isPending}
       >
         <DialogHeader>

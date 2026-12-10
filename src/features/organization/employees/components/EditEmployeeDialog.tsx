@@ -45,7 +45,7 @@ export default function EditEmployeeDialog({
         if (!open) onClose();
       }}
     >
-      <DialogContent className="max-w-3xl">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>Edit employee</DialogTitle>
           <DialogDescription>
