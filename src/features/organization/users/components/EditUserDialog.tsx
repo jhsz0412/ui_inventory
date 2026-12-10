@@ -49,7 +49,7 @@ export default function EditUserDialog({
         if (!open) onClose();
       }}
     >
-      <DialogContent className="max-w-xl">
+      <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle>Edit user</DialogTitle>
           <DialogDescription>
