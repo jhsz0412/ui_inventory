@@ -10,12 +10,16 @@ import {
   Power,
   RefreshCw,
   Search,
+  ShieldCheck,
   User as UserIcon,
   UserCheck,
   UserX,
 } from "lucide-react";
 
 import EditUserDialog from "@/features/organization/users/components/EditUserDialog";
+import ManageUserRolesDialog, {
+  type UserRolesSaveSummary,
+} from "@/features/organization/users/components/ManageUserRolesDialog";
 import UserDetailsDialog from "@/features/organization/users/components/UserDetailsDialog";
 import UserForm from "@/features/organization/users/components/UserForm";
 import UserStatusDialog from "@/features/organization/users/components/UserStatusDialog";
@@ -57,6 +61,7 @@ export default function UsersPage() {
     string | null
   >(null);
   const [statusUser, setStatusUser] = useState<UserType | null>(null);
+  const [rolesUser, setRolesUser] = useState<UserType | null>(null);
   const [successMessage, setSuccessMessage] = useState("");
 
   const detailsUserId = selectedDetailsUserId ?? linkedDetailsUserId;
@@ -157,6 +162,12 @@ export default function UsersPage() {
     setStatusUser(user);
   }
 
+  function openRolesDialog(user: UserType) {
+    closeDetailsDialog();
+    setStatusUser(null);
+    setRolesUser(user);
+  }
+
   function viewEmployeeRecord(employeeId: string) {
     navigate(
       `/organization/employees?employeeId=${encodeURIComponent(employeeId)}`,
@@ -190,6 +201,24 @@ export default function UsersPage() {
           ? "User activated. Sign-in remains blocked because the linked employee is inactive."
           : "User activated successfully."
         : "User deactivated successfully. The employee record was not changed.",
+    );
+  }
+
+  function handleRolesSaved(summary: UserRolesSaveSummary) {
+    const changes: string[] = [];
+
+    if (summary.added > 0) {
+      changes.push(`${summary.added} added`);
+    }
+
+    if (summary.removed > 0) {
+      changes.push(`${summary.removed} removed`);
+    }
+
+    setSuccessMessage(
+      `Roles for "${summary.user.userName}" saved${
+        changes.length > 0 ? ` (${changes.join(", ")})` : ""
+      }. ${summary.total} role${summary.total === 1 ? "" : "s"} assigned.`,
     );
   }
 
@@ -596,6 +625,21 @@ export default function UsersPage() {
                             type="button"
                             variant="ghost"
                             size="icon"
+                            onClick={() => openRolesDialog(user)}
+                            aria-label={`Manage roles for ${user.userName}`}
+                            title="Manage roles"
+                            className="text-muted-foreground"
+                          >
+                            <ShieldCheck
+                              className="size-4"
+                              aria-hidden="true"
+                            />
+                          </Button>
+
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
                             onClick={() => openStatusDialog(user)}
                             aria-label={
                               user.isActive
@@ -675,6 +719,14 @@ export default function UsersPage() {
           }
           onClose={() => setStatusUser(null)}
           onSuccess={handleStatusSuccess}
+        />
+      )}
+
+      {rolesUser && (
+        <ManageUserRolesDialog
+          user={rolesUser}
+          onClose={() => setRolesUser(null)}
+          onSaved={handleRolesSaved}
         />
       )}
     </section>
