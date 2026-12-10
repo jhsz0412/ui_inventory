@@ -1,5 +1,10 @@
 import { apiRequest } from "@/services/api-client";
 import type { Permission } from "@/features/organization/permissions/types/permission";
+import type { Role } from "@/features/organization/roles/types/role";
+
+export type RolePermissionIdsRequest = {
+  permissionIds: string[];
+};
 
 export function getRolePermissions(roleId: string) {
   return apiRequest<Permission[]>(
@@ -7,15 +12,28 @@ export function getRolePermissions(roleId: string) {
   );
 }
 
-export function assignPermissionToRole(
+export function replaceRolePermissions(
   roleId: string,
-  permissionId: string,
+  permissionIds: string[],
+) {
+  return apiRequest<Permission[]>(
+    `/api/identity/roles/${roleId}/permissions`,
+    {
+      method: "PUT",
+      body: { permissionIds } satisfies RolePermissionIdsRequest,
+    },
+  );
+}
+
+export function assignPermissionsToRole(
+  roleId: string,
+  permissionIds: string[],
 ) {
   return apiRequest<Permission[]>(
     `/api/identity/roles/${roleId}/permissions`,
     {
       method: "POST",
-      body: { permissionId },
+      body: { permissionIds } satisfies RolePermissionIdsRequest,
     },
   );
 }
@@ -29,5 +47,20 @@ export function removePermissionFromRole(
     {
       method: "DELETE",
     },
+  );
+}
+
+export function removeAllPermissionsFromRole(roleId: string) {
+  return apiRequest<Permission[]>(
+    `/api/identity/roles/${roleId}/permissions`,
+    {
+      method: "DELETE",
+    },
+  );
+}
+
+export function getRolesForPermission(permissionId: string) {
+  return apiRequest<Role[]>(
+    `/api/identity/permissions/${permissionId}/roles`,
   );
 }

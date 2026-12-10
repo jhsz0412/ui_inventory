@@ -8,6 +8,7 @@ import {
   Plus,
   RefreshCw,
   Search,
+  ShieldCheck,
   Trash2,
 } from "lucide-react";
 
@@ -15,6 +16,7 @@ import DeletePermissionDialog from "@/features/organization/permissions/componen
 import EditPermissionDialog from "@/features/organization/permissions/components/EditPermissionDialog";
 import PermissionDetailsDialog from "@/features/organization/permissions/components/PermissionDetailsDialog";
 import PermissionForm from "@/features/organization/permissions/components/PermissionForm";
+import PermissionRolesDialog from "@/features/organization/permissions/components/PermissionRolesDialog";
 import { usePermissions } from "@/features/organization/permissions/hooks/use-permissions";
 import type { Permission } from "@/features/organization/permissions/types/permission";
 import StatCard from "@/features/organization/shared/components/StatCard";
@@ -35,14 +37,16 @@ export default function PermissionsPage() {
   const [search, setSearch] = useState("");
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
-  const [editPermissionId, setEditPermissionId] = useState<string | null>(
+  const [editPermissionId, setEditPermissionId] = useState<string | null>(null);
+  const [detailsPermissionId, setDetailsPermissionId] = useState<string | null>(
     null,
   );
-  const [detailsPermissionId, setDetailsPermissionId] = useState<
-    string | null
-  >(null);
-  const [deletePermission, setDeletePermission] =
-    useState<Permission | null>(null);
+  const [deletePermission, setDeletePermission] = useState<Permission | null>(
+    null,
+  );
+  const [rolesPermission, setRolesPermission] = useState<Permission | null>(
+    null,
+  );
   const [successMessage, setSuccessMessage] = useState("");
 
   const permissionsQuery = usePermissions();
@@ -93,6 +97,11 @@ export default function PermissionsPage() {
     setDeletePermission(permission);
   }
 
+  function openRolesDialog(permission: Permission) {
+    setDetailsPermissionId(null);
+    setRolesPermission(permission);
+  }
+
   function clearFilters() {
     setSearch("");
   }
@@ -109,9 +118,7 @@ export default function PermissionsPage() {
 
   function handleDeleteSuccess(permission: Permission) {
     setDeletePermission(null);
-    setSuccessMessage(
-      `Permission "${permission.name}" deleted successfully.`,
-    );
+    setSuccessMessage(`Permission "${permission.name}" deleted successfully.`);
   }
 
   const loadErrorMessage = permissionsQuery.isError
@@ -170,9 +177,7 @@ export default function PermissionsPage() {
         />
         <StatCard
           label="Matching results"
-          value={
-            permissionsQuery.isSuccess ? filteredPermissions.length : "—"
-          }
+          value={permissionsQuery.isSuccess ? filteredPermissions.length : "—"}
           icon={Search}
         />
       </div>
@@ -182,10 +187,7 @@ export default function PermissionsPage() {
           role="status"
           className="flex items-start gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-400"
         >
-          <CheckCircle2
-            className="mt-0.5 size-4 shrink-0"
-            aria-hidden="true"
-          />
+          <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <span>{successMessage}</span>
         </div>
       )}
@@ -353,14 +355,24 @@ export default function PermissionsPage() {
                           type="button"
                           variant="ghost"
                           size="icon"
-                          onClick={() =>
-                            openDetailsDialog(permission.id)
-                          }
+                          onClick={() => openDetailsDialog(permission.id)}
                           aria-label={`View details for ${permission.name}`}
                           title="View details"
                           className="text-muted-foreground"
                         >
                           <Eye className="size-4" aria-hidden="true" />
+                        </Button>
+
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => openRolesDialog(permission)}
+                          aria-label={`View roles assigned to ${permission.name}`}
+                          title="View assigned roles"
+                          className="text-muted-foreground"
+                        >
+                          <ShieldCheck className="size-4" aria-hidden="true" />
                         </Button>
 
                         <Button
@@ -440,6 +452,13 @@ export default function PermissionsPage() {
           permission={deletePermission}
           onClose={() => setDeletePermission(null)}
           onSuccess={handleDeleteSuccess}
+        />
+      )}
+
+      {rolesPermission && (
+        <PermissionRolesDialog
+          permission={rolesPermission}
+          onClose={() => setRolesPermission(null)}
         />
       )}
     </section>
