@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -9,13 +9,19 @@ import {
   type CreateUserRequest,
   type UpdateUserRequest,
 } from "@/features/organization/users/api/user-api";
+import { useDepartments } from "@/features/organization/departments/hooks/use-departments";
 import { useEmployees } from "@/features/organization/employees/hooks/use-employees";
-import { usersQueryKey } from "@/features/organization/users/hooks/use-users";
+import { getEmployeeDisplayName } from "@/features/organization/employees/utils/employee-utils";
+import {
+  usersQueryKey,
+  useUsers,
+} from "@/features/organization/users/hooks/use-users";
 import {
   createUserSchema,
   updateUserSchema,
 } from "@/features/organization/users/schemas/user-schema";
 import type { User } from "@/features/organization/users/types/user";
+import StatusBadge from "@/features/organization/shared/components/StatusBadge";
 import { ApiError } from "@/services/api-error";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
@@ -72,6 +78,8 @@ export default function UserForm({
 }: UserFormProps) {
   const queryClient = useQueryClient();
   const employeesQuery = useEmployees();
+  const usersQuery = useUsers();
+  const departmentsQuery = useDepartments();
   const isEditing = Boolean(user);
 
   const schema = isEditing ? updateUserSchema : createUserSchema;
@@ -94,6 +102,7 @@ export default function UserForm({
   const {
     register,
     handleSubmit,
+    control,
     formState: { errors, isSubmitting },
   } = form;
 
@@ -152,21 +161,66 @@ export default function UserForm({
     return () => window.clearTimeout(timeoutId);
   }, [saveMutation.isError, resetSaveMutation]);
 
+  const employeesWithAccounts = useMemo(() => {
+    const accounts = new Map<string, User>();
+
+    for (const account of usersQuery.data ?? []) {
+      if (user && account.id === user.id) continue;
+
+      accounts.set(account.employeeId, account);
+    }
+
+    return accounts;
+  }, [usersQuery.data, user]);
+
   const employeeOptions = useMemo(() => {
+    const accountsLoaded = usersQuery.isSuccess;
+
     return (employeesQuery.data ?? [])
-      .filter(
-        (employee) =>
-          employee.isActive || employee.id === user?.employeeId,
-      )
+      .filter((employee) => {
+        const isCurrentlyLinked = employee.id === user?.employeeId;
+
+        if (isCurrentlyLinked) {
+          return true;
+        }
+
+        // Wait for the account list before offering candidates, so an employee
+        // who already has an account can never be selected accidentally.
+        if (!accountsLoaded) {
+          return false;
+        }
+
+        return employee.isActive && !employeesWithAccounts.has(employee.id);
+      })
       .sort((left, right) => {
         const leftName = `${left.lastName}, ${left.firstName}`;
         const rightName = `${right.lastName}, ${right.firstName}`;
         return leftName.localeCompare(rightName);
       });
-  }, [employeesQuery.data, user?.employeeId]);
+  }, [
+    employeesQuery.data,
+    employeesWithAccounts,
+    user?.employeeId,
+    usersQuery.isSuccess,
+  ]);
 
-  const optionsLoading = employeesQuery.isPending;
-  const optionsError = employeesQuery.isError;
+  const selectedEmployeeId = useWatch({
+    control,
+    name: "employeeId",
+  });
+
+  const selectedEmployee = (employeesQuery.data ?? []).find(
+    (employee) => employee.id === selectedEmployeeId,
+  );
+
+  const selectedDepartment = selectedEmployee
+    ? departmentsQuery.data?.find(
+        (department) => department.id === selectedEmployee.departmentId,
+      )
+    : undefined;
+
+  const optionsLoading = employeesQuery.isPending || usersQuery.isPending;
+  const optionsError = employeesQuery.isError || usersQuery.isError;
   const isBusy = saveMutation.isPending || isSubmitting;
 
   const employeeError = employeesQuery.isError
@@ -175,15 +229,21 @@ export default function UserForm({
       : "Unable to load employees."
     : "";
 
+  const accountError = usersQuery.isError
+    ? usersQuery.error instanceof ApiError
+      ? usersQuery.error.message
+      : "Unable to load existing user accounts."
+    : "";
+
   const formError = saveMutation.isError
     ? getErrorMessage(saveMutation.error, isEditing)
     : "";
 
   const idPrefix = isEditing ? "edit-user" : "create-user";
 
-  const hasSelectableEmployee = employeeOptions.some(
-    (employee) => employee.isActive,
-  );
+  const hasSelectableEmployee = employeeOptions.length > 0;
+
+  const hasOtherAccounts = employeesWithAccounts.size > 0;
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" noValidate>
@@ -204,7 +264,7 @@ export default function UserForm({
               id={`${idPrefix}-employee`}
               {...register("employeeId")}
               className={selectClassName}
-              disabled={optionsLoading || employeesQuery.isError}
+              disabled={optionsLoading || optionsError}
               aria-required="true"
               aria-invalid={Boolean(errors.employeeId)}
               aria-describedby={
@@ -218,17 +278,19 @@ export default function UserForm({
                 <option
                   key={employee.id}
                   value={employee.id}
-                  disabled={!employee.isActive}
+                  disabled={
+                    !employee.isActive && employee.id !== user?.employeeId
+                  }
                 >
-                  {employee.employeeNumber} —
-                  {employee.lastName}, {employee.firstName}
+                  {employee.employeeNumber} — {employee.lastName},{" "}
+                  {employee.firstName}
                   {!employee.isActive ? " (Inactive)" : ""}
                 </option>
               ))}
             </select>
-            {employeesQuery.isPending && (
+            {optionsLoading && (
               <p className="text-xs text-muted-foreground">
-                Loading employees...
+                Loading eligible employees...
               </p>
             )}
             {employeeError && (
@@ -245,18 +307,81 @@ export default function UserForm({
                 </button>
               </div>
             )}
+            {accountError && (
+              <div className="flex flex-wrap items-center gap-2">
+                <p role="alert" className={errorClassName}>
+                  {accountError}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void usersQuery.refetch()}
+                  className="text-sm font-medium text-primary hover:underline"
+                >
+                  Try again
+                </button>
+              </div>
+            )}
             <FieldError
               id={`${idPrefix}-employee-error`}
               message={errors.employeeId?.message}
             />
-            {!employeesQuery.isPending &&
-              !employeesQuery.isError &&
+            {!optionsLoading &&
+              !employeeError &&
+              !accountError &&
               !hasSelectableEmployee && (
                 <p role="alert" className={errorClassName}>
-                  No active employees are available. Activate an employee
-                  before creating a user account.
+                  No eligible employees are available. Only active employees
+                  without an existing account can be selected.
                 </p>
               )}
+            {!optionsLoading &&
+              !employeeError &&
+              !accountError &&
+              hasOtherAccounts && (
+                <p className="text-xs text-muted-foreground">
+                  Employees who already have a user account are not shown.
+                </p>
+              )}
+
+            {selectedEmployee && (
+              <div className="mt-2 rounded-lg border border-border bg-muted/30 p-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-sm font-medium">
+                    {getEmployeeDisplayName(selectedEmployee)}
+                  </p>
+                  <StatusBadge isActive={selectedEmployee.isActive} />
+                </div>
+                <dl className="mt-2 grid gap-x-4 gap-y-1 text-xs text-muted-foreground sm:grid-cols-2">
+                  <div>
+                    <dt className="sr-only">Employee number</dt>
+                    <dd>{selectedEmployee.employeeNumber}</dd>
+                  </div>
+                  <div>
+                    <dt className="sr-only">Department</dt>
+                    <dd>
+                      {selectedDepartment?.name ??
+                        (departmentsQuery.isError
+                          ? "Department unavailable"
+                          : "No department loaded")}
+                    </dd>
+                  </div>
+                  {selectedEmployee.workEmail && (
+                    <div className="sm:col-span-2">
+                      <dt className="sr-only">Work email</dt>
+                      <dd className="break-all">
+                        {selectedEmployee.workEmail}
+                      </dd>
+                    </div>
+                  )}
+                </dl>
+                {!selectedEmployee.isActive && (
+                  <p className="mt-2 rounded-md border border-amber-500/30 bg-amber-500/10 p-2 text-xs text-amber-800 dark:text-amber-300">
+                    This employee is inactive. The account can be saved, but
+                    sign-in remains blocked until the employee is reactivated.
+                  </p>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="space-y-2">
@@ -366,7 +491,9 @@ export default function UserForm({
         </Button>
         <Button
           type="submit"
-          disabled={isBusy || optionsLoading || optionsError}
+          disabled={
+            isBusy || optionsLoading || optionsError || !hasSelectableEmployee
+          }
           className="h-10 px-4"
         >
           {isBusy

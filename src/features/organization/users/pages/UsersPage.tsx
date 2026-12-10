@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
+  BriefcaseBusiness,
   CheckCircle2,
   Eye,
   LoaderCircle,
@@ -8,12 +10,16 @@ import {
   Power,
   RefreshCw,
   Search,
+  ShieldCheck,
   User as UserIcon,
   UserCheck,
   UserX,
 } from "lucide-react";
 
 import EditUserDialog from "@/features/organization/users/components/EditUserDialog";
+import ManageUserRolesDialog, {
+  type UserRolesSaveSummary,
+} from "@/features/organization/users/components/ManageUserRolesDialog";
 import UserDetailsDialog from "@/features/organization/users/components/UserDetailsDialog";
 import UserForm from "@/features/organization/users/components/UserForm";
 import UserStatusDialog from "@/features/organization/users/components/UserStatusDialog";
@@ -21,6 +27,7 @@ import { useUsers } from "@/features/organization/users/hooks/use-users";
 import { useEmployees } from "@/features/organization/employees/hooks/use-employees";
 import StatCard from "@/features/organization/shared/components/StatCard";
 import StatusBadge from "@/features/organization/shared/components/StatusBadge";
+import { AccountAccessBadge } from "@/features/organization/shared/components/AccountStatusBadge";
 import { formatDateTime } from "@/features/organization/shared/utils/date";
 import { ApiError } from "@/services/api-error";
 import { Button } from "@/components/ui/button";
@@ -41,19 +48,39 @@ const filterSelectClassName =
   "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto";
 
 export default function UsersPage() {
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const linkedDetailsUserId = searchParams.get("userId");
+
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editUserId, setEditUserId] = useState<string | null>(null);
-  const [detailsUserId, setDetailsUserId] = useState<string | null>(null);
+  const [selectedDetailsUserId, setSelectedDetailsUserId] = useState<
+    string | null
+  >(null);
   const [statusUser, setStatusUser] = useState<UserType | null>(null);
+  const [rolesUser, setRolesUser] = useState<UserType | null>(null);
   const [successMessage, setSuccessMessage] = useState("");
+
+  const detailsUserId = selectedDetailsUserId ?? linkedDetailsUserId;
 
   const usersQuery = useUsers();
   const employeesQuery = useEmployees();
 
   const users = useMemo(() => usersQuery.data ?? [], [usersQuery.data]);
+
+  const employeesById = useMemo(
+    () =>
+      new Map(
+        (employeesQuery.data ?? []).map((employee) => [
+          employee.id,
+          employee,
+        ]),
+      ),
+    [employeesQuery.data],
+  );
 
   const filteredUsers = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -71,12 +98,18 @@ export default function UsersPage() {
         return true;
       }
 
+      const employee = employeesById.get(user.employeeId);
+      const employeeText = employee
+        ? `${employee.employeeNumber} ${employee.firstName} ${employee.lastName} ${employee.middleName ?? ""}`.toLowerCase()
+        : "";
+
       return (
         user.userName.toLowerCase().includes(query) ||
-        user.email.toLowerCase().includes(query)
+        user.email.toLowerCase().includes(query) ||
+        employeeText.includes(query)
       );
     });
-  }, [users, search, statusFilter]);
+  }, [users, employeesById, search, statusFilter]);
 
   const activeCount = useMemo(
     () => users.filter((user) => user.isActive).length,
@@ -98,22 +131,47 @@ export default function UsersPage() {
   const isRefreshing =
     usersQuery.isFetching || employeesQuery.isFetching;
 
+  function clearLinkedDetailsParam() {
+    if (!searchParams.has("userId")) return;
+
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete("userId");
+    setSearchParams(nextParams, { replace: true });
+  }
+
   function openCreateDialog() {
     setIsCreateOpen(true);
   }
 
   function openDetailsDialog(userId: string) {
-    setDetailsUserId(userId);
+    setSelectedDetailsUserId(userId);
+  }
+
+  function closeDetailsDialog() {
+    setSelectedDetailsUserId(null);
+    clearLinkedDetailsParam();
   }
 
   function openEditDialog(userId: string) {
-    setDetailsUserId(null);
+    closeDetailsDialog();
     setEditUserId(userId);
   }
 
   function openStatusDialog(user: UserType) {
-    setDetailsUserId(null);
+    closeDetailsDialog();
     setStatusUser(user);
+  }
+
+  function openRolesDialog(user: UserType) {
+    closeDetailsDialog();
+    setStatusUser(null);
+    setRolesUser(user);
+  }
+
+  function viewEmployeeRecord(employeeId: string) {
+    navigate(
+      `/organization/employees?employeeId=${encodeURIComponent(employeeId)}`,
+    );
   }
 
   function clearFilters() {
@@ -132,11 +190,35 @@ export default function UsersPage() {
   }
 
   function handleStatusSuccess(isActive: boolean) {
+    const linkedEmployee = statusUser
+      ? employeesById.get(statusUser.employeeId)
+      : null;
+
     setStatusUser(null);
     setSuccessMessage(
       isActive
-        ? "User activated successfully."
-        : "User deactivated successfully.",
+        ? linkedEmployee && !linkedEmployee.isActive
+          ? "User activated. Sign-in remains blocked because the linked employee is inactive."
+          : "User activated successfully."
+        : "User deactivated successfully. The employee record was not changed.",
+    );
+  }
+
+  function handleRolesSaved(summary: UserRolesSaveSummary) {
+    const changes: string[] = [];
+
+    if (summary.added > 0) {
+      changes.push(`${summary.added} added`);
+    }
+
+    if (summary.removed > 0) {
+      changes.push(`${summary.removed} removed`);
+    }
+
+    setSuccessMessage(
+      `Roles for "${summary.user.userName}" saved${
+        changes.length > 0 ? ` (${changes.join(", ")})` : ""
+      }. ${summary.total} role${summary.total === 1 ? "" : "s"} assigned.`,
     );
   }
 
@@ -146,6 +228,18 @@ export default function UsersPage() {
         ? "You do not have permission to view users."
         : usersQuery.error.message
       : "An unexpected error occurred."
+    : "";
+
+  const employeeLookupUnavailable =
+    employeesQuery.isError && !employeesQuery.data;
+
+  const employeeLookupError = employeeLookupUnavailable
+    ? employeesQuery.error instanceof ApiError &&
+      employeesQuery.error.status === 403
+      ? "You do not have permission to view employee records, so linked employee information is hidden."
+      : employeesQuery.error instanceof ApiError
+        ? employeesQuery.error.message
+        : "Employee information could not be loaded."
     : "";
 
   return (
@@ -223,6 +317,23 @@ export default function UsersPage() {
         </div>
       )}
 
+      {employeeLookupError && (
+        <div
+          role="alert"
+          className="flex flex-col gap-3 rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-800 sm:flex-row sm:items-center sm:justify-between dark:text-amber-300"
+        >
+          <span>{employeeLookupError}</span>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => void employeesQuery.refetch()}
+            className="h-9 shrink-0 px-3"
+          >
+            Retry
+          </Button>
+        </div>
+      )}
+
       <div className="rounded-xl border border-border bg-card">
         <div className="border-b border-border p-4">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
@@ -238,7 +349,7 @@ export default function UsersPage() {
             <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
               <div className="relative">
                 <label htmlFor="user-search" className="sr-only">
-                  Search users by username or email
+                  Search users by username, email, or employee
                 </label>
                 <Search
                   className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
@@ -249,14 +360,14 @@ export default function UsersPage() {
                   type="search"
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Search username or email..."
+                  placeholder="Search username, email, or employee..."
                   className="h-10 pl-9 sm:w-64"
                 />
               </div>
 
               <div>
                 <label htmlFor="user-status-filter" className="sr-only">
-                  Filter users by status
+                  Filter users by user account status
                 </label>
                 <select
                   id="user-status-filter"
@@ -266,9 +377,9 @@ export default function UsersPage() {
                   }
                   className={filterSelectClassName}
                 >
-                  <option value="all">All statuses</option>
-                  <option value="active">Active</option>
-                  <option value="inactive">Inactive</option>
+                  <option value="all">All user statuses</option>
+                  <option value="active">Active users</option>
+                  <option value="inactive">Inactive users</option>
                 </select>
               </div>
             </div>
@@ -348,13 +459,25 @@ export default function UsersPage() {
                     scope="col"
                     className="whitespace-nowrap px-4 py-3 font-medium"
                   >
-                    Employee
+                    Linked employee
                   </th>
                   <th
                     scope="col"
                     className="whitespace-nowrap px-4 py-3 font-medium"
                   >
-                    Status
+                    User status
+                  </th>
+                  <th
+                    scope="col"
+                    className="whitespace-nowrap px-4 py-3 font-medium"
+                  >
+                    Employee status
+                  </th>
+                  <th
+                    scope="col"
+                    className="whitespace-nowrap px-4 py-3 font-medium"
+                  >
+                    Access
                   </th>
                   <th
                     scope="col"
@@ -372,100 +495,175 @@ export default function UsersPage() {
               </thead>
 
               <tbody className="divide-y divide-border">
-                {filteredUsers.map((user) => (
-                  <tr key={user.id} className="hover:bg-muted/30">
-                    <td className="whitespace-nowrap px-4 py-3 font-medium">
-                      {user.userName}
-                    </td>
+                {filteredUsers.map((user) => {
+                  const employee = employeesById.get(user.employeeId);
 
-                    <td className="px-4 py-3">
-                      <a
-                        href={`mailto:${user.email}`}
-                        className="text-primary hover:underline"
-                      >
-                        {user.email}
-                      </a>
-                    </td>
+                  return (
+                    <tr key={user.id} className="hover:bg-muted/30">
+                      <td className="whitespace-nowrap px-4 py-3 font-medium">
+                        {user.userName}
+                      </td>
 
-                    <td className="px-4 py-3 text-sm text-muted-foreground">
-                      {(() => {
-                        const employee = employeesQuery.data?.find(
-                          (e) => e.id === user.employeeId,
-                        );
-                        if (employee) {
-                          return `${employee.employeeNumber} — ${employee.lastName}, ${employee.firstName}`;
-                        }
-                        if (employeesQuery.isError) {
-                          return "Unavailable";
-                        }
-                        if (employeesQuery.isPending) {
-                          return "Loading...";
-                        }
-                        return "—";
-                      })()}
-                    </td>
-
-                    <td className="whitespace-nowrap px-4 py-3">
-                      <StatusBadge isActive={user.isActive} />
-                    </td>
-
-                    <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
-                      {formatDateTime(user.createdUtc)}
-                    </td>
-
-                    <td className="whitespace-nowrap px-4 py-3">
-                      <div className="flex items-center justify-end gap-1">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => openDetailsDialog(user.id)}
-                          aria-label={`View details for ${user.userName}`}
-                          title="View details"
-                          className="text-muted-foreground"
+                      <td className="px-4 py-3">
+                        <a
+                          href={`mailto:${user.email}`}
+                          className="text-primary hover:underline"
                         >
-                          <Eye className="size-4" aria-hidden="true" />
-                        </Button>
+                          {user.email}
+                        </a>
+                      </td>
 
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => openEditDialog(user.id)}
-                          aria-label={`Edit ${user.userName}`}
-                          title="Edit user"
-                          className="text-muted-foreground"
-                        >
-                          <Pencil className="size-4" aria-hidden="true" />
-                        </Button>
+                      <td className="px-4 py-3">
+                        {employee ? (
+                          <button
+                            type="button"
+                            onClick={() => viewEmployeeRecord(employee.id)}
+                            className="flex items-center gap-2 text-left text-primary hover:underline"
+                            title="View employee record"
+                          >
+                            <BriefcaseBusiness
+                              className="size-4 shrink-0"
+                              aria-hidden="true"
+                            />
+                            <span className="whitespace-nowrap">
+                              {employee.employeeNumber} — {employee.lastName},{" "}
+                              {employee.firstName}
+                            </span>
+                          </button>
+                        ) : employeeLookupUnavailable ? (
+                          <span className="text-sm text-muted-foreground">
+                            Unavailable
+                          </span>
+                        ) : employeesQuery.isPending ? (
+                          <span className="text-sm text-muted-foreground">
+                            Loading...
+                          </span>
+                        ) : (
+                          <span className="text-sm text-muted-foreground">
+                            —
+                          </span>
+                        )}
+                      </td>
 
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => openStatusDialog(user)}
-                          aria-label={
-                            user.isActive
-                              ? `Deactivate ${user.userName}`
-                              : `Activate ${user.userName}`
-                          }
-                          title={
-                            user.isActive
-                              ? "Deactivate user"
-                              : "Activate user"
-                          }
-                          className={
-                            user.isActive
-                              ? "text-destructive hover:bg-destructive/10 hover:text-destructive"
-                              : "text-emerald-700 hover:bg-emerald-500/10 hover:text-emerald-700 dark:text-emerald-400 dark:hover:text-emerald-400"
-                          }
-                        >
-                          <Power className="size-4" aria-hidden="true" />
-                        </Button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                      <td className="whitespace-nowrap px-4 py-3">
+                        <StatusBadge isActive={user.isActive} />
+                      </td>
+
+                      <td className="whitespace-nowrap px-4 py-3">
+                        {employee ? (
+                          <StatusBadge isActive={employee.isActive} />
+                        ) : employeeLookupUnavailable ? (
+                          <span className="text-sm text-muted-foreground">
+                            Unavailable
+                          </span>
+                        ) : employeesQuery.isPending ? (
+                          <span className="text-sm text-muted-foreground">
+                            Loading...
+                          </span>
+                        ) : (
+                          <span className="text-sm text-muted-foreground">
+                            —
+                          </span>
+                        )}
+                      </td>
+
+                      <td className="whitespace-nowrap px-4 py-3">
+                        {employee ? (
+                          <AccountAccessBadge
+                            userIsActive={user.isActive}
+                            employeeIsActive={employee.isActive}
+                          />
+                        ) : employeeLookupUnavailable ? (
+                          <span className="text-sm text-muted-foreground">
+                            Unavailable
+                          </span>
+                        ) : employeesQuery.isPending ? (
+                          <span
+                            role="status"
+                            className="text-sm text-muted-foreground"
+                          >
+                            Checking...
+                          </span>
+                        ) : (
+                          <span className="text-sm text-muted-foreground">
+                            Cannot be determined
+                          </span>
+                        )}
+                      </td>
+
+                      <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
+                        {formatDateTime(user.createdUtc)}
+                      </td>
+
+                      <td className="whitespace-nowrap px-4 py-3">
+                        <div className="flex items-center justify-end gap-1">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => openDetailsDialog(user.id)}
+                            aria-label={`View details for ${user.userName}`}
+                            title="View details"
+                            className="text-muted-foreground"
+                          >
+                            <Eye className="size-4" aria-hidden="true" />
+                          </Button>
+
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => openEditDialog(user.id)}
+                            aria-label={`Edit ${user.userName}`}
+                            title="Edit user"
+                            className="text-muted-foreground"
+                          >
+                            <Pencil className="size-4" aria-hidden="true" />
+                          </Button>
+
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => openRolesDialog(user)}
+                            aria-label={`Manage roles for ${user.userName}`}
+                            title="Manage roles"
+                            className="text-muted-foreground"
+                          >
+                            <ShieldCheck
+                              className="size-4"
+                              aria-hidden="true"
+                            />
+                          </Button>
+
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => openStatusDialog(user)}
+                            aria-label={
+                              user.isActive
+                                ? `Deactivate ${user.userName}`
+                                : `Activate ${user.userName}`
+                            }
+                            title={
+                              user.isActive
+                                ? "Deactivate user"
+                                : "Activate user"
+                            }
+                            className={
+                              user.isActive
+                                ? "text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                : "text-emerald-700 hover:bg-emerald-500/10 hover:text-emerald-700 dark:text-emerald-400 dark:hover:text-emerald-400"
+                            }
+                          >
+                            <Power className="size-4" aria-hidden="true" />
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -479,7 +677,7 @@ export default function UsersPage() {
             if (!open) setIsCreateOpen(false);
           }}
         >
-          <DialogContent className="max-w-xl">
+          <DialogContent className="max-w-2xl">
             <DialogHeader>
               <DialogTitle>Add user</DialogTitle>
               <DialogDescription>
@@ -506,17 +704,29 @@ export default function UsersPage() {
       {detailsUserId && (
         <UserDetailsDialog
           userId={detailsUserId}
-          onClose={() => setDetailsUserId(null)}
+          onClose={closeDetailsDialog}
           onEdit={openEditDialog}
           onStatusChange={openStatusDialog}
+          onViewEmployee={viewEmployeeRecord}
         />
       )}
 
       {statusUser && (
         <UserStatusDialog
           user={statusUser}
+          linkedEmployee={
+            employeesById.get(statusUser.employeeId) ?? null
+          }
           onClose={() => setStatusUser(null)}
           onSuccess={handleStatusSuccess}
+        />
+      )}
+
+      {rolesUser && (
+        <ManageUserRolesDialog
+          user={rolesUser}
+          onClose={() => setRolesUser(null)}
+          onSaved={handleRolesSaved}
         />
       )}
     </section>

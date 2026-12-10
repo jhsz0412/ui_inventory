@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   CheckCircle2,
   CircleAlert,
@@ -10,6 +11,7 @@ import {
   RefreshCw,
   Search,
   UserCheck,
+  UserRound,
   Users,
   UserX,
 } from "lucide-react";
@@ -20,14 +22,17 @@ import EmployeeForm from "@/features/organization/employees/components/EmployeeF
 import EmployeeStatusDialog from "@/features/organization/employees/components/EmployeeStatusDialog";
 import StatCard from "@/features/organization/shared/components/StatCard";
 import StatusBadge from "@/features/organization/shared/components/StatusBadge";
+import { EmployeeAccountBadge } from "@/features/organization/shared/components/AccountStatusBadge";
 import { useDepartments } from "@/features/organization/departments/hooks/use-departments";
 import { useEmployees } from "@/features/organization/employees/hooks/use-employees";
 import { usePositions } from "@/features/organization/positions/hooks/use-positions";
+import { useUsers } from "@/features/organization/users/hooks/use-users";
 import type { Employee } from "@/features/organization/employees/types/employee";
 import {
   getEmployeeInitials,
   getEmployeeListName,
 } from "@/features/organization/employees/utils/employee-utils";
+import { ApiError } from "@/services/api-error";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -45,25 +50,41 @@ const filterSelectClassName =
   "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto";
 
 export default function EmployeesPage() {
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const linkedDetailsEmployeeId = searchParams.get("employeeId");
+
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [departmentFilter, setDepartmentFilter] = useState("all");
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editEmployeeId, setEditEmployeeId] = useState<string | null>(null);
-  const [detailsEmployeeId, setDetailsEmployeeId] = useState<string | null>(
-    null,
-  );
+  const [selectedDetailsEmployeeId, setSelectedDetailsEmployeeId] = useState<
+    string | null
+  >(null);
   const [statusEmployee, setStatusEmployee] = useState<Employee | null>(null);
   const [successMessage, setSuccessMessage] = useState("");
+
+  const detailsEmployeeId =
+    selectedDetailsEmployeeId ?? linkedDetailsEmployeeId;
 
   const employeesQuery = useEmployees();
   const departmentsQuery = useDepartments();
   const positionsQuery = usePositions();
+  const usersQuery = useUsers();
 
   const employees = useMemo(
     () => employeesQuery.data ?? [],
     [employeesQuery.data],
+  );
+
+  const usersByEmployeeId = useMemo(
+    () =>
+      new Map(
+        (usersQuery.data ?? []).map((user) => [user.employeeId, user]),
+      ),
+    [usersQuery.data],
   );
 
   const departmentOptions = useMemo(() => {
@@ -159,7 +180,8 @@ export default function EmployeesPage() {
   const isRefreshing =
     employeesQuery.isFetching ||
     departmentsQuery.isFetching ||
-    positionsQuery.isFetching;
+    positionsQuery.isFetching ||
+    usersQuery.isFetching;
 
   function openCreateDialog() {
     setIsCreateOpen(true);
@@ -169,20 +191,38 @@ export default function EmployeesPage() {
     void employeesQuery.refetch();
     void departmentsQuery.refetch();
     void positionsQuery.refetch();
+    void usersQuery.refetch();
+  }
+
+  function clearLinkedDetailsParam() {
+    if (!searchParams.has("employeeId")) return;
+
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete("employeeId");
+    setSearchParams(nextParams, { replace: true });
   }
 
   function openDetailsDialog(employeeId: string) {
-    setDetailsEmployeeId(employeeId);
+    setSelectedDetailsEmployeeId(employeeId);
+  }
+
+  function closeDetailsDialog() {
+    setSelectedDetailsEmployeeId(null);
+    clearLinkedDetailsParam();
   }
 
   function openEditDialog(employeeId: string) {
-    setDetailsEmployeeId(null);
+    closeDetailsDialog();
     setEditEmployeeId(employeeId);
   }
 
   function openStatusDialog(employee: Employee) {
-    setDetailsEmployeeId(null);
+    closeDetailsDialog();
     setStatusEmployee(employee);
+  }
+
+  function viewUserAccount(userId: string) {
+    navigate(`/organization/users?userId=${encodeURIComponent(userId)}`);
   }
 
   function handleCreateSuccess() {
@@ -196,15 +236,43 @@ export default function EmployeesPage() {
   }
 
   function handleStatusSuccess(isActive: boolean) {
+    const linkedUser = statusEmployee
+      ? usersByEmployeeId.get(statusEmployee.id)
+      : null;
+
     setStatusEmployee(null);
     setSuccessMessage(
       isActive
-        ? "Employee activated successfully."
-        : "Employee deactivated successfully.",
+        ? linkedUser && !linkedUser.isActive
+          ? "Employee activated. The linked user account remains inactive, so sign-in is still blocked."
+          : "Employee activated successfully."
+        : linkedUser
+          ? linkedUser.isActive
+            ? "Employee deactivated. The linked user account can no longer sign in."
+            : "Employee deactivated. The linked user account was already inactive."
+          : "Employee deactivated successfully.",
     );
   }
 
   const lookupError = departmentsQuery.isError || positionsQuery.isError;
+
+  const accountsUnavailable = usersQuery.isError && !usersQuery.data;
+
+  const accountInfoPermissionDenied =
+    accountsUnavailable &&
+    usersQuery.error instanceof ApiError &&
+    usersQuery.error.status === 403;
+
+  const accountInfoError =
+    accountsUnavailable && !accountInfoPermissionDenied
+      ? usersQuery.error instanceof ApiError
+        ? usersQuery.error.message
+        : "User account information could not be loaded."
+      : "";
+
+  const accountInfoNotice = accountInfoPermissionDenied
+    ? "Linked user account information is hidden because your role does not include user account management."
+    : accountInfoError;
 
   return (
     <section className="space-y-6">
@@ -270,6 +338,47 @@ export default function EmployeesPage() {
             aria-hidden="true"
           />
           <span>{successMessage}</span>
+        </div>
+      )}
+
+      {accountInfoPermissionDenied && (
+        <div
+          role="status"
+          className="flex items-start gap-2 rounded-md border border-border bg-muted/40 p-3 text-sm text-muted-foreground"
+        >
+          <CircleAlert
+            className="mt-0.5 size-4 shrink-0"
+            aria-hidden="true"
+          />
+          <span>
+            Linked user account information is hidden because your role does
+            not include user account management. Employee records can still be
+            viewed and managed.
+          </span>
+        </div>
+      )}
+
+      {accountInfoError && (
+        <div
+          role="alert"
+          className="flex flex-col gap-3 rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-800 sm:flex-row sm:items-center sm:justify-between dark:text-amber-300"
+        >
+          <div className="flex items-start gap-2">
+            <CircleAlert
+              className="mt-0.5 size-4 shrink-0"
+              aria-hidden="true"
+            />
+            <span>{accountInfoError}</span>
+          </div>
+
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => void usersQuery.refetch()}
+            className="h-9 shrink-0 px-3"
+          >
+            Retry
+          </Button>
         </div>
       )}
 
@@ -470,7 +579,10 @@ export default function EmployeesPage() {
                     Contact number
                   </th>
                   <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
-                    Status
+                    Employment status
+                  </th>
+                  <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
+                    User account
                   </th>
                   <th scope="col" className="whitespace-nowrap px-4 py-3 text-right font-medium">
                     Actions
@@ -487,6 +599,7 @@ export default function EmployeesPage() {
                     ? positionNames.get(employee.positionId)
                     : undefined;
                   const displayName = getEmployeeListName(employee);
+                  const linkedUser = usersByEmployeeId.get(employee.id);
 
                   return (
                     <tr key={employee.id} className="hover:bg-muted/30">
@@ -541,6 +654,29 @@ export default function EmployeesPage() {
 
                       <td className="whitespace-nowrap px-4 py-3">
                         <StatusBadge isActive={employee.isActive} />
+                      </td>
+
+                      <td className="whitespace-nowrap px-4 py-3">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <EmployeeAccountBadge
+                            user={linkedUser}
+                            isLoading={usersQuery.isPending}
+                            isUnavailable={accountsUnavailable}
+                          />
+                          {linkedUser && !accountsUnavailable && (
+                            <button
+                              type="button"
+                              onClick={() => viewUserAccount(linkedUser.id)}
+                              className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                            >
+                              <UserRound
+                                className="size-3.5"
+                                aria-hidden="true"
+                              />
+                              View
+                            </button>
+                          )}
+                        </div>
                       </td>
 
                       <td className="whitespace-nowrap px-4 py-3">
@@ -637,15 +773,21 @@ export default function EmployeesPage() {
       {detailsEmployeeId && (
         <EmployeeDetailsDialog
           employeeId={detailsEmployeeId}
-          onClose={() => setDetailsEmployeeId(null)}
+          linkedUser={usersByEmployeeId.get(detailsEmployeeId) ?? null}
+          accountsLoading={usersQuery.isPending}
+          accountInfoError={accountInfoNotice}
+          onClose={closeDetailsDialog}
           onEdit={openEditDialog}
           onStatusChange={openStatusDialog}
+          onViewUserAccount={viewUserAccount}
         />
       )}
 
       {statusEmployee && (
         <EmployeeStatusDialog
           employee={statusEmployee}
+          linkedUser={usersByEmployeeId.get(statusEmployee.id) ?? null}
+          accountInfoUnavailable={accountsUnavailable}
           onClose={() => setStatusEmployee(null)}
           onSuccess={handleStatusSuccess}
         />

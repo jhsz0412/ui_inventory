@@ -1,15 +1,27 @@
 import type { ReactNode } from "react";
-import { CalendarDays, LoaderCircle, Mail, Phone } from "lucide-react";
+import {
+  CalendarDays,
+  LoaderCircle,
+  Mail,
+  Phone,
+  UserRound,
+} from "lucide-react";
 
 import StatusBadge from "@/features/organization/shared/components/StatusBadge";
+import {
+  AccountAccessBadge,
+  EmployeeAccountBadge,
+} from "@/features/organization/shared/components/AccountStatusBadge";
 import { useDepartments } from "@/features/organization/departments/hooks/use-departments";
 import { useEmployee } from "@/features/organization/employees/hooks/use-employees";
 import { usePositions } from "@/features/organization/positions/hooks/use-positions";
 import type { Employee } from "@/features/organization/employees/types/employee";
+import type { User } from "@/features/organization/users/types/user";
 import {
   getEmployeeDisplayName,
   getEmployeeInitials,
 } from "@/features/organization/employees/utils/employee-utils";
+import { getAccountAccessInfo } from "@/features/organization/shared/utils/account-status";
 import { formatDateTime } from "@/features/organization/shared/utils/date";
 import { ApiError } from "@/services/api-error";
 import { Button } from "@/components/ui/button";
@@ -24,9 +36,13 @@ import {
 
 type EmployeeDetailsDialogProps = {
   employeeId: string;
+  linkedUser?: User | null;
+  accountsLoading?: boolean;
+  accountInfoError?: string;
   onClose: () => void;
   onEdit: (employeeId: string) => void;
   onStatusChange: (employee: Employee) => void;
+  onViewUserAccount?: (userId: string) => void;
 };
 
 function getLoadErrorMessage(error: unknown) {
@@ -54,15 +70,22 @@ function DetailItem({ label, children }: { label: string; children: ReactNode })
 
 export default function EmployeeDetailsDialog({
   employeeId,
+  linkedUser,
+  accountsLoading = false,
+  accountInfoError = "",
   onClose,
   onEdit,
   onStatusChange,
+  onViewUserAccount,
 }: EmployeeDetailsDialogProps) {
   const employeeQuery = useEmployee(employeeId);
   const departmentsQuery = useDepartments();
   const positionsQuery = usePositions();
 
   const employee = employeeQuery.data;
+  const accountAccess = linkedUser
+    ? getAccountAccessInfo(linkedUser.isActive, employee?.isActive)
+    : null;
 
   const departmentName = departmentsQuery.data?.find(
     (department) => department.id === employee?.departmentId,
@@ -207,10 +230,83 @@ export default function EmployeeDetailsDialog({
               </DetailItem>
             </dl>
 
+            <section className="rounded-xl border border-border">
+              <header className="flex items-center justify-between gap-2 border-b border-border bg-muted/40 px-4 py-2.5">
+                <h3 className="flex items-center gap-2 text-sm font-semibold">
+                  <UserRound
+                    className="size-4 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                  User account
+                </h3>
+                {linkedUser && (
+                  <EmployeeAccountBadge user={linkedUser} />
+                )}
+              </header>
+
+              <div className="p-4">
+                {accountsLoading ? (
+                  <p
+                    role="status"
+                    className="flex items-center gap-2 text-sm text-muted-foreground"
+                  >
+                    <LoaderCircle
+                      className="size-4 animate-spin"
+                      aria-hidden="true"
+                    />
+                    Checking for a linked user account...
+                  </p>
+                ) : accountInfoError ? (
+                  <p className="text-sm text-muted-foreground">
+                    {accountInfoError}
+                  </p>
+                ) : linkedUser ? (
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-medium">{linkedUser.userName}</p>
+                      <AccountAccessBadge
+                        userIsActive={linkedUser.isActive}
+                        employeeIsActive={employee.isActive}
+                      />
+                    </div>
+                    <p className="text-sm text-muted-foreground">
+                      {linkedUser.email}
+                    </p>
+                    <p className="text-xs leading-5 text-muted-foreground">
+                      {accountAccess?.description}
+                    </p>
+                    {onViewUserAccount && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => onViewUserAccount(linkedUser.id)}
+                        className="h-9 px-3"
+                      >
+                        <UserRound
+                          className="size-4"
+                          aria-hidden="true"
+                        />
+                        View user account
+                      </Button>
+                    )}
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <EmployeeAccountBadge user={null} />
+                    <p className="text-sm text-muted-foreground">
+                      This employee does not have a linked user account. Account
+                      creation is managed separately from the Users screen.
+                    </p>
+                  </div>
+                )}
+              </div>
+            </section>
+
             <div className="rounded-lg border border-border bg-background p-3 text-xs leading-5 text-muted-foreground">
               Employee records and login accounts are separate. Creating or
               activating an employee does not create or reactivate a user
-              account.
+              account, and employee status changes do not alter user roles or
+              permissions.
             </div>
 
             <DialogFooter>

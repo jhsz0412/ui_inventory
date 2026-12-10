@@ -10,13 +10,17 @@ import {
   Search,
   ShieldCheck,
   Trash2,
+  Users,
 } from "lucide-react";
 
 import DeleteRoleDialog from "@/features/organization/roles/components/DeleteRoleDialog";
 import EditRoleDialog from "@/features/organization/roles/components/EditRoleDialog";
+import RoleAssignedUsersDialog from "@/features/organization/roles/components/RoleAssignedUsersDialog";
 import RoleDetailsDialog from "@/features/organization/roles/components/RoleDetailsDialog";
 import RoleForm from "@/features/organization/roles/components/RoleForm";
-import RolePermissionsDialog from "@/features/organization/roles/components/RolePermissionsDialog";
+import RolePermissionsDialog, {
+  type RolePermissionsSaveSummary,
+} from "@/features/organization/roles/components/RolePermissionsDialog";
 import { useRoles } from "@/features/organization/roles/hooks/use-roles";
 import type { Role } from "@/features/organization/roles/types/role";
 import StatCard from "@/features/organization/shared/components/StatCard";
@@ -41,6 +45,7 @@ export default function RolesPage() {
   const [detailsRoleId, setDetailsRoleId] = useState<string | null>(null);
   const [deleteRole, setDeleteRole] = useState<Role | null>(null);
   const [permissionsRole, setPermissionsRole] = useState<Role | null>(null);
+  const [assignedUsersRole, setAssignedUsersRole] = useState<Role | null>(null);
   const [successMessage, setSuccessMessage] = useState("");
 
   const rolesQuery = useRoles();
@@ -89,6 +94,11 @@ export default function RolesPage() {
     setPermissionsRole(role);
   }
 
+  function openAssignedUsersDialog(role: Role) {
+    setDetailsRoleId(null);
+    setAssignedUsersRole(role);
+  }
+
   function clearFilters() {
     setSearch("");
   }
@@ -106,6 +116,24 @@ export default function RolesPage() {
   function handleDeleteSuccess(role: Role) {
     setDeleteRole(null);
     setSuccessMessage(`Role "${role.name}" deleted successfully.`);
+  }
+
+  function handlePermissionsSaved(summary: RolePermissionsSaveSummary) {
+    const changes: string[] = [];
+
+    if (summary.added > 0) {
+      changes.push(`${summary.added} added`);
+    }
+
+    if (summary.removed > 0) {
+      changes.push(`${summary.removed} removed`);
+    }
+
+    setSuccessMessage(
+      `Permissions for role "${summary.role.name}" saved${
+        changes.length > 0 ? ` (${changes.join(", ")})` : ""
+      }. ${summary.total} permission${summary.total === 1 ? "" : "s"} assigned.`,
+    );
   }
 
   const loadErrorMessage = rolesQuery.isError
@@ -367,6 +395,18 @@ export default function RolesPage() {
                           type="button"
                           variant="ghost"
                           size="icon"
+                          onClick={() => openAssignedUsersDialog(role)}
+                          aria-label={`View assigned users for ${role.name}`}
+                          title="View assigned users"
+                          className="text-muted-foreground"
+                        >
+                          <Users className="size-4" aria-hidden="true" />
+                        </Button>
+
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
                           onClick={() => openDeleteDialog(role)}
                           aria-label={`Delete ${role.name}`}
                           title="Delete role"
@@ -436,6 +476,14 @@ export default function RolesPage() {
         <RolePermissionsDialog
           role={permissionsRole}
           onClose={() => setPermissionsRole(null)}
+          onSaved={handlePermissionsSaved}
+        />
+      )}
+
+      {assignedUsersRole && (
+        <RoleAssignedUsersDialog
+          role={assignedUsersRole}
+          onClose={() => setAssignedUsersRole(null)}
         />
       )}
     </section>

@@ -1,10 +1,17 @@
 import type { ReactNode } from "react";
-import { CalendarDays, LoaderCircle, User as UserIcon } from "lucide-react";
+import {
+  BriefcaseBusiness,
+  CalendarDays,
+  LoaderCircle,
+  User as UserIcon,
+} from "lucide-react";
 
 import { useUser } from "@/features/organization/users/hooks/use-users";
 import { useEmployees } from "@/features/organization/employees/hooks/use-employees";
 import type { User as UserType } from "@/features/organization/users/types/user";
 import StatusBadge from "@/features/organization/shared/components/StatusBadge";
+import { AccountAccessBadge } from "@/features/organization/shared/components/AccountStatusBadge";
+import { getAccountAccessInfo } from "@/features/organization/shared/utils/account-status";
 import { formatDateTime } from "@/features/organization/shared/utils/date";
 import { ApiError } from "@/services/api-error";
 import { Button } from "@/components/ui/button";
@@ -22,6 +29,7 @@ type UserDetailsDialogProps = {
   onClose: () => void;
   onEdit: (userId: string) => void;
   onStatusChange: (user: UserType) => void;
+  onViewEmployee?: (employeeId: string) => void;
 };
 
 function getLoadErrorMessage(error: unknown) {
@@ -56,15 +64,20 @@ export default function UserDetailsDialog({
   onClose,
   onEdit,
   onStatusChange,
+  onViewEmployee,
 }: UserDetailsDialogProps) {
   const userQuery = useUser(userId);
   const employeesQuery = useEmployees();
 
   const user = userQuery.data;
 
-  const employeeName = employeesQuery.data?.find(
-    (employee) => employee.id === user?.employeeId,
+  const employee = employeesQuery.data?.find(
+    (candidate) => candidate.id === user?.employeeId,
   );
+
+  const accountAccess = user
+    ? getAccountAccessInfo(user.isActive, employee?.isActive)
+    : null;
 
   return (
     <Dialog
@@ -135,17 +148,64 @@ export default function UserDetailsDialog({
             <dl className="grid gap-3 sm:grid-cols-2">
               <DetailItem label="Username">{user.userName}</DetailItem>
               <DetailItem label="Email">{user.email}</DetailItem>
-              <DetailItem label="Employee">
-                {employeeName
-                  ? `${employeeName.employeeNumber} — ${employeeName.lastName}, ${employeeName.firstName}`
-                  : employeesQuery.isError
-                    ? "Unavailable"
-                    : employeesQuery.isPending
-                      ? "Loading..."
-                      : "—"}
-              </DetailItem>
-              <DetailItem label="Status">
+              <DetailItem label="User status">
                 <StatusBadge isActive={user.isActive} />
+              </DetailItem>
+              <DetailItem label="Linked employee">
+                {employee ? (
+                  <button
+                    type="button"
+                    onClick={() => onViewEmployee?.(employee.id)}
+                    disabled={!onViewEmployee}
+                    className="inline-flex items-center gap-2 text-left text-primary hover:underline disabled:cursor-default disabled:text-foreground disabled:no-underline"
+                    title="View employee record"
+                  >
+                    <BriefcaseBusiness
+                      className="size-4 shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span>
+                      {employee.employeeNumber} — {employee.lastName},{" "}
+                      {employee.firstName}
+                    </span>
+                  </button>
+                ) : employeesQuery.isError ? (
+                  "Unavailable"
+                ) : employeesQuery.isPending ? (
+                  "Loading..."
+                ) : (
+                  "—"
+                )}
+              </DetailItem>
+              <DetailItem label="Employee status">
+                {employee ? (
+                  <StatusBadge isActive={employee.isActive} />
+                ) : employeesQuery.isError ? (
+                  "Unavailable"
+                ) : employeesQuery.isPending ? (
+                  "Loading..."
+                ) : (
+                  "—"
+                )}
+              </DetailItem>
+              <DetailItem label="Sign-in access">
+                {employee ? (
+                  <div className="space-y-1">
+                    <AccountAccessBadge
+                      userIsActive={user.isActive}
+                      employeeIsActive={employee.isActive}
+                    />
+                    <p className="text-xs font-normal leading-5 text-muted-foreground">
+                      {accountAccess?.description}
+                    </p>
+                  </div>
+                ) : employeesQuery.isError ? (
+                  "Unavailable"
+                ) : employeesQuery.isPending ? (
+                  "Loading..."
+                ) : (
+                  "Cannot be determined"
+                )}
               </DetailItem>
               <DetailItem label="Date created">
                 <span className="inline-flex items-center gap-2">
@@ -158,6 +218,13 @@ export default function UserDetailsDialog({
               </DetailItem>
             </dl>
 
+            <div className="rounded-lg border border-border bg-muted/20 p-3 text-xs leading-5 text-muted-foreground">
+              Login eligibility depends on both records. This account can sign in
+              only when the user account and the linked employee record are both
+              active. Activating or deactivating one record does not change the
+              status of the other.
+            </div>
+
             <DialogFooter>
               <Button
                 type="button"
@@ -167,6 +234,20 @@ export default function UserDetailsDialog({
               >
                 Close
               </Button>
+              {employee && onViewEmployee && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => onViewEmployee(employee.id)}
+                  className="h-10 px-4"
+                >
+                  <BriefcaseBusiness
+                    className="size-4"
+                    aria-hidden="true"
+                  />
+                  View employee
+                </Button>
+              )}
               <Button
                 type="button"
                 variant={user.isActive ? "destructive" : "default"}
