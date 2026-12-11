@@ -22,4 +22,8 @@ export const INVENTORY_PERMISSIONS = {
   storageLocationsUpdate: "inventory.storage-locations.update",
   storageLocationsManage: "inventory.storage-locations.manage",
   storageLocationsDelete: "inventory.storage-locations.delete",
+  stockRead: "inventory.stock.read",
+  stockReceive: "inventory.stock.receive",
+  stockIssue: "inventory.stock.issue",
+  stockAdjust: "inventory.stock.adjust",
 } as const;

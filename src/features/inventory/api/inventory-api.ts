@@ -4,6 +4,12 @@ import type { InventoryCategory } from "@/features/inventory/types/inventory-cat
 import type { UnitOfMeasure } from "@/features/inventory/types/unit-of-measure";
 import type { Warehouse } from "@/features/inventory/types/warehouse";
 import type { StorageLocation } from "@/features/inventory/types/storage-location";
+import type {
+  InventoryStockBalance,
+  InventoryStockBalanceSummary,
+  InventoryStockStatus,
+  InventoryStockTransaction,
+} from "@/features/inventory/types/inventory-stock";
 
 export function getInventoryItems() {
   return apiRequest<InventoryItem[]>("/api/inventory/items");
@@ -293,4 +299,85 @@ export function deleteStorageLocation(id: string) {
   return apiRequest<void>(`/api/inventory/storage-locations/${id}`, {
     method: "DELETE",
   });
+}
+
+type InventoryStockSummariesParams = {
+  inventoryItemId?: string;
+  status?: InventoryStockStatus;
+};
+
+export function getInventoryStockSummaries(
+  params: InventoryStockSummariesParams = {},
+) {
+  const searchParams = new URLSearchParams();
+
+  if (params.inventoryItemId) {
+    searchParams.set("inventoryItemId", params.inventoryItemId);
+  }
+
+  if (params.status) {
+    searchParams.set("status", params.status);
+  }
+
+  const query = searchParams.toString();
+
+  return apiRequest<InventoryStockBalanceSummary[]>(
+    `/api/inventory/stock${query ? `?${query}` : ""}`,
+  );
+}
+
+export function getInventoryStockBalance(inventoryItemId: string) {
+  return apiRequest<InventoryStockBalance>(
+    `/api/inventory/stock/${inventoryItemId}`,
+  );
+}
+
+export function receiveInventoryStock(
+  inventoryItemId: string,
+  quantity: number,
+) {
+  return apiRequest<InventoryStockBalance>(
+    `/api/inventory/stock/${inventoryItemId}/receive`,
+    {
+      method: "POST",
+      body: { quantity },
+    },
+  );
+}
+
+export function issueInventoryStock(
+  inventoryItemId: string,
+  quantity: number,
+) {
+  return apiRequest<InventoryStockBalance>(
+    `/api/inventory/stock/${inventoryItemId}/issue`,
+    {
+      method: "POST",
+      body: { quantity },
+    },
+  );
+}
+
+export type AdjustInventoryStockRequest = {
+  newQuantity: number;
+  remarks: string;
+};
+
+export function adjustInventoryStock(
+  inventoryItemId: string,
+  request: AdjustInventoryStockRequest,
+) {
+  return apiRequest<InventoryStockBalance>(
+    `/api/inventory/stock/${inventoryItemId}/adjust`,
+    {
+      method: "POST",
+      body: request,
+    },
+  );
+}
+
+export function getInventoryStockTransactions(inventoryItemId: string) {
+  return apiRequest<InventoryStockTransaction[]>(
+    `/api/inventory/stock/${inventoryItemId}/transactions`,
+  );
 }
