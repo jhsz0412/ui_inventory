@@ -1,36 +1,47 @@
-import { useEffect } from "react"
-import { useForm, type SubmitHandler } from "react-hook-form"
-import { zodResolver } from "@hookform/resolvers/zod"
-import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { ApiError } from "@/services/api-error"
-import { createInventoryItem } from "@/features/inventory/api/inventory-api"
-import { useInventoryCategories } from "@/features/inventory/hooks/use-inventory-categories"
-import { useUnitsOfMeasure } from "@/features/inventory/hooks/use-units-of-measure"
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { CircleAlert } from "lucide-react";
+import { useForm, type SubmitHandler } from "react-hook-form";
 
+import { createInventoryItem } from "@/features/inventory/api/inventory-api";
+import { useInventoryCategories } from "@/features/inventory/hooks/use-inventory-categories";
+import { inventoryItemsQueryKey } from "@/features/inventory/hooks/use-inventory-items";
+import { useUnitsOfMeasure } from "@/features/inventory/hooks/use-units-of-measure";
 import {
   inventoryItemSchema,
   type InventoryItemFormValues,
-} from "@/features/inventory/schemas/inventory-item-schema"
+} from "@/features/inventory/schemas/inventory-item-schema";
+import { getInventoryErrorMessage } from "@/features/inventory/utils/errors";
+import { Button } from "@/components/ui/button";
+import { DialogFooter } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
 type CreateInventoryItemFormProps = {
-  onSuccess: () => void
-  onCancel: () => void
+  onSuccess: () => void;
+  onCancel: () => void;
+};
+
+const selectClassName =
+  "h-10 w-full rounded-lg border border-input bg-background px-2.5 text-sm outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20";
+
+function FieldError({ message }: { message?: string }) {
+  if (!message) return null;
+
+  return (
+    <p role="alert" className="text-sm text-destructive">
+      {message}
+    </p>
+  );
 }
-
-const inputClassName =
-  "h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-
-const labelClassName = "text-sm font-medium"
-
-const errorClassName = "text-sm text-destructive"
 
 export default function CreateInventoryItemForm({
   onSuccess,
   onCancel,
 }: CreateInventoryItemFormProps) {
-  const queryClient = useQueryClient()
-  const categoriesQuery = useInventoryCategories()
-  const unitsQuery = useUnitsOfMeasure()
+  const queryClient = useQueryClient();
+  const categoriesQuery = useInventoryCategories();
+  const unitsQuery = useUnitsOfMeasure();
 
   const {
     register,
@@ -46,104 +57,120 @@ export default function CreateInventoryItemForm({
       description: "",
       reorderLevel: 0,
     },
-  })
+  });
 
   const createMutation = useMutation({
     mutationFn: createInventoryItem,
     onSuccess: async () => {
       await queryClient.invalidateQueries({
-        queryKey: ["inventory", "items"],
-      })
-      onSuccess()
+        queryKey: inventoryItemsQueryKey,
+      });
+
+      onSuccess();
     },
-  })
-
-  const { reset: resetCreateMutation } = createMutation
-
-useEffect(() => {
-  if (!createMutation.isError) return
-
-  const timeoutId = window.setTimeout(() => {
-    resetCreateMutation()
-  }, 3000)
-
-  return () => {
-    window.clearTimeout(timeoutId)
-  }
-}, [createMutation.isError, resetCreateMutation])
+  });
 
   const onSubmit: SubmitHandler<InventoryItemFormValues> = (values) => {
     createMutation.mutate({
       ...values,
+      itemCode: values.itemCode.trim().toUpperCase(),
       description: values.description.trim() || null,
-    })
-  }
+    });
+  };
 
   const categoryError = categoriesQuery.isError
-    ? categoriesQuery.error instanceof ApiError
-      ? categoriesQuery.error.message
-      : "Unable to load categories."
-    : ""
+    ? getInventoryErrorMessage(
+        categoriesQuery.error,
+        "Unable to load categories.",
+      )
+    : "";
 
   const unitError = unitsQuery.isError
-    ? unitsQuery.error instanceof ApiError
-      ? unitsQuery.error.message
-      : "Unable to load units of measure."
-    : ""
+    ? getInventoryErrorMessage(
+        unitsQuery.error,
+        "Unable to load units of measure.",
+      )
+    : "";
 
   const formError = createMutation.isError
-    ? createMutation.error instanceof ApiError
-      ? createMutation.error.message
-      : "Unable to create the inventory item."
-    : ""
+    ? getInventoryErrorMessage(
+        createMutation.error,
+        "Unable to create the inventory item.",
+      )
+    : "";
 
   const optionsLoading =
-    categoriesQuery.isPending || unitsQuery.isPending
+    categoriesQuery.isPending || unitsQuery.isPending;
+
+  const hasActiveCategory = (categoriesQuery.data ?? []).some(
+    (category) => category.isActive,
+  );
+  const hasActiveUnit = (unitsQuery.data ?? []).some(
+    (unit) => unit.isActive,
+  );
+
+  const isBusy = createMutation.isPending || isSubmitting;
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
-      <div className="grid gap-5 sm:grid-cols-2">
+    <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" noValidate>
+      <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2">
-          <label htmlFor="itemCode" className={labelClassName}>
-            Item code *
-          </label>
-          <input
-            id="itemCode"
+          <Label htmlFor="create-item-code">
+            Item code{" "}
+            <span className="text-destructive" aria-hidden="true">
+              *
+            </span>
+          </Label>
+          <Input
+            id="create-item-code"
             {...register("itemCode")}
-            className={inputClassName}
-            placeholder="e.g. PEN-BLUE-001"
+            autoCapitalize="characters"
+            autoComplete="off"
+            maxLength={50}
+            aria-required="true"
             aria-invalid={Boolean(errors.itemCode)}
+            className="h-10 uppercase"
+            placeholder="e.g. PEN-BLACK-001"
           />
-          {errors.itemCode && (
-            <p className={errorClassName}>{errors.itemCode.message}</p>
-          )}
+          <p className="text-xs text-muted-foreground">
+            Codes are saved in uppercase and must be unique.
+          </p>
+          <FieldError message={errors.itemCode?.message} />
         </div>
 
         <div className="space-y-2">
-          <label htmlFor="name" className={labelClassName}>
-            Item name *
-          </label>
-          <input
-            id="name"
+          <Label htmlFor="create-item-name">
+            Item name{" "}
+            <span className="text-destructive" aria-hidden="true">
+              *
+            </span>
+          </Label>
+          <Input
+            id="create-item-name"
             {...register("name")}
-            className={inputClassName}
-            placeholder="Enter item name"
+            autoComplete="off"
+            maxLength={200}
+            aria-required="true"
             aria-invalid={Boolean(errors.name)}
+            className="h-10"
+            placeholder="e.g. Black Ballpen"
           />
-          {errors.name && (
-            <p className={errorClassName}>{errors.name.message}</p>
-          )}
+          <FieldError message={errors.name?.message} />
         </div>
 
         <div className="space-y-2">
-          <label htmlFor="categoryId" className={labelClassName}>
-            Category *
-          </label>
+          <Label htmlFor="create-item-category">
+            Category{" "}
+            <span className="text-destructive" aria-hidden="true">
+              *
+            </span>
+          </Label>
           <select
-            id="categoryId"
+            id="create-item-category"
             {...register("categoryId")}
-            className={inputClassName}
+            className={selectClassName}
             disabled={optionsLoading || categoriesQuery.isError}
+            aria-required="true"
             aria-invalid={Boolean(errors.categoryId)}
           >
             <option value="">Select a category</option>
@@ -155,28 +182,27 @@ useEffect(() => {
                 </option>
               ))}
           </select>
-          {errors.categoryId && (
-            <p className={errorClassName}>
-              {errors.categoryId.message}
+          {categoryError && (
+            <p role="alert" className="text-sm text-destructive">
+              {categoryError}
             </p>
           )}
-          {categoryError && (
-            <p className={errorClassName}>{categoryError}</p>
-          )}
+          <FieldError message={errors.categoryId?.message} />
         </div>
 
         <div className="space-y-2">
-          <label
-            htmlFor="unitOfMeasureId"
-            className={labelClassName}
-          >
-            Unit of measure *
-          </label>
+          <Label htmlFor="create-item-unit">
+            Unit of measure{" "}
+            <span className="text-destructive" aria-hidden="true">
+              *
+            </span>
+          </Label>
           <select
-            id="unitOfMeasureId"
+            id="create-item-unit"
             {...register("unitOfMeasureId")}
-            className={inputClassName}
+            className={selectClassName}
             disabled={optionsLoading || unitsQuery.isError}
+            aria-required="true"
             aria-invalid={Boolean(errors.unitOfMeasureId)}
           >
             <option value="">Select a unit</option>
@@ -188,52 +214,46 @@ useEffect(() => {
                 </option>
               ))}
           </select>
-          {errors.unitOfMeasureId && (
-            <p className={errorClassName}>
-              {errors.unitOfMeasureId.message}
+          {unitError && (
+            <p role="alert" className="text-sm text-destructive">
+              {unitError}
             </p>
           )}
-          {unitError && (
-            <p className={errorClassName}>{unitError}</p>
-          )}
+          <FieldError message={errors.unitOfMeasureId?.message} />
         </div>
 
         <div className="space-y-2 sm:col-span-2">
-          <label htmlFor="description" className={labelClassName}>
-            Description
-          </label>
+          <Label htmlFor="create-item-description">Description</Label>
           <textarea
-            id="description"
+            id="create-item-description"
             {...register("description")}
             rows={3}
-            className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            maxLength={1000}
+            aria-invalid={Boolean(errors.description)}
+            className="w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:bg-input/30"
             placeholder="Optional item description"
           />
-          {errors.description && (
-            <p className={errorClassName}>
-              {errors.description.message}
-            </p>
-          )}
+          <FieldError message={errors.description?.message} />
         </div>
 
         <div className="space-y-2">
-          <label htmlFor="reorderLevel" className={labelClassName}>
-            Reorder level *
-          </label>
-          <input
-            id="reorderLevel"
+          <Label htmlFor="create-item-reorder-level">
+            Reorder level{" "}
+            <span className="text-destructive" aria-hidden="true">
+              *
+            </span>
+          </Label>
+          <Input
+            id="create-item-reorder-level"
             type="number"
             min="0"
             step="any"
             {...register("reorderLevel", { valueAsNumber: true })}
-            className={inputClassName}
+            aria-required="true"
             aria-invalid={Boolean(errors.reorderLevel)}
+            className="h-10"
           />
-          {errors.reorderLevel && (
-            <p className={errorClassName}>
-              {errors.reorderLevel.message}
-            </p>
-          )}
+          <FieldError message={errors.reorderLevel?.message} />
         </div>
       </div>
 
@@ -243,42 +263,54 @@ useEffect(() => {
         </p>
       )}
 
+      {!optionsLoading &&
+        !categoriesQuery.isError &&
+        !unitsQuery.isError &&
+        (!hasActiveCategory || !hasActiveUnit) && (
+          <p className="text-sm text-muted-foreground">
+            An active category and unit of measure are required before creating
+            an item.
+          </p>
+        )}
+
       {formError && (
         <div
           role="alert"
-          className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
+          className="flex gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
         >
-          {formError}
+          <CircleAlert
+            className="mt-0.5 size-4 shrink-0"
+            aria-hidden="true"
+          />
+          <span>{formError}</span>
         </div>
       )}
 
-      <div className="flex flex-col-reverse gap-3 border-t border-border pt-4 sm:flex-row sm:justify-end">
-        <button
+      <DialogFooter>
+        <Button
           type="button"
+          variant="outline"
           onClick={onCancel}
-          disabled={createMutation.isPending || isSubmitting}
-          className="h-10 rounded-md border border-border px-4 text-sm font-medium hover:bg-muted disabled:opacity-60"
+          disabled={isBusy}
+          className="h-10 px-4"
         >
           Cancel
-        </button>
-        <button
+        </Button>
+        <Button
           type="submit"
           disabled={
-            createMutation.isPending ||
-            isSubmitting ||
+            isBusy ||
             optionsLoading ||
             categoriesQuery.isError ||
             unitsQuery.isError ||
-            !categoriesQuery.data?.some((category) => category.isActive) ||
-            !unitsQuery.data?.some((unit) => unit.isActive)
+            !hasActiveCategory ||
+            !hasActiveUnit
           }
-          className="h-10 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+          className="h-10 px-4"
         >
-          {createMutation.isPending || isSubmitting
-            ? "Creating..."
-            : "Create item"}
-        </button>
-      </div>
+          {isBusy ? "Creating..." : "Create item"}
+        </Button>
+      </DialogFooter>
     </form>
-  )
+  );
 }

@@ -7,6 +7,10 @@ export function getInventoryItems() {
   return apiRequest<InventoryItem[]>("/api/inventory/items");
 }
 
+export function getInventoryItem(id: string) {
+  return apiRequest<InventoryItem>(`/api/inventory/items/${id}`);
+}
+
 export function getInventoryCategories() {
   return apiRequest<InventoryCategory[]>("/api/inventory/categories");
 }

@@ -1,4 +1,10 @@
 export const INVENTORY_PERMISSIONS = {
+  itemsRead: "inventory.items.read",
+  itemsCreate: "inventory.items.create",
+  itemsUpdate: "inventory.items.update",
+  itemsDelete: "inventory.items.delete",
+  itemsRestore: "inventory.items.restore",
+  itemsDeletePermanent: "inventory.items.delete-permanent",
   categoriesRead: "inventory.categories.read",
   categoriesCreate: "inventory.categories.create",
   categoriesUpdate: "inventory.categories.update",

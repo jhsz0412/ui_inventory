@@ -1,440 +1,684 @@
 import { useEffect, useMemo, useState } from "react";
-import { useInventoryItems } from "@/features/inventory/hooks/use-inventory-items";
-import CreateInventoryItemForm from "@/features/inventory/components/CreateInventoryItemForm";
-import UpdateInventoryItemForm from "@/features/inventory/components/UpdateInventoryItemForm";
-import type { InventoryItem } from "@/features/inventory/types/inventory-item";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  deleteInventoryItem,
-  restoreInventoryItem,
-  permanentlyDeleteInventoryItem,
-} from "@/features/inventory/api/inventory-api";
-import { ApiError } from "@/services/api-error";
+  Archive,
+  CheckCircle2,
+  CircleAlert,
+  CircleOff,
+  Eye,
+  LoaderCircle,
+  Lock,
+  Package,
+  Pencil,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  Search,
+  Trash2,
+} from "lucide-react";
+
+import CreateInventoryItemForm from "@/features/inventory/components/CreateInventoryItemForm";
+import InventoryItemActionDialog, {
+  type InventoryItemAction,
+} from "@/features/inventory/components/InventoryItemActionDialog";
+import InventoryItemDetailsDialog from "@/features/inventory/components/InventoryItemDetailsDialog";
+import UpdateInventoryItemForm from "@/features/inventory/components/UpdateInventoryItemForm";
+import { useInventoryCategories } from "@/features/inventory/hooks/use-inventory-categories";
+import { useInventoryItems } from "@/features/inventory/hooks/use-inventory-items";
+import { useUnitsOfMeasure } from "@/features/inventory/hooks/use-units-of-measure";
+import { INVENTORY_PERMISSIONS } from "@/features/inventory/permissions";
+import type { InventoryItem } from "@/features/inventory/types/inventory-item";
+import { getInventoryErrorMessage } from "@/features/inventory/utils/errors";
+import { usePermissions } from "@/features/auth/hooks/use-permissions";
+import StatCard from "@/features/organization/shared/components/StatCard";
+import StatusBadge from "@/features/organization/shared/components/StatusBadge";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
+
+type StatusFilter = "all" | "active" | "inactive";
+
+const filterSelectClassName =
+  "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto";
+
+const actionSuccessMessages: Record<InventoryItemAction, string> = {
+  deactivate: "Inventory item deactivated successfully.",
+  restore: "Inventory item restored successfully.",
+  "permanent-delete": "Inventory item permanently deleted.",
+};
 
 export default function InventoryItemsPage() {
-  const queryClient = useQueryClient();
-  const [actionError, setActionError] = useState("");
+  const { hasPermission } = usePermissions();
+  const canRead = hasPermission(INVENTORY_PERMISSIONS.itemsRead);
+  const canCreate = hasPermission(INVENTORY_PERMISSIONS.itemsCreate);
+  const canUpdate = hasPermission(INVENTORY_PERMISSIONS.itemsUpdate);
+  const canDeactivate = hasPermission(INVENTORY_PERMISSIONS.itemsDelete);
+  const canRestore = hasPermission(INVENTORY_PERMISSIONS.itemsRestore);
+  const canPermanentlyDelete = hasPermission(
+    INVENTORY_PERMISSIONS.itemsDeletePermanent,
+  );
 
-  const itemActionMutation = useMutation({
-    mutationFn: async ({
-      id,
-      action,
-    }: {
-      id: string;
-      action: "delete" | "restore" | "permanent-delete";
-    }) => {
-      switch (action) {
-        case "delete":
-          await deleteInventoryItem(id);
-          return action;
-        case "restore":
-          await restoreInventoryItem(id);
-          return action;
-        case "permanent-delete":
-          await permanentlyDeleteInventoryItem(id);
-          return action;
-      }
-    },
-    onSuccess: async (action) => {
-      await queryClient.invalidateQueries({
-        queryKey: ["inventory", "items"],
-      });
-
-      setActionError("");
-
-      const messages = {
-        delete: "Inventory item marked as inactive.",
-        restore: "Inventory item restored successfully.",
-        "permanent-delete": "Inventory item permanently deleted.",
-      };
-
-      setSuccessMessage(messages[action]);
-    },
-    onError: (error) => {
-      setActionError(
-        error instanceof ApiError
-          ? error.message
-          : "The inventory item action failed. Please try again.",
-      );
-    },
-  });
-
-  const [isCreateFormOpen, setIsCreateFormOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [editItem, setEditItem] = useState<InventoryItem | null>(null);
+  const [detailsItemId, setDetailsItemId] = useState<string | null>(null);
+  const [pendingAction, setPendingAction] = useState<{
+    item: InventoryItem;
+    action: InventoryItemAction;
+  } | null>(null);
   const [successMessage, setSuccessMessage] = useState("");
-  const [selectedItem, setSelectedItem] = useState<InventoryItem | null>(null);
+
+  const itemsQuery = useInventoryItems({ enabled: canRead });
+  const categoriesQuery = useInventoryCategories({ enabled: canRead });
+  const unitsQuery = useUnitsOfMeasure({ enabled: canRead });
+
+  const items = useMemo(() => itemsQuery.data ?? [], [itemsQuery.data]);
+  const categories = useMemo(
+    () => categoriesQuery.data ?? [],
+    [categoriesQuery.data],
+  );
+  const units = useMemo(() => unitsQuery.data ?? [], [unitsQuery.data]);
+
+  const categoryById = useMemo(
+    () => new Map(categories.map((category) => [category.id, category])),
+    [categories],
+  );
+  const unitById = useMemo(
+    () => new Map(units.map((unit) => [unit.id, unit])),
+    [units],
+  );
+
+  const filteredItems = useMemo(() => {
+    const query = search.trim().toLowerCase();
+
+    return items.filter((item) => {
+      if (statusFilter === "active" && !item.isActive) {
+        return false;
+      }
+
+      if (statusFilter === "inactive" && item.isActive) {
+        return false;
+      }
+
+      if (!query) return true;
+
+      const category = categoryById.get(item.categoryId);
+      const unit = unitById.get(item.unitOfMeasureId);
+
+      return (
+        item.itemCode.toLowerCase().includes(query) ||
+        item.name.toLowerCase().includes(query) ||
+        (item.description ?? "").toLowerCase().includes(query) ||
+        (category?.code ?? "").toLowerCase().includes(query) ||
+        (category?.name ?? "").toLowerCase().includes(query) ||
+        (unit?.code ?? "").toLowerCase().includes(query) ||
+        (unit?.name ?? "").toLowerCase().includes(query)
+      );
+    });
+  }, [items, search, statusFilter, categoryById, unitById]);
+
+  const activeCount = useMemo(
+    () => items.filter((item) => item.isActive).length,
+    [items],
+  );
+  const inactiveCount = items.length - activeCount;
+  const hasFilters = search.trim() !== "" || statusFilter !== "all";
+  const metadataError = categoriesQuery.isError || unitsQuery.isError;
+
   useEffect(() => {
     if (!successMessage) return;
 
     const timeoutId = window.setTimeout(() => {
       setSuccessMessage("");
-    }, 3000);
+    }, 4000);
 
     return () => window.clearTimeout(timeoutId);
   }, [successMessage]);
 
-  useEffect(() => {
-    if (!actionError) return;
+  function clearFilters() {
+    setSearch("");
+    setStatusFilter("all");
+  }
 
-    const timeoutId = window.setTimeout(() => {
-      setActionError("");
-    }, 3000);
+  function handleCreateSuccess() {
+    setIsCreateOpen(false);
+    setSuccessMessage("Inventory item created successfully.");
+  }
 
-    return () => window.clearTimeout(timeoutId);
-  }, [actionError]);
+  function handleEditSuccess() {
+    setEditItem(null);
+    setSuccessMessage("Inventory item updated successfully.");
+  }
 
-  const [search, setSearch] = useState("");
-  const {
-    data: items,
-    isPending,
-    isError,
-    error,
-    refetch,
-    isFetching,
-  } = useInventoryItems();
+  function handleActionSuccess(action: InventoryItemAction) {
+    setPendingAction(null);
+    setSuccessMessage(actionSuccessMessages[action]);
+  }
 
-  const filteredItems = useMemo(() => {
-    const query = search.trim().toLowerCase();
+  function getCategoryLabel(categoryId: string) {
+    if (categoriesQuery.isPending) return "Loading...";
 
-    if (!query) return items ?? [];
+    return categoryById.get(categoryId)?.name ?? "Unknown category";
+  }
 
-    return (items ?? []).filter(
-      (item) =>
-        item.itemCode.toLowerCase().includes(query) ||
-        item.name.toLowerCase().includes(query),
+  function getUnitLabel(unitOfMeasureId: string) {
+    if (unitsQuery.isPending) return "Loading...";
+
+    return unitById.get(unitOfMeasureId)?.name ?? "Unknown unit";
+  }
+
+  const loadErrorMessage = itemsQuery.isError
+    ? getInventoryErrorMessage(
+        itemsQuery.error,
+        "Unable to load inventory items.",
+      )
+    : "";
+
+  if (!canRead) {
+    return (
+      <section className="space-y-6">
+        <div>
+          <p className="text-sm font-medium text-primary">INVENTORY</p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight">
+            Inventory Items
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            View and manage the items in your inventory.
+          </p>
+        </div>
+
+        <div className="flex flex-col items-center rounded-xl border border-border bg-card p-12 text-center">
+          <span className="flex size-11 items-center justify-center rounded-full bg-muted text-muted-foreground">
+            <Lock className="size-5" aria-hidden="true" />
+          </span>
+          <p className="mt-3 font-medium">
+            You do not have permission to view inventory items
+          </p>
+          <p className="mt-1 max-w-md text-sm text-muted-foreground">
+            Ask an administrator to grant the inventory.items.read permission to
+            access this page.
+          </p>
+        </div>
+      </section>
     );
-  }, [items, search]);
+  }
 
   return (
     <section className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Inventory Items</h1>
+          <p className="text-sm font-medium text-primary">INVENTORY</p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight">
+            Inventory Items
+          </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             View and manage the items in your inventory.
           </p>
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              setSuccessMessage("");
-              setIsCreateFormOpen((open) => !open);
-            }}
-            className="inline-flex h-10 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:opacity-90"
-          >
-            {isCreateFormOpen ? "Close form" : "+ Create item"}
-          </button>
+          {canCreate && (
+            <Button
+              onClick={() => setIsCreateOpen(true)}
+              className="h-10 px-4"
+            >
+              <Plus className="size-4" aria-hidden="true" />
+              Add item
+            </Button>
+          )}
 
-          <button
+          <Button
             type="button"
-            onClick={() => void refetch()}
-            disabled={isFetching}
-            className="inline-flex h-10 items-center justify-center rounded-md border border-border px-4 text-sm font-medium transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-60"
+            variant="outline"
+            onClick={() => void itemsQuery.refetch()}
+            disabled={itemsQuery.isFetching}
+            className="h-10 px-4"
           >
-            {isFetching ? "Refreshing..." : "Refresh"}
-          </button>
+            <RefreshCw
+              className={cn(
+                "size-4",
+                itemsQuery.isFetching && "animate-spin",
+              )}
+              aria-hidden="true"
+            />
+            {itemsQuery.isFetching ? "Refreshing..." : "Refresh"}
+          </Button>
         </div>
       </div>
 
-      <div className="rounded-xl border border-border bg-card">
-        <div className="flex flex-col gap-4 border-b border-border p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 className="font-semibold">All items</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {isPending
-                ? "Loading inventory..."
-                : `${filteredItems.length} of ${(items ?? []).length} items`}
-            </p>
-          </div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <StatCard
+          label="Total items"
+          value={itemsQuery.isSuccess ? items.length : "—"}
+          icon={Package}
+        />
+        <StatCard
+          label="Active"
+          value={itemsQuery.isSuccess ? activeCount : "—"}
+          icon={CheckCircle2}
+          valueClassName="text-emerald-700 dark:text-emerald-400"
+        />
+        <StatCard
+          label="Inactive"
+          value={itemsQuery.isSuccess ? inactiveCount : "—"}
+          icon={CircleOff}
+          valueClassName="text-muted-foreground"
+        />
+      </div>
 
-          <div className="w-full sm:max-w-xs">
-            <label htmlFor="item-search" className="sr-only">
-              Search inventory items
-            </label>
-            <input
-              id="item-search"
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search code or item name..."
-              className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none transition focus-visible:ring-2 focus-visible:ring-ring"
+      {successMessage && (
+        <div
+          role="status"
+          className="flex items-start gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-400"
+        >
+          <CheckCircle2
+            className="mt-0.5 size-4 shrink-0"
+            aria-hidden="true"
+          />
+          <span>{successMessage}</span>
+        </div>
+      )}
+
+      {metadataError && (
+        <div
+          role="alert"
+          className="flex flex-col gap-3 rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-800 sm:flex-row sm:items-center sm:justify-between dark:text-amber-300"
+        >
+          <span className="flex items-start gap-2">
+            <CircleAlert
+              className="mt-0.5 size-4 shrink-0"
+              aria-hidden="true"
             />
+            Some category or unit names could not be loaded.
+          </span>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              void categoriesQuery.refetch();
+              void unitsQuery.refetch();
+            }}
+            className="h-8 px-3"
+          >
+            Retry
+          </Button>
+        </div>
+      )}
+
+      <div className="rounded-xl border border-border bg-card">
+        <div className="border-b border-border p-4">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div>
+              <h2 className="font-semibold">Item directory</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {itemsQuery.isPending
+                  ? "Loading inventory..."
+                  : `${filteredItems.length} of ${items.length} items`}
+              </p>
+            </div>
+
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+              <div className="relative">
+                <label htmlFor="inventory-item-search" className="sr-only">
+                  Search inventory items
+                </label>
+                <Search
+                  className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <Input
+                  id="inventory-item-search"
+                  type="search"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Search code, name, category..."
+                  className="h-10 pl-9 sm:w-72"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="inventory-item-status" className="sr-only">
+                  Filter inventory items by status
+                </label>
+                <select
+                  id="inventory-item-status"
+                  value={statusFilter}
+                  onChange={(event) =>
+                    setStatusFilter(event.target.value as StatusFilter)
+                  }
+                  className={filterSelectClassName}
+                >
+                  <option value="all">All statuses</option>
+                  <option value="active">Active</option>
+                  <option value="inactive">Inactive</option>
+                </select>
+              </div>
+            </div>
           </div>
         </div>
 
-        {isPending ? (
+        {itemsQuery.isPending ? (
           <div
             role="status"
-            className="p-10 text-center text-sm text-muted-foreground"
+            className="flex items-center justify-center gap-2 p-12 text-sm text-muted-foreground"
           >
+            <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
             Loading inventory items...
           </div>
-        ) : isError ? (
+        ) : itemsQuery.isError ? (
           <div className="p-8 text-center">
-            <p className="font-medium">Unable to load inventory items.</p>
+            <p className="font-medium">Unable to load inventory items</p>
             <p className="mt-2 text-sm text-muted-foreground">
-              {error instanceof Error
-                ? error.message
-                : "An unexpected error occurred."}
+              {loadErrorMessage}
             </p>
-            <button
+            <Button
               type="button"
-              onClick={() => void refetch()}
-              className="mt-4 inline-flex h-9 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90"
+              variant="outline"
+              onClick={() => void itemsQuery.refetch()}
+              className="mt-4 h-10 px-4"
             >
               Try again
-            </button>
+            </Button>
           </div>
         ) : filteredItems.length === 0 ? (
-          <div className="p-10 text-center">
-            <p className="font-medium">
-              {search.trim()
-                ? "No matching items found."
-                : "No inventory items yet."}
+          <div className="flex flex-col items-center p-12 text-center">
+            <span className="flex size-11 items-center justify-center rounded-full bg-muted text-muted-foreground">
+              <Package className="size-5" aria-hidden="true" />
+            </span>
+            <p className="mt-3 font-medium">
+              {hasFilters ? "No matching items" : "No inventory items yet"}
             </p>
-            <p className="mt-2 text-sm text-muted-foreground">
-              {search.trim()
-                ? "Try a different item code or name."
-                : "Items returned by your backend will appear here."}
+            <p className="mt-1 max-w-sm text-sm text-muted-foreground">
+              {hasFilters
+                ? "Try adjusting your search or status filter."
+                : "Create an item to begin tracking inventory stock."}
             </p>
+            {hasFilters ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={clearFilters}
+                className="mt-4 h-10 px-4"
+              >
+                Clear filters
+              </Button>
+            ) : canCreate ? (
+              <Button
+                type="button"
+                onClick={() => setIsCreateOpen(true)}
+                className="mt-4 h-10 px-4"
+              >
+                <Plus className="size-4" aria-hidden="true" />
+                Add item
+              </Button>
+            ) : null}
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="bg-muted/50 text-muted-foreground">
+              <thead className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
-                  <th scope="col" className="px-4 py-3 font-medium">
+                  <th
+                    scope="col"
+                    className="whitespace-nowrap px-4 py-3 font-medium"
+                  >
                     Item code
                   </th>
-                  <th scope="col" className="px-4 py-3 font-medium">
+                  <th
+                    scope="col"
+                    className="whitespace-nowrap px-4 py-3 font-medium"
+                  >
                     Name
                   </th>
-                  <th scope="col" className="px-4 py-3 font-medium">
-                    Description
+                  <th
+                    scope="col"
+                    className="whitespace-nowrap px-4 py-3 font-medium"
+                  >
+                    Category
                   </th>
-                  <th scope="col" className="px-4 py-3 font-medium">
+                  <th
+                    scope="col"
+                    className="whitespace-nowrap px-4 py-3 font-medium"
+                  >
+                    Unit
+                  </th>
+                  <th
+                    scope="col"
+                    className="whitespace-nowrap px-4 py-3 font-medium"
+                  >
                     Reorder level
                   </th>
-                  <th scope="col" className="px-4 py-3 font-medium">
-                    Actions
-                  </th>
-                  <th scope="col" className="px-4 py-3 font-medium">
+                  <th
+                    scope="col"
+                    className="whitespace-nowrap px-4 py-3 font-medium"
+                  >
                     Status
+                  </th>
+                  <th
+                    scope="col"
+                    className="whitespace-nowrap px-4 py-3 text-right font-medium"
+                  >
+                    Actions
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border">
-                {filteredItems.map((item) => (
-                  <tr key={item.id} className="hover:bg-muted/30">
-                    <td className="whitespace-nowrap px-4 py-3 font-medium">
-                      {item.itemCode}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3">{item.name}</td>
-                    <td className="max-w-xs px-4 py-3 text-muted-foreground">
-                      {item.description || "—"}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3">
-                      {item.reorderLevel}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setSelectedItem(item)}
-                          disabled={itemActionMutation.isPending}
-                          className="inline-flex h-8 items-center justify-center rounded-md border border-border px-3 text-sm font-medium hover:bg-muted disabled:opacity-60"
-                        >
-                          Edit
-                        </button>
 
-                        {item.isActive ? (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (
-                                window.confirm(
-                                  `Mark "${item.itemCode}" as inactive?`,
-                                )
-                              ) {
-                                itemActionMutation.mutate({
-                                  id: item.id,
-                                  action: "delete",
-                                });
-                              }
-                            }}
-                            disabled={itemActionMutation.isPending}
-                            className="inline-flex h-8 items-center justify-center rounded-md border border-border px-3 text-sm font-medium text-destructive hover:bg-destructive/10 disabled:opacity-60"
+              <tbody className="divide-y divide-border">
+                {filteredItems.map((item) => {
+                  const category = categoryById.get(item.categoryId);
+                  const unit = unitById.get(item.unitOfMeasureId);
+
+                  return (
+                    <tr key={item.id} className="hover:bg-muted/30">
+                      <td className="whitespace-nowrap px-4 py-3 font-medium">
+                        {item.itemCode}
+                      </td>
+                      <td className="px-4 py-3">
+                        <p>{item.name}</p>
+                        {item.description && (
+                          <p
+                            className="mt-0.5 max-w-xs truncate text-xs text-muted-foreground"
+                            title={item.description}
                           >
-                            Delete
-                          </button>
-                        ) : (
-                          <>
-                            <button
+                            {item.description}
+                          </p>
+                        )}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
+                        <span
+                          title={
+                            category
+                              ? `${category.code} — ${category.name}`
+                              : undefined
+                          }
+                        >
+                          {getCategoryLabel(item.categoryId)}
+                        </span>
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
+                        <span
+                          title={unit ? `${unit.code} — ${unit.name}` : undefined}
+                        >
+                          {getUnitLabel(item.unitOfMeasureId)}
+                        </span>
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3">
+                        {item.reorderLevel}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3">
+                        <StatusBadge isActive={item.isActive} />
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3">
+                        <div className="flex items-center justify-end gap-1">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => setDetailsItemId(item.id)}
+                            aria-label={`View details for ${item.name}`}
+                            title="View details"
+                            className="text-muted-foreground"
+                          >
+                            <Eye className="size-4" aria-hidden="true" />
+                          </Button>
+
+                          {canUpdate && (
+                            <Button
                               type="button"
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => setEditItem(item)}
+                              aria-label={`Edit ${item.name}`}
+                              title="Edit item"
+                              className="text-muted-foreground"
+                            >
+                              <Pencil className="size-4" aria-hidden="true" />
+                            </Button>
+                          )}
+
+                          {item.isActive && canDeactivate && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
                               onClick={() =>
-                                itemActionMutation.mutate({
-                                  id: item.id,
+                                setPendingAction({
+                                  item,
+                                  action: "deactivate",
+                                })
+                              }
+                              aria-label={`Deactivate ${item.name}`}
+                              title="Deactivate item"
+                              className="text-amber-700 hover:bg-amber-500/10 hover:text-amber-700 dark:text-amber-400"
+                            >
+                              <Archive className="size-4" aria-hidden="true" />
+                            </Button>
+                          )}
+
+                          {!item.isActive && canRestore && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              onClick={() =>
+                                setPendingAction({
+                                  item,
                                   action: "restore",
                                 })
                               }
-                              disabled={itemActionMutation.isPending}
-                              className="inline-flex h-8 items-center justify-center rounded-md border border-border px-3 text-sm font-medium hover:bg-muted disabled:opacity-60"
+                              aria-label={`Restore ${item.name}`}
+                              title="Restore item"
+                              className="text-emerald-700 hover:bg-emerald-500/10 hover:text-emerald-700 dark:text-emerald-400"
                             >
-                              Restore
-                            </button>
+                              <RotateCcw
+                                className="size-4"
+                                aria-hidden="true"
+                              />
+                            </Button>
+                          )}
 
-                            <button
+                          {!item.isActive && canPermanentlyDelete && (
+                            <Button
                               type="button"
-                              onClick={() => {
-                                const confirmed = window.confirm(
-                                  `Permanently delete "${item.itemCode}"? This cannot be undone.`,
-                                );
-
-                                if (confirmed) {
-                                  itemActionMutation.mutate({
-                                    id: item.id,
-                                    action: "permanent-delete",
-                                  });
-                                }
-                              }}
-                              disabled={itemActionMutation.isPending}
-                              className="inline-flex h-8 items-center justify-center rounded-md border border-destructive/40 px-3 text-sm font-medium text-destructive hover:bg-destructive/10 disabled:opacity-60"
+                              variant="ghost"
+                              size="icon"
+                              onClick={() =>
+                                setPendingAction({
+                                  item,
+                                  action: "permanent-delete",
+                                })
+                              }
+                              aria-label={`Permanently delete ${item.name}`}
+                              title="Permanently delete item"
+                              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                             >
-                              Permanently Delete
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3">
-                      <span
-                        className={
-                          item.isActive
-                            ? "inline-flex rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-400"
-                            : "inline-flex rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground"
-                        }
-                      >
-                        {item.isActive ? "Active" : "Inactive"}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
+                              <Trash2 className="size-4" aria-hidden="true" />
+                            </Button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         )}
       </div>
 
-      {successMessage && (
-        <div
-          role="status"
-          className="rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-400"
+      {isCreateOpen && (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setIsCreateOpen(false);
+          }}
         >
-          {successMessage}
-        </div>
-      )}
-
-      {actionError && (
-        <div
-          role="alert"
-          className="fixed bottom-4 right-4 z-[60] max-w-md rounded-md border border-destructive/30 bg-background p-4 text-sm text-destructive shadow-lg"
-        >
-          {actionError}
-        </div>
-      )}
-
-      {isCreateFormOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-          onClick={() => setIsCreateFormOpen(false)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="create-item-title"
-            className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-xl border border-border bg-card p-5 shadow-xl sm:p-6"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="mb-5 flex items-start justify-between gap-4">
-              <div>
-                <h2 id="create-item-title" className="text-lg font-semibold">
-                  Create inventory item
-                </h2>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Enter the item details and select a category and unit of
-                  measure.
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setIsCreateFormOpen(false)}
-                className="inline-flex size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-                aria-label="Close create item modal"
-              >
-                <span aria-hidden="true" className="text-xl">
-                  ×
-                </span>
-              </button>
-            </div>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Create inventory item</DialogTitle>
+              <DialogDescription>
+                Enter the item details and select a category and unit of
+                measure. Fields marked * are required.
+              </DialogDescription>
+            </DialogHeader>
 
             <CreateInventoryItemForm
-              onCancel={() => setIsCreateFormOpen(false)}
-              onSuccess={() => {
-                setIsCreateFormOpen(false);
-                setSuccessMessage("Inventory item created successfully.");
-              }}
+              onCancel={() => setIsCreateOpen(false)}
+              onSuccess={handleCreateSuccess}
             />
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
 
-      {selectedItem && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-          onClick={() => setSelectedItem(null)}
+      {editItem && (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setEditItem(null);
+          }}
         >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="update-item-title"
-            className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-xl border border-border bg-card p-5 shadow-xl sm:p-6"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="mb-5 flex items-start justify-between gap-4">
-              <div>
-                <h2 id="update-item-title" className="text-lg font-semibold">
-                  Update inventory item
-                </h2>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Edit the details for {selectedItem.itemCode}.
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setSelectedItem(null)}
-                className="inline-flex size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-                aria-label="Close update item modal"
-              >
-                <span aria-hidden="true" className="text-xl">
-                  ×
-                </span>
-              </button>
-            </div>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Update inventory item</DialogTitle>
+              <DialogDescription>
+                Edit the details for {editItem.itemCode}. Fields marked * are
+                required.
+              </DialogDescription>
+            </DialogHeader>
 
             <UpdateInventoryItemForm
-              key={selectedItem.id}
-              item={selectedItem}
-              onCancel={() => setSelectedItem(null)}
-              onSuccess={() => {
-                setSelectedItem(null);
-                setSuccessMessage("Inventory item updated successfully.");
-              }}
+              key={editItem.id}
+              item={editItem}
+              onCancel={() => setEditItem(null)}
+              onSuccess={handleEditSuccess}
             />
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
+      )}
+
+      {detailsItemId && (
+        <InventoryItemDetailsDialog
+          itemId={detailsItemId}
+          categories={categories}
+          units={units}
+          onClose={() => setDetailsItemId(null)}
+        />
+      )}
+
+      {pendingAction && (
+        <InventoryItemActionDialog
+          item={pendingAction.item}
+          action={pendingAction.action}
+          onClose={() => setPendingAction(null)}
+          onSuccess={handleActionSuccess}
+        />
       )}
     </section>
   );
