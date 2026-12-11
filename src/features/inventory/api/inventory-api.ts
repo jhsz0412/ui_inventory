@@ -3,6 +3,7 @@ import type { InventoryItem } from "@/features/inventory/types/inventory-item";
 import type { InventoryCategory } from "@/features/inventory/types/inventory-category";
 import type { UnitOfMeasure } from "@/features/inventory/types/unit-of-measure";
 import type { Warehouse } from "@/features/inventory/types/warehouse";
+import type { StorageLocation } from "@/features/inventory/types/storage-location";
 
 export function getInventoryItems() {
   return apiRequest<InventoryItem[]>("/api/inventory/items");
@@ -200,6 +201,96 @@ export function setWarehouseStatus(
 
 export function deleteWarehouse(id: string) {
   return apiRequest<void>(`/api/inventory/warehouses/${id}`, {
+    method: "DELETE",
+  });
+}
+
+export type CreateStorageLocationRequest = {
+  warehouseId: string;
+  code: string;
+  name: string;
+  description: string | null;
+};
+
+export type UpdateStorageLocationRequest = {
+  name: string;
+  description: string | null;
+};
+
+export type SetStorageLocationStatusRequest = {
+  isActive: boolean;
+};
+
+export function getStorageLocationsByWarehouse(warehouseId: string) {
+  return apiRequest<StorageLocation[]>(
+    `/api/inventory/storage-locations/warehouse/${warehouseId}`,
+  );
+}
+
+/**
+ * The backend currently exposes storage locations per warehouse only, so the
+ * full collection is assembled from each warehouse. This keeps the page
+ * functional without changing the API contract.
+ */
+export async function getAllStorageLocations() {
+  const warehouses = await getWarehouses();
+
+  if (warehouses.length === 0) {
+    return [] as StorageLocation[];
+  }
+
+  const locationGroups = await Promise.all(
+    warehouses.map((warehouse) =>
+      getStorageLocationsByWarehouse(warehouse.id),
+    ),
+  );
+
+  return locationGroups.flat();
+}
+
+export function getStorageLocation(id: string) {
+  return apiRequest<StorageLocation>(
+    `/api/inventory/storage-locations/${id}`,
+  );
+}
+
+export function createStorageLocation(
+  request: CreateStorageLocationRequest,
+) {
+  return apiRequest<StorageLocation>("/api/inventory/storage-locations", {
+    method: "POST",
+    body: request,
+  });
+}
+
+export function updateStorageLocation(
+  id: string,
+  request: UpdateStorageLocationRequest,
+) {
+  return apiRequest<StorageLocation>(
+    `/api/inventory/storage-locations/${id}`,
+    {
+      method: "PUT",
+      body: request,
+    },
+  );
+}
+
+export function setStorageLocationStatus(
+  id: string,
+  request: SetStorageLocationStatusRequest,
+) {
+  return apiRequest<StorageLocation>(
+    `/api/inventory/storage-locations/${id}/status`,
+    {
+      method: "PATCH",
+      body: request,
+    },
+  );
+}
+
+export function deleteStorageLocation(id: string) {
+  return apiRequest<void>(`/api/inventory/storage-locations/${id}`, {
     method: "DELETE",
   });
 }

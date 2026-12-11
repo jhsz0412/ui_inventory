@@ -8,6 +8,7 @@ import InventoryItemsPage from "@/features/inventory/pages/InventoryItemsPage";
 import InventoryCategoriesPage from "@/features/inventory/pages/InventoryCategoriesPage";
 import UnitsOfMeasurePage from "@/features/inventory/pages/UnitsOfMeasurePage";
 import WarehousesPage from "@/features/inventory/pages/WarehousesPage";
+import StorageLocationsPage from "@/features/inventory/pages/StorageLocationsPage";
 import MenuItemsPage from "@/features/menu/pages/MenuItemsPage";
 import MenuGroupAssignmentsPage from "@/features/menu/pages/MenuGroupAssignmentsPage";
 import EmployeesPage from "@/features/organization/employees/pages/EmployeesPage";
@@ -57,6 +58,10 @@ export default function AppRouter() {
               element={<InventoryCategoriesPage />}
             />
             <Route path="inventory/warehouses" element={<WarehousesPage />} />
+            <Route
+              path="inventory/storage-locations"
+              element={<StorageLocationsPage />}
+            />
             <Route
               path="settings/menu-groups"
               element={<MenuGroupAssignmentsPage />}
