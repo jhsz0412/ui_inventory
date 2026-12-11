@@ -2,6 +2,7 @@ import { apiRequest } from "@/services/api-client";
 import type { InventoryItem } from "@/features/inventory/types/inventory-item";
 import type { InventoryCategory } from "@/features/inventory/types/inventory-category";
 import type { UnitOfMeasure } from "@/features/inventory/types/unit-of-measure";
+import type { Warehouse } from "@/features/inventory/types/warehouse";
 
 export function getInventoryItems() {
   return apiRequest<InventoryItem[]>("/api/inventory/items");
@@ -143,6 +144,62 @@ export function restoreInventoryItem(id: string) {
 
 export function permanentlyDeleteInventoryItem(id: string) {
   return apiRequest<void>(`/api/inventory/items/${id}/permanent`, {
+    method: "DELETE",
+  });
+}
+
+export type CreateWarehouseRequest = {
+  code: string;
+  name: string;
+  description: string | null;
+};
+
+export type UpdateWarehouseRequest = {
+  name: string;
+  description: string | null;
+};
+
+export type SetWarehouseStatusRequest = {
+  isActive: boolean;
+};
+
+export function getWarehouses() {
+  return apiRequest<Warehouse[]>("/api/inventory/warehouses");
+}
+
+export function getWarehouse(id: string) {
+  return apiRequest<Warehouse>(`/api/inventory/warehouses/${id}`);
+}
+
+export function createWarehouse(request: CreateWarehouseRequest) {
+  return apiRequest<Warehouse>("/api/inventory/warehouses", {
+    method: "POST",
+    body: request,
+  });
+}
+
+export function updateWarehouse(
+  id: string,
+  request: UpdateWarehouseRequest,
+) {
+  return apiRequest<Warehouse>(`/api/inventory/warehouses/${id}`, {
+    method: "PUT",
+    body: request,
+  });
+}
+
+export function setWarehouseStatus(
+  id: string,
+  request: SetWarehouseStatusRequest,
+) {
+  return apiRequest<Warehouse>(`/api/inventory/warehouses/${id}/status`, {
+    method: "PATCH",
+    body: request,
+  });
+}
+
+export function deleteWarehouse(id: string) {
+  return apiRequest<void>(`/api/inventory/warehouses/${id}`, {
     method: "DELETE",
   });
 }

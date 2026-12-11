@@ -13,4 +13,8 @@ export const INVENTORY_PERMISSIONS = {
   unitsCreate: "inventory.units.create",
   unitsUpdate: "inventory.units.update",
   unitsDelete: "inventory.units.delete",
+  warehousesRead: "inventory.warehouses.read",
+  warehousesCreate: "inventory.warehouses.create",
+  warehousesUpdate: "inventory.warehouses.update",
+  warehousesDelete: "inventory.warehouses.delete",
 } as const;
