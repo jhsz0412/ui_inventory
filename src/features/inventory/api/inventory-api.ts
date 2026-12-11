@@ -15,6 +15,42 @@ export function getUnitsOfMeasure() {
   return apiRequest<UnitOfMeasure[]>("/api/inventory/units-of-measure");
 }
 
+export type CreateUnitOfMeasureRequest = {
+  code: string;
+  name: string;
+};
+
+export type UpdateUnitOfMeasureRequest = {
+  name: string;
+};
+
+export function getUnitOfMeasure(id: string) {
+  return apiRequest<UnitOfMeasure>(`/api/inventory/units-of-measure/${id}`);
+}
+
+export function createUnitOfMeasure(request: CreateUnitOfMeasureRequest) {
+  return apiRequest<UnitOfMeasure>("/api/inventory/units-of-measure", {
+    method: "POST",
+    body: request,
+  });
+}
+
+export function updateUnitOfMeasure(
+  id: string,
+  request: UpdateUnitOfMeasureRequest,
+) {
+  return apiRequest<UnitOfMeasure>(`/api/inventory/units-of-measure/${id}`, {
+    method: "PUT",
+    body: request,
+  });
+}
+
+export function deleteUnitOfMeasure(id: string) {
+  return apiRequest<void>(`/api/inventory/units-of-measure/${id}`, {
+    method: "DELETE",
+  });
+}
+
 export type CreateInventoryItemRequest = {
   itemCode: string;
   name: string;

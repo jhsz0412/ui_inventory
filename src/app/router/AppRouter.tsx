@@ -5,6 +5,7 @@ import DashboardPage from "@/features/dashboard/pages/DashboardPage";
 import LoginPage from "@/features/auth/pages/LoginPage";
 import ProtectedRoute from "@/app/router/ProtectedRoute";
 import InventoryItemsPage from "@/features/inventory/pages/InventoryItemsPage";
+import UnitsOfMeasurePage from "@/features/inventory/pages/UnitsOfMeasurePage";
 import MenuItemsPage from "@/features/menu/pages/MenuItemsPage";
 import MenuGroupAssignmentsPage from "@/features/menu/pages/MenuGroupAssignmentsPage";
 import EmployeesPage from "@/features/organization/employees/pages/EmployeesPage";
@@ -45,6 +46,10 @@ export default function AppRouter() {
               element={<PermissionsPage />}
             />
             <Route path="inventory/items" element={<InventoryItemsPage />} />
+            <Route
+              path="inventory/units-of-measure"
+              element={<UnitsOfMeasurePage />}
+            />
             <Route path="inventory/categories" element={<PlaceholderPage />} />
             <Route path="inventory/warehouses" element={<PlaceholderPage />} />
             <Route
