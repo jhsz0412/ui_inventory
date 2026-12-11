@@ -3,5 +3,7 @@ export const REQUISITION_PERMISSIONS = {
   create: "requisitions.create",
   update: "requisitions.update",
   cancel: "requisitions.cancel",
+  approve: "requisitions.approve",
+  reject: "requisitions.reject",
   fulfill: "requisitions.fulfill",
 } as const;

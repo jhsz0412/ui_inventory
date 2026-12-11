@@ -1,0 +1,537 @@
+import { useEffect, useMemo, useState } from "react";
+import {
+  CheckCircle2,
+  CircleOff,
+  Eye,
+  LoaderCircle,
+  Lock,
+  Pencil,
+  Plus,
+  Power,
+  RefreshCw,
+  Workflow,
+} from "lucide-react";
+
+import WorkflowDetailsDialog from "@/features/approvals/components/WorkflowDetailsDialog";
+import WorkflowForm from "@/features/approvals/components/WorkflowForm";
+import WorkflowStatusDialog from "@/features/approvals/components/WorkflowStatusDialog";
+import { useApprovalWorkflowsByDepartment } from "@/features/approvals/hooks/use-approvals";
+import { APPROVAL_PERMISSIONS } from "@/features/approvals/permissions";
+import type { ApprovalWorkflow } from "@/features/approvals/types/approval";
+import { getApprovalsErrorMessage } from "@/features/approvals/utils/approval-utils";
+import { usePermissions } from "@/features/auth/hooks/use-permissions";
+import { useDepartments } from "@/features/organization/departments/hooks/use-departments";
+import StatCard from "@/features/organization/shared/components/StatCard";
+import StatusBadge from "@/features/organization/shared/components/StatusBadge";
+import { formatDateTime } from "@/features/organization/shared/utils/date";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { cn } from "@/lib/utils";
+
+const selectClassName =
+  "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50";
+
+export default function ApprovalWorkflowsPage() {
+  const { hasPermission } = usePermissions();
+  const canRead = hasPermission(APPROVAL_PERMISSIONS.workflowsRead);
+  const canManage = hasPermission(APPROVAL_PERMISSIONS.workflowsManage);
+
+  const [selectedDepartmentId, setSelectedDepartmentId] = useState("");
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [editWorkflowId, setEditWorkflowId] = useState<string | null>(null);
+  const [detailsWorkflowId, setDetailsWorkflowId] = useState<string | null>(
+    null,
+  );
+  const [statusWorkflow, setStatusWorkflow] =
+    useState<ApprovalWorkflow | null>(null);
+  const [successMessage, setSuccessMessage] = useState("");
+
+  const departmentsQuery = useDepartments();
+  const departments = useMemo(
+    () =>
+      [...(departmentsQuery.data ?? [])].sort((left, right) =>
+        left.name.localeCompare(right.name),
+      ),
+    [departmentsQuery.data],
+  );
+
+  const effectiveDepartmentId =
+    selectedDepartmentId || departments[0]?.id || "";
+
+  const workflowsQuery = useApprovalWorkflowsByDepartment(
+    effectiveDepartmentId || null,
+    canRead,
+  );
+  const workflows = useMemo(
+    () => workflowsQuery.data ?? [],
+    [workflowsQuery.data],
+  );
+
+  const activeCount = workflows.filter((workflow) => workflow.isActive).length;
+  const inactiveCount = workflows.length - activeCount;
+
+  useEffect(() => {
+    if (!successMessage) return;
+
+    const timeoutId = window.setTimeout(() => {
+      setSuccessMessage("");
+    }, 4000);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [successMessage]);
+
+  const selectedDepartment = departments.find(
+    (department) => department.id === effectiveDepartmentId,
+  );
+  const editWorkflow = workflows.find(
+    (workflow) => workflow.id === editWorkflowId,
+  );
+  const loadErrorMessage = workflowsQuery.isError
+    ? getApprovalsErrorMessage(
+        workflowsQuery.error,
+        "Unable to load department workflows.",
+      )
+    : "";
+
+  function handleCreateSuccess() {
+    setIsCreateOpen(false);
+    setSuccessMessage("Approval workflow created successfully.");
+  }
+
+  function handleEditSuccess() {
+    setEditWorkflowId(null);
+    setSuccessMessage("Approval workflow updated successfully.");
+  }
+
+  function handleStatusSuccess(isActive: boolean) {
+    setStatusWorkflow(null);
+    setSuccessMessage(
+      isActive
+        ? "Approval workflow activated successfully."
+        : "Approval workflow deactivated successfully.",
+    );
+  }
+
+  if (!canRead) {
+    return (
+      <section className="space-y-6">
+        <div>
+          <p className="text-sm font-medium text-primary">APPROVALS</p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight">
+            Approval Workflows
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Configure the ordered approval chain for each department.
+          </p>
+        </div>
+
+        <div className="flex flex-col items-center rounded-xl border border-border bg-card p-12 text-center">
+          <span className="flex size-11 items-center justify-center rounded-full bg-muted text-muted-foreground">
+            <Lock className="size-5" aria-hidden="true" />
+          </span>
+          <p className="mt-3 font-medium">
+            You do not have permission to view approval workflows
+          </p>
+          <p className="mt-1 max-w-md text-sm text-muted-foreground">
+            Ask an administrator to grant the approvals.workflows.read
+            permission to access this page.
+          </p>
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section className="space-y-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-sm font-medium text-primary">APPROVALS</p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight">
+            Approval Workflows
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Configure the ordered approval chain for each department.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          {canManage && (
+            <Button
+              type="button"
+              onClick={() => setIsCreateOpen(true)}
+              disabled={!effectiveDepartmentId}
+              className="h-10 px-4"
+            >
+              <Plus className="size-4" aria-hidden="true" />
+              Create workflow
+            </Button>
+          )}
+
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => void workflowsQuery.refetch()}
+            disabled={
+              !effectiveDepartmentId ||
+              workflowsQuery.isFetching ||
+              workflowsQuery.isPending
+            }
+            className="h-10 px-4"
+          >
+            <RefreshCw
+              className={cn(
+                "size-4",
+                workflowsQuery.isFetching && "animate-spin",
+              )}
+              aria-hidden="true"
+            />
+            {workflowsQuery.isFetching ? "Refreshing..." : "Refresh"}
+          </Button>
+        </div>
+      </div>
+
+      {successMessage && (
+        <div
+          role="status"
+          className="flex items-start gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-400"
+        >
+          <CheckCircle2
+            className="mt-0.5 size-4 shrink-0"
+            aria-hidden="true"
+          />
+          <span>{successMessage}</span>
+        </div>
+      )}
+
+      <div className="rounded-xl border border-border bg-card p-4">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="font-semibold">Department</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Select a department to view and manage its approval workflows.
+            </p>
+          </div>
+
+          <div className="sm:w-96">
+            <label htmlFor="workflow-department-filter" className="sr-only">
+              Select department
+            </label>
+            <select
+              id="workflow-department-filter"
+              value={effectiveDepartmentId}
+              onChange={(event) => {
+                setSelectedDepartmentId(event.target.value);
+                setEditWorkflowId(null);
+                setDetailsWorkflowId(null);
+              }}
+              disabled={departmentsQuery.isPending || departmentsQuery.isError}
+              className={selectClassName}
+            >
+              {departments.length === 0 && (
+                <option value="">No departments available</option>
+              )}
+              {departments.map((department) => (
+                <option key={department.id} value={department.id}>
+                  {department.code} — {department.name}
+                  {!department.isActive ? " (Inactive)" : ""}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {departmentsQuery.isError && (
+          <p role="alert" className="mt-3 text-sm text-destructive">
+            {getApprovalsErrorMessage(
+              departmentsQuery.error,
+              "Unable to load departments.",
+            )}
+          </p>
+        )}
+
+        {!departmentsQuery.isPending &&
+          !departmentsQuery.isError &&
+          departments.length === 0 && (
+            <p className="mt-3 text-sm text-muted-foreground">
+              No departments are available. Create a department before
+              configuring approval workflows.
+            </p>
+          )}
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-3">
+        <StatCard
+          label="Workflows"
+          value={workflowsQuery.isSuccess ? workflows.length : "—"}
+          icon={Workflow}
+        />
+        <StatCard
+          label="Active"
+          value={workflowsQuery.isSuccess ? activeCount : "—"}
+          icon={CheckCircle2}
+          valueClassName="text-emerald-700 dark:text-emerald-400"
+        />
+        <StatCard
+          label="Inactive"
+          value={workflowsQuery.isSuccess ? inactiveCount : "—"}
+          icon={CircleOff}
+          valueClassName="text-muted-foreground"
+        />
+      </div>
+
+      <div className="rounded-xl border border-border bg-card">
+        <div className="border-b border-border p-4">
+          <h2 className="font-semibold">
+            {selectedDepartment
+              ? `${selectedDepartment.name} workflows`
+              : "Department workflows"}
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {!effectiveDepartmentId
+              ? "Select a department to load its workflows."
+              : workflowsQuery.isPending
+                ? "Loading workflows..."
+                : `${workflows.length} workflow${
+                    workflows.length === 1 ? "" : "s"
+                  }`}
+          </p>
+        </div>
+
+        {!effectiveDepartmentId ? (
+          <div className="flex flex-col items-center p-12 text-center">
+            <span className="flex size-11 items-center justify-center rounded-full bg-muted text-muted-foreground">
+              <Workflow className="size-5" aria-hidden="true" />
+            </span>
+            <p className="mt-3 font-medium">Select a department</p>
+            <p className="mt-1 max-w-sm text-sm text-muted-foreground">
+              Choose a department above to view its approval workflows.
+            </p>
+          </div>
+        ) : workflowsQuery.isPending ? (
+          <div
+            role="status"
+            className="flex items-center justify-center gap-2 p-12 text-sm text-muted-foreground"
+          >
+            <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+            Loading workflows...
+          </div>
+        ) : workflowsQuery.isError ? (
+          <div className="p-8 text-center">
+            <p className="font-medium">Unable to load workflows</p>
+            <p className="mt-2 text-sm text-muted-foreground">
+              {loadErrorMessage}
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => void workflowsQuery.refetch()}
+              className="mt-4 h-10 px-4"
+            >
+              Try again
+            </Button>
+          </div>
+        ) : workflows.length === 0 ? (
+          <div className="flex flex-col items-center p-12 text-center">
+            <span className="flex size-11 items-center justify-center rounded-full bg-muted text-muted-foreground">
+              <Workflow className="size-5" aria-hidden="true" />
+            </span>
+            <p className="mt-3 font-medium">No workflows for this department</p>
+            <p className="mt-1 max-w-sm text-sm text-muted-foreground">
+              Create an approval workflow with at least one approver. A
+              department can have only one active workflow at a time.
+            </p>
+            {canManage && (
+              <Button
+                type="button"
+                onClick={() => setIsCreateOpen(true)}
+                className="mt-4 h-10 px-4"
+              >
+                <Plus className="size-4" aria-hidden="true" />
+                Create workflow
+              </Button>
+            )}
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
+                <tr>
+                  <th scope="col" className="px-4 py-3 font-medium">
+                    Workflow name
+                  </th>
+                  <th
+                    scope="col"
+                    className="whitespace-nowrap px-4 py-3 font-medium"
+                  >
+                    Status
+                  </th>
+                  <th
+                    scope="col"
+                    className="whitespace-nowrap px-4 py-3 text-right font-medium"
+                  >
+                    Approvers
+                  </th>
+                  <th
+                    scope="col"
+                    className="whitespace-nowrap px-4 py-3 font-medium"
+                  >
+                    Last updated
+                  </th>
+                  <th
+                    scope="col"
+                    className="whitespace-nowrap px-4 py-3 text-right font-medium"
+                  >
+                    Actions
+                  </th>
+                </tr>
+              </thead>
+
+              <tbody className="divide-y divide-border">
+                {workflows.map((workflow) => (
+                  <tr key={workflow.id} className="hover:bg-muted/30">
+                    <td className="px-4 py-3 font-medium">{workflow.name}</td>
+                    <td className="whitespace-nowrap px-4 py-3">
+                      <StatusBadge isActive={workflow.isActive} />
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
+                      {workflow.steps.length}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
+                      {formatDateTime(workflow.updatedAtUtc)}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3">
+                      <div className="flex items-center justify-end gap-1">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => setDetailsWorkflowId(workflow.id)}
+                          aria-label={`View details for ${workflow.name}`}
+                          title="View details and audit history"
+                          className="text-muted-foreground"
+                        >
+                          <Eye className="size-4" aria-hidden="true" />
+                        </Button>
+
+                        {canManage && !workflow.isActive && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => setEditWorkflowId(workflow.id)}
+                            aria-label={`Edit ${workflow.name}`}
+                            title="Edit workflow"
+                            className="text-muted-foreground"
+                          >
+                            <Pencil className="size-4" aria-hidden="true" />
+                          </Button>
+                        )}
+
+                        {canManage && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => setStatusWorkflow(workflow)}
+                            aria-label={
+                              workflow.isActive
+                                ? `Deactivate ${workflow.name}`
+                                : `Activate ${workflow.name}`
+                            }
+                            title={
+                              workflow.isActive
+                                ? "Deactivate workflow"
+                                : "Activate workflow"
+                            }
+                            className={cn(
+                              workflow.isActive
+                                ? "text-amber-700 hover:bg-amber-500/10 hover:text-amber-700 dark:text-amber-400"
+                                : "text-emerald-700 hover:bg-emerald-500/10 hover:text-emerald-700 dark:text-emerald-400",
+                            )}
+                          >
+                            <Power className="size-4" aria-hidden="true" />
+                          </Button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {isCreateOpen && (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setIsCreateOpen(false);
+          }}
+        >
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Create approval workflow</DialogTitle>
+              <DialogDescription>
+                Choose the department, name the workflow, and add approvers in
+                the order they should review requisitions.
+              </DialogDescription>
+            </DialogHeader>
+
+            <WorkflowForm
+              defaultDepartmentId={effectiveDepartmentId}
+              onCancel={() => setIsCreateOpen(false)}
+              onSuccess={handleCreateSuccess}
+            />
+          </DialogContent>
+        </Dialog>
+      )}
+
+      {editWorkflowId && editWorkflow && (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setEditWorkflowId(null);
+          }}
+        >
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Edit approval workflow</DialogTitle>
+              <DialogDescription>
+                Update the workflow name or approver order. Only inactive
+                workflows can be edited.
+              </DialogDescription>
+            </DialogHeader>
+
+            <WorkflowForm
+              workflow={editWorkflow}
+              onCancel={() => setEditWorkflowId(null)}
+              onSuccess={handleEditSuccess}
+            />
+          </DialogContent>
+        </Dialog>
+      )}
+
+      {detailsWorkflowId && (
+        <WorkflowDetailsDialog
+          workflowId={detailsWorkflowId}
+          onClose={() => setDetailsWorkflowId(null)}
+        />
+      )}
+
+      {statusWorkflow && (
+        <WorkflowStatusDialog
+          workflow={statusWorkflow}
+          onClose={() => setStatusWorkflow(null)}
+          onSuccess={handleStatusSuccess}
+        />
+      )}
+    </section>
+  );
+}

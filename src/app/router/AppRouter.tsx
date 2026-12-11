@@ -25,6 +25,9 @@ import PpmpDetailsPage from "@/features/planning/pages/PpmpDetailsPage";
 import PpmpUtilizationPage from "@/features/planning/pages/PpmpUtilizationPage";
 import RequisitionsPage from "@/features/requisitions/pages/RequisitionsPage";
 import RequisitionDetailsPage from "@/features/requisitions/pages/RequisitionDetailsPage";
+import ApprovalWorkflowsPage from "@/features/approvals/pages/ApprovalWorkflowsPage";
+import ApprovalInboxPage from "@/features/approvals/pages/ApprovalInboxPage";
+import ApprovalDetailsPage from "@/features/approvals/pages/ApprovalDetailsPage";
 
 export default function AppRouter() {
   return (
@@ -85,6 +88,16 @@ export default function AppRouter() {
             <Route
               path="requisitions/:requisitionId"
               element={<RequisitionDetailsPage />}
+            />
+
+            <Route
+              path="approvals/workflows"
+              element={<ApprovalWorkflowsPage />}
+            />
+            <Route path="approvals/inbox" element={<ApprovalInboxPage />} />
+            <Route
+              path="approvals/inbox/:requisitionId"
+              element={<ApprovalDetailsPage />}
             />
             <Route path="deliveries" element={<PlaceholderPage />} />
             <Route path="reports" element={<PlaceholderPage />} />
