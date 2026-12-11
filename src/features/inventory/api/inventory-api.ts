@@ -11,6 +11,46 @@ export function getInventoryCategories() {
   return apiRequest<InventoryCategory[]>("/api/inventory/categories");
 }
 
+export type CreateInventoryCategoryRequest = {
+  code: string;
+  name: string;
+  description: string | null;
+};
+
+export type UpdateInventoryCategoryRequest = {
+  name: string;
+  description: string | null;
+};
+
+export function getInventoryCategory(id: string) {
+  return apiRequest<InventoryCategory>(`/api/inventory/categories/${id}`);
+}
+
+export function createInventoryCategory(
+  request: CreateInventoryCategoryRequest,
+) {
+  return apiRequest<InventoryCategory>("/api/inventory/categories", {
+    method: "POST",
+    body: request,
+  });
+}
+
+export function updateInventoryCategory(
+  id: string,
+  request: UpdateInventoryCategoryRequest,
+) {
+  return apiRequest<InventoryCategory>(`/api/inventory/categories/${id}`, {
+    method: "PUT",
+    body: request,
+  });
+}
+
+export function deleteInventoryCategory(id: string) {
+  return apiRequest<void>(`/api/inventory/categories/${id}`, {
+    method: "DELETE",
+  });
+}
+
 export function getUnitsOfMeasure() {
   return apiRequest<UnitOfMeasure[]>("/api/inventory/units-of-measure");
 }
