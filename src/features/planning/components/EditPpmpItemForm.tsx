@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useForm, type SubmitHandler } from "react-hook-form";
+import { useForm, useWatch, type SubmitHandler } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -48,7 +48,7 @@ export default function EditPpmpItemForm({
   const {
     register,
     handleSubmit,
-    watch,
+    control,
     formState: { errors, isSubmitting },
   } = useForm<UpdatePpmpItemFormValues>({
     resolver: zodResolver(updatePpmpItemSchema),
@@ -58,8 +58,10 @@ export default function EditPpmpItemForm({
     },
   });
 
-  const plannedQuantity = Number(watch("plannedQuantity")) || 0;
-  const estimatedUnitCost = Number(watch("estimatedUnitCost")) || 0;
+  const plannedQuantity =
+    Number(useWatch({ control, name: "plannedQuantity" })) || 0;
+  const estimatedUnitCost =
+    Number(useWatch({ control, name: "estimatedUnitCost" })) || 0;
   const lineTotal = plannedQuantity * estimatedUnitCost;
   const updatedPpmpTotal =
     ppmp.totalEstimatedBudget - item.estimatedTotalCost + lineTotal;
