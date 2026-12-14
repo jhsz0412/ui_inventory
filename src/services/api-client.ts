@@ -1,6 +1,10 @@
 import { ApiError } from "@/services/api-error";
 import type { ApiProblemDetails } from "@/types/api";
-import { readAuthSession } from "@/features/auth/api/auth-storage";
+import {
+  clearAuthSessionForToken,
+  readAuthSession,
+} from "@/features/auth/api/auth-storage";
+import { notifyUnauthorized } from "@/features/auth/api/auth-events";
 
 const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL || "http://localhost:5067"
@@ -8,7 +12,16 @@ const API_BASE_URL = (
 
 type ApiRequestOptions = Omit<RequestInit, "body"> & {
   body?: unknown;
-  token?: string;
+  /**
+   * Explicit bearer token. `null` disables the stored-token fallback, which is
+   * what unauthenticated endpoints such as login need.
+   */
+  token?: string | null;
+  /**
+   * Set for requests where a 401 is a normal outcome (for example, invalid
+   * login credentials) rather than proof of an expired session.
+   */
+  suppressUnauthorizedEvent?: boolean;
 };
 
 function getErrorMessage(payload: unknown, fallback: string): string {
@@ -54,7 +67,13 @@ export async function apiRequest<T>(
   path: string,
   options: ApiRequestOptions = {},
 ): Promise<T> {
-  const { token, body, headers: customHeaders, ...requestOptions } = options;
+  const {
+    token,
+    body,
+    headers: customHeaders,
+    suppressUnauthorizedEvent,
+    ...requestOptions
+  } = options;
 
   const headers = new Headers(customHeaders);
   headers.set("Accept", "application/json");
@@ -63,7 +82,8 @@ export async function apiRequest<T>(
     headers.set("Content-Type", "application/json");
   }
 
-  const accessToken = token ?? readAuthSession()?.accessToken;
+  const accessToken =
+    token === undefined ? readAuthSession()?.accessToken : token;
 
   if (accessToken) {
     headers.set("Authorization", `Bearer ${accessToken}`);
@@ -106,6 +126,18 @@ export async function apiRequest<T>(
   }
 
   if (!response.ok) {
+    if (
+      response.status === 401 &&
+      accessToken &&
+      !suppressUnauthorizedEvent
+    ) {
+      // The backend rejected a token we sent, so the session is expired or
+      // revoked. 403 is deliberately ignored: the user is authenticated but
+      // lacks authorization, which is not a session problem.
+      clearAuthSessionForToken(accessToken);
+      notifyUnauthorized(accessToken);
+    }
+
     throw new ApiError(
       getErrorMessage(
         payload,

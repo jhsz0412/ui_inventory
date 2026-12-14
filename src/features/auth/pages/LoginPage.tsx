@@ -1,16 +1,38 @@
 import { useState } from "react";
 import { useForm, type SubmitHandler } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useLocation, useNavigate } from "react-router-dom";
+import {
+  Navigate,
+  useLocation,
+  useNavigate,
+  type Location,
+} from "react-router-dom";
 import { ApiError } from "@/services/api-error";
+import AuthLoadingScreen from "@/features/auth/components/AuthLoadingScreen";
 import { useAuth } from "@/features/auth/hooks/use-auth";
 import {
   loginSchema,
   type LoginFormValues,
 } from "@/features/auth/schemas/login-schema";
 
+function getLoginErrorMessage(error: unknown) {
+  if (error instanceof ApiError) {
+    if (error.status === 0) {
+      return "Unable to reach the server. Check your connection and try again.";
+    }
+
+    if (error.status >= 500) {
+      return "The server is temporarily unavailable. Please try again in a moment.";
+    }
+
+    return error.message;
+  }
+
+  return "Unable to sign in. Please try again.";
+}
+
 export default function LoginPage() {
-  const { login } = useAuth();
+  const { login, isAuthenticated, isInitializing } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [apiError, setApiError] = useState("");
@@ -27,9 +49,13 @@ export default function LoginPage() {
     },
   });
 
-  const from =
-    (location.state as { from?: { pathname?: string } } | null)?.from
-      ?.pathname ?? "/";
+  const fromLocation = (location.state as { from?: Location } | null)?.from;
+  const from = fromLocation
+    ? `${fromLocation.pathname ?? "/"}${fromLocation.search ?? ""}${
+        fromLocation.hash ?? ""
+      }`
+    : "/";
+  const notice = (location.state as { message?: string } | null)?.message;
 
   const onSubmit: SubmitHandler<LoginFormValues> = async (values) => {
     setApiError("");
@@ -38,13 +64,17 @@ export default function LoginPage() {
       await login(values);
       navigate(from, { replace: true });
     } catch (err) {
-      if (err instanceof ApiError) {
-        setApiError(err.message);
-      } else {
-        setApiError("Unable to sign in. Please try again.");
-      }
+      setApiError(getLoginErrorMessage(err));
     }
   };
+
+  if (isInitializing) {
+    return <AuthLoadingScreen />;
+  }
+
+  if (isAuthenticated) {
+    return <Navigate to={from} replace />;
+  }
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-background px-4 py-10 text-foreground">
@@ -68,9 +98,20 @@ export default function LoginPage() {
           <p className="mt-1 text-sm text-muted-foreground">
             Enter your account credentials to continue.
           </p> */}
+
+          {notice && (
+            <div
+              role="status"
+              className="mt-6 rounded-md border border-border bg-muted px-3 py-2 text-sm text-muted-foreground"
+            >
+              {notice}
+            </div>
+          )}
+
           <form
             onSubmit={handleSubmit(onSubmit)}
             className="mt-6 space-y-5"
+            aria-busy={isSubmitting}
             noValidate
           >
             <div className="space-y-2">
@@ -81,6 +122,7 @@ export default function LoginPage() {
                 id="userNameOrEmail"
                 type="text"
                 autoComplete="username"
+                disabled={isSubmitting}
                 aria-invalid={Boolean(errors.userNameOrEmail)}
                 aria-describedby={
                   errors.userNameOrEmail ? "userNameOrEmail-error" : undefined
@@ -107,6 +149,7 @@ export default function LoginPage() {
                 id="password"
                 type="password"
                 autoComplete="current-password"
+                disabled={isSubmitting}
                 aria-invalid={Boolean(errors.password)}
                 aria-describedby={
                   errors.password ? "password-error" : undefined

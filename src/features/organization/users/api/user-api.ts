@@ -14,11 +14,6 @@ export type UpdateUserRequest = {
   email: string;
 };
 
-export type ChangePasswordRequest = {
-  currentPassword: string;
-  newPassword: string;
-};
-
 export function getUsers() {
   return apiRequest<User[]>("/api/identity/users");
 }
@@ -45,12 +40,5 @@ export function updateUserStatus(id: string, isActive: boolean) {
   return apiRequest<void>(`/api/identity/users/${id}/status`, {
     method: "PATCH",
     body: { isActive },
-  });
-}
-
-export function changePassword(request: ChangePasswordRequest) {
-  return apiRequest<void>("/api/identity/me/change-password", {
-    method: "POST",
-    body: request,
   });
 }

@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
 import { Eye, EyeOff, LoaderCircle, Lock } from "lucide-react";
 
-import { changePassword } from "@/features/organization/users/api/user-api";
+import { changePassword } from "@/features/auth/api/auth-api";
 import { changePasswordSchema } from "@/features/organization/users/schemas/change-password-schema";
 import { ApiError } from "@/services/api-error";
 import { Button } from "@/components/ui/button";
@@ -21,12 +21,16 @@ const errorClassName = "text-sm text-destructive";
 
 function getErrorMessage(error: unknown) {
   if (error instanceof ApiError) {
+    if (error.status === 0) {
+      return "Unable to reach the server. Check your connection and try again.";
+    }
+
     if (error.status === 400) {
       return error.message;
     }
 
     if (error.status === 401) {
-      return "You are not authorized to change your password. Please sign in again.";
+      return "Your session is no longer valid. Please sign in again.";
     }
 
     if (error.status === 404) {

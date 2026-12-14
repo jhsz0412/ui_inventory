@@ -5,6 +5,8 @@ export type AuthContextValue = {
   user: AuthUser | null
   accessToken: string | null
   isAuthenticated: boolean
+  /** True while the stored session is being validated against the backend. */
+  isInitializing: boolean
   login: (request: LoginRequest) => Promise<void>
   logout: () => Promise<void>
 }

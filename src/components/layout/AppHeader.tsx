@@ -50,6 +50,27 @@ export default function AppHeader({ onMenuClick }: AppHeaderProps) {
     }
   }
 
+  async function handlePasswordChanged() {
+    setIsChangePasswordOpen(false);
+
+    // The backend rotates the security stamp when the password changes, which
+    // invalidates every existing token (including this one). End the local
+    // session deliberately instead of waiting for the next request to 401.
+    try {
+      await logout();
+    } catch {
+      // The local session is cleared even if the logout request fails.
+    }
+
+    navigate("/login", {
+      replace: true,
+      state: {
+        message:
+          "Your password has been changed. Please sign in again with your new password.",
+      },
+    });
+  }
+
   const displayName = user?.userName || "Guest User";
   const initials =
     displayName
@@ -192,7 +213,7 @@ export default function AppHeader({ onMenuClick }: AppHeaderProps) {
             <ChangePasswordForm
               onClose={() => setIsChangePasswordOpen(false)}
               onSuccess={() => {
-                setIsChangePasswordOpen(false);
+                void handlePasswordChanged();
               }}
             />
           </DialogContent>
