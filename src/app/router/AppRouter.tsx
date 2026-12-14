@@ -7,6 +7,7 @@ import ProtectedRoute from "@/app/router/ProtectedRoute";
 import PermissionRoute from "@/app/router/PermissionRoute";
 import { ORGANIZATION_PERMISSIONS } from "@/features/organization/shared/permissions";
 import { INVENTORY_PERMISSIONS } from "@/features/inventory/permissions";
+import { APPROVAL_PERMISSIONS } from "@/features/approvals/permissions";
 import InventoryItemsPage from "@/features/inventory/pages/InventoryItemsPage";
 import InventoryCategoriesPage from "@/features/inventory/pages/InventoryCategoriesPage";
 import UnitsOfMeasurePage from "@/features/inventory/pages/UnitsOfMeasurePage";
@@ -249,12 +250,27 @@ export default function AppRouter() {
 
             <Route
               path="approvals/workflows"
-              element={<ApprovalWorkflowsPage />}
+              element={
+                <PermissionRoute
+                  permission={APPROVAL_PERMISSIONS.workflowsRead}
+                />
+              }
             />
-            <Route path="approvals/inbox" element={<ApprovalInboxPage />} />
+            <Route
+              path="approvals/inbox"
+              element={
+                <PermissionRoute
+                  permission={APPROVAL_PERMISSIONS.inboxRead}
+                />
+              }
+            />
             <Route
               path="approvals/inbox/:requisitionId"
-              element={<ApprovalDetailsPage />}
+              element={
+                <PermissionRoute
+                  permission={APPROVAL_PERMISSIONS.inboxRead}
+                />
+              }
             />
             <Route
               element={
