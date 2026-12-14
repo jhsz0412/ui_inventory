@@ -114,6 +114,7 @@ export default function InventoryItemsPage() {
 
       return (
         item.itemCode.toLowerCase().includes(query) ||
+        item.stockNumber.toLowerCase().includes(query) ||
         item.name.toLowerCase().includes(query) ||
         (item.description ?? "").toLowerCase().includes(query) ||
         (category?.code ?? "").toLowerCase().includes(query) ||
@@ -477,8 +478,11 @@ export default function InventoryItemsPage() {
 
                   return (
                     <tr key={item.id} className="hover:bg-muted/30">
-                      <td className="whitespace-nowrap px-4 py-3 font-medium">
-                        {item.itemCode}
+                      <td className="whitespace-nowrap px-4 py-3">
+                        <p className="font-medium">{item.itemCode}</p>
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                          Stock no. {item.stockNumber}
+                        </p>
                       </td>
                       <td className="px-4 py-3">
                         <p>{item.name}</p>

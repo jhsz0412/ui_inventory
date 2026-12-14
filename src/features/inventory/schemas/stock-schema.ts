@@ -1,22 +1,58 @@
 import { z } from "zod";
 
+const storageLocationId = z
+  .string()
+  .uuid("Select a storage location.");
+
+const referenceNumber = z
+  .string()
+  .trim()
+  .max(100, "Reference number cannot exceed 100 characters.");
+
+const remarks = z
+  .string()
+  .trim()
+  .max(500, "Remarks cannot exceed 500 characters.");
+
+/**
+ * The backend rejects a receipt without a reference number.
+ */
 export const receiveStockSchema = z.object({
+  storageLocationId,
   quantity: z
     .number({ error: "Enter a quantity." })
     .positive("Quantity must be greater than zero."),
+  referenceNumber: referenceNumber.min(
+    1,
+    "Reference number is required for stock receiving.",
+  ),
+  remarks,
 });
 
 export type ReceiveStockFormValues = z.infer<typeof receiveStockSchema>;
 
-export function createIssueStockSchema(available: number) {
+type AvailableQuantity = number | null | (() => number | null);
+
+function resolveAvailable(available: AvailableQuantity): number | null {
+  return typeof available === "function" ? available() : available;
+}
+
+export function createIssueStockSchema(available: AvailableQuantity) {
   return z.object({
+    storageLocationId,
     quantity: z
       .number({ error: "Enter a quantity." })
       .positive("Quantity must be greater than zero.")
       .refine(
-        (value) => value <= available,
-        `Quantity cannot exceed the available ${available}.`,
+        (value) => {
+          const max = resolveAvailable(available);
+
+          return max === null || value <= max;
+        },
+        "Quantity cannot exceed the available quantity at this location.",
       ),
+    referenceNumber,
+    remarks,
   });
 }
 
@@ -24,23 +60,69 @@ export type IssueStockFormValues = z.infer<
   ReturnType<typeof createIssueStockSchema>
 >;
 
-export function createAdjustStockSchema(currentQuantity: number) {
+export function createAdjustStockSchema(
+  currentQuantity: AvailableQuantity,
+) {
   return z.object({
+    storageLocationId,
     newQuantity: z
       .number({ error: "Enter the new quantity." })
       .min(0, "Quantity cannot be negative.")
       .refine(
-        (value) => value !== currentQuantity,
+        (value) => {
+          const current = resolveAvailable(currentQuantity);
+
+          return current === null || value !== current;
+        },
         "The new quantity must differ from the current quantity.",
       ),
-    remarks: z
-      .string()
-      .trim()
-      .min(1, "Remarks are required for stock adjustments.")
-      .max(500, "Remarks cannot exceed 500 characters."),
+    remarks: remarks.min(
+      1,
+      "Remarks are required for stock adjustments.",
+    ),
   });
 }
 
 export type AdjustStockFormValues = z.infer<
   ReturnType<typeof createAdjustStockSchema>
+>;
+
+export function createTransferStockSchema(
+  available: AvailableQuantity,
+) {
+  return z
+    .object({
+      sourceStorageLocationId: storageLocationId,
+      destinationStorageLocationId: storageLocationId,
+      quantity: z
+        .number({ error: "Enter a quantity." })
+        .positive("Quantity must be greater than zero.")
+        .refine(
+          (value) => {
+            const max = resolveAvailable(available);
+
+            return max === null || value <= max;
+          },
+          "Quantity cannot exceed the available quantity at the source location.",
+        ),
+      referenceNumber: referenceNumber.min(
+        1,
+        "Reference number is required for stock transfer.",
+      ),
+      remarks,
+    })
+    .refine(
+      (values) =>
+        values.sourceStorageLocationId !==
+        values.destinationStorageLocationId,
+      {
+        message:
+          "Source and destination storage locations must be different.",
+        path: ["destinationStorageLocationId"],
+      },
+    );
+}
+
+export type TransferStockFormValues = z.infer<
+  ReturnType<typeof createTransferStockSchema>
 >;

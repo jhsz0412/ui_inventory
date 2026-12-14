@@ -25,9 +25,7 @@ export const inventoryItemSchema = z.object({
 
 export type InventoryItemFormValues = z.infer<typeof inventoryItemSchema>;
 
-export const updateInventoryItemSchema = inventoryItemSchema.omit({
-  itemCode: true,
-});
+export const updateInventoryItemSchema = inventoryItemSchema;
 
 export type UpdateInventoryItemFormValues = z.infer<
   typeof updateInventoryItemSchema

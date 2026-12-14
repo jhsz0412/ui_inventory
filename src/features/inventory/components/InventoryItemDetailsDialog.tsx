@@ -92,6 +92,10 @@ export default function InventoryItemDetailsDialog({
           <div>
             <dl>
               <DetailRow label="Item code" value={itemQuery.data.itemCode} />
+              <DetailRow
+                label="Stock number"
+                value={itemQuery.data.stockNumber}
+              />
               <DetailRow label="Name" value={itemQuery.data.name} />
               <DetailRow
                 label="Category"

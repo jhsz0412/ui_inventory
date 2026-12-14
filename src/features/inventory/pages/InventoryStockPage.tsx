@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowDownToLine,
+  ArrowLeftRight,
   ArrowUpFromLine,
+  BookOpen,
   CheckCircle2,
   Eye,
   History,
@@ -19,11 +21,16 @@ import {
 import AdjustStockDialog from "@/features/inventory/components/AdjustStockDialog";
 import IssueStockDialog from "@/features/inventory/components/IssueStockDialog";
 import ReceiveStockDialog from "@/features/inventory/components/ReceiveStockDialog";
+import StockCardDialog from "@/features/inventory/components/StockCardDialog";
 import StockDetailsDialog from "@/features/inventory/components/StockDetailsDialog";
 import StockStatusBadge from "@/features/inventory/components/StockStatusBadge";
 import StockTransactionsDialog from "@/features/inventory/components/StockTransactionsDialog";
+import TransferStockDialog from "@/features/inventory/components/TransferStockDialog";
 import { useInventoryStockSummaries } from "@/features/inventory/hooks/use-inventory-stock";
-import { INVENTORY_PERMISSIONS } from "@/features/inventory/permissions";
+import {
+  INVENTORY_PERMISSIONS,
+  INVENTORY_STOCK_TRANSFER_PERMISSIONS,
+} from "@/features/inventory/permissions";
 import type {
   InventoryStockBalanceSummary,
   InventoryStockStatus,
@@ -44,11 +51,17 @@ const filterSelectClassName =
   "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto";
 
 export default function InventoryStockPage() {
-  const { hasPermission } = usePermissions();
+  const { hasPermission, hasAllPermissions } = usePermissions();
   const canRead = hasPermission(INVENTORY_PERMISSIONS.stockRead);
   const canReceive = hasPermission(INVENTORY_PERMISSIONS.stockReceive);
   const canIssue = hasPermission(INVENTORY_PERMISSIONS.stockIssue);
   const canAdjust = hasPermission(INVENTORY_PERMISSIONS.stockAdjust);
+  const canTransfer = hasAllPermissions(
+    INVENTORY_STOCK_TRANSFER_PERMISSIONS,
+  );
+  const canReadStockCard = hasPermission(
+    INVENTORY_PERMISSIONS.stockCardRead,
+  );
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<StockStatusFilter>("all");
@@ -60,7 +73,11 @@ export default function InventoryStockPage() {
     useState<InventoryStockBalanceSummary | null>(null);
   const [adjustItem, setAdjustItem] =
     useState<InventoryStockBalanceSummary | null>(null);
+  const [transferItem, setTransferItem] =
+    useState<InventoryStockBalanceSummary | null>(null);
   const [historyItem, setHistoryItem] =
+    useState<InventoryStockBalanceSummary | null>(null);
+  const [stockCardItem, setStockCardItem] =
     useState<InventoryStockBalanceSummary | null>(null);
   const [successMessage, setSuccessMessage] = useState("");
 
@@ -137,6 +154,11 @@ export default function InventoryStockPage() {
   function handleAdjustSuccess() {
     setAdjustItem(null);
     setSuccessMessage("Stock quantity adjusted successfully.");
+  }
+
+  function handleTransferSuccess() {
+    setTransferItem(null);
+    setSuccessMessage("Stock transferred successfully.");
   }
 
   const loadErrorMessage = stockQuery.isError
@@ -468,6 +490,23 @@ export default function InventoryStockPage() {
                           </Button>
                         )}
 
+                        {summary.isActive && canTransfer && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => setTransferItem(summary)}
+                            aria-label={`Transfer stock for ${summary.itemName}`}
+                            title="Transfer stock between locations"
+                            className="text-violet-700 hover:bg-violet-500/10 hover:text-violet-700 dark:text-violet-400"
+                          >
+                            <ArrowLeftRight
+                              className="size-4"
+                              aria-hidden="true"
+                            />
+                          </Button>
+                        )}
+
                         <Button
                           type="button"
                           variant="ghost"
@@ -479,6 +518,20 @@ export default function InventoryStockPage() {
                         >
                           <History className="size-4" aria-hidden="true" />
                         </Button>
+
+                        {canReadStockCard && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => setStockCardItem(summary)}
+                            aria-label={`View stock card for ${summary.itemName}`}
+                            title="View stock card"
+                            className="text-muted-foreground"
+                          >
+                            <BookOpen className="size-4" aria-hidden="true" />
+                          </Button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -520,10 +573,25 @@ export default function InventoryStockPage() {
         />
       )}
 
+      {transferItem && (
+        <TransferStockDialog
+          item={transferItem}
+          onClose={() => setTransferItem(null)}
+          onSuccess={handleTransferSuccess}
+        />
+      )}
+
       {historyItem && (
         <StockTransactionsDialog
           item={historyItem}
           onClose={() => setHistoryItem(null)}
+        />
+      )}
+
+      {stockCardItem && (
+        <StockCardDialog
+          item={stockCardItem}
+          onClose={() => setStockCardItem(null)}
         />
       )}
     </section>

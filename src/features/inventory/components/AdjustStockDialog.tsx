@@ -1,11 +1,15 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CircleAlert } from "lucide-react";
 import { useForm, useWatch, type SubmitHandler } from "react-hook-form";
 
 import { adjustInventoryStock } from "@/features/inventory/api/inventory-api";
-import { inventoryStockQueryKey } from "@/features/inventory/hooks/use-inventory-stock";
+import {
+  inventoryStockCardQueryKey,
+  inventoryStockQueryKey,
+} from "@/features/inventory/hooks/use-inventory-stock";
+import { useStockLocationOptions } from "@/features/inventory/hooks/use-stock-location-options";
 import {
   createAdjustStockSchema,
   type AdjustStockFormValues,
@@ -36,6 +40,9 @@ type AdjustStockDialogProps = {
   onSuccess: () => void;
 };
 
+const selectClassName =
+  "h-10 w-full rounded-lg border border-input bg-background px-2.5 text-sm outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20";
+
 export default function AdjustStockDialog({
   item,
   onClose,
@@ -44,41 +51,76 @@ export default function AdjustStockDialog({
   const queryClient = useQueryClient();
   const [pendingReview, setPendingReview] =
     useState<AdjustStockFormValues | null>(null);
+  const [selectedLocationId, setSelectedLocationId] = useState("");
 
-  const adjustSchema = useMemo(
-    () => createAdjustStockSchema(item.quantityOnHand),
-    [item.quantityOnHand],
+  const locations = useStockLocationOptions({
+    itemId: item.inventoryItemId,
+    requireBalance: true,
+  });
+
+  const selectedLocation = locations.options.find(
+    (location) => location.id === selectedLocationId,
   );
+  const currentQuantity = selectedLocation?.quantityOnHand ?? null;
 
   const {
     register,
     handleSubmit,
     control,
+    setValue,
     formState: { errors },
   } = useForm<AdjustStockFormValues>({
-    resolver: zodResolver(adjustSchema),
+    resolver: zodResolver(createAdjustStockSchema(currentQuantity)),
     defaultValues: {
-      newQuantity: item.quantityOnHand,
+      storageLocationId: "",
+      newQuantity: undefined as unknown as number,
       remarks: "",
     },
   });
 
+  const selectedLocationField = register("storageLocationId", {
+    onChange: (event) => {
+      const locationId = event.target.value;
+      const location = locations.options.find(
+        (option) => option.id === locationId,
+      );
+
+      setSelectedLocationId(locationId);
+      setPendingReview(null);
+      setValue(
+        "newQuantity",
+        location
+          ? (location.quantityOnHand ?? 0)
+          : (undefined as unknown as number),
+        { shouldValidate: false },
+      );
+    },
+  });
+
   const enteredQuantity = useWatch({ control, name: "newQuantity" });
+
   const difference =
-    Number.isFinite(enteredQuantity) && enteredQuantity >= 0
-      ? enteredQuantity - item.quantityOnHand
+    currentQuantity !== null &&
+    Number.isFinite(enteredQuantity) &&
+    enteredQuantity >= 0
+      ? enteredQuantity - currentQuantity
       : null;
 
   const adjustMutation = useMutation({
     mutationFn: (values: AdjustStockFormValues) =>
-      adjustInventoryStock(item.inventoryItemId, {
+      adjustInventoryStock({
+        inventoryItemId: item.inventoryItemId,
+        storageLocationId: values.storageLocationId,
         newQuantity: values.newQuantity,
-        remarks: values.remarks,
+        remarks: values.remarks.trim(),
       }),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: inventoryStockQueryKey,
-      });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: inventoryStockQueryKey }),
+        queryClient.invalidateQueries({
+          queryKey: inventoryStockCardQueryKey,
+        }),
+      ]);
 
       onSuccess();
     },
@@ -98,6 +140,15 @@ export default function AdjustStockDialog({
       )
     : "";
 
+  const locationsError = locations.isError
+    ? getInventoryErrorMessage(
+        locations.error,
+        "Unable to load storage locations.",
+      )
+    : "";
+  const noLocations =
+    !locations.isPending && !locations.isError && locations.options.length === 0;
+
   return (
     <Dialog
       open
@@ -116,8 +167,8 @@ export default function AdjustStockDialog({
         <DialogHeader>
           <DialogTitle>Adjust stock</DialogTitle>
           <DialogDescription>
-            Set the new total quantity on hand. This is a correction, not a
-            stock movement, and requires remarks.
+            Set a new quantity at a storage location. This is a correction, not
+            a stock movement, and requires remarks.
           </DialogDescription>
         </DialogHeader>
 
@@ -126,7 +177,7 @@ export default function AdjustStockDialog({
             {item.itemCode} — {item.itemName}
           </p>
           <p className="mt-1 text-muted-foreground">
-            Current quantity:{" "}
+            Total quantity on hand:{" "}
             <span className="font-medium text-foreground">
               {formatInventoryQuantity(item.quantityOnHand)}
             </span>
@@ -139,8 +190,14 @@ export default function AdjustStockDialog({
               <p className="font-medium">Confirm adjustment</p>
               <dl className="mt-3 space-y-2">
                 <div className="flex items-center justify-between gap-4">
+                  <dt className="text-muted-foreground">Storage location</dt>
+                  <dd>{selectedLocation?.label ?? "—"}</dd>
+                </div>
+                <div className="flex items-center justify-between gap-4">
                   <dt className="text-muted-foreground">Current quantity</dt>
-                  <dd>{formatInventoryQuantity(item.quantityOnHand)}</dd>
+                  <dd>
+                    {formatInventoryQuantity(currentQuantity ?? 0)}
+                  </dd>
                 </div>
                 <div className="flex items-center justify-between gap-4">
                   <dt className="text-muted-foreground">New quantity</dt>
@@ -153,13 +210,15 @@ export default function AdjustStockDialog({
                   <dd
                     className={cn(
                       "font-medium",
-                      pendingReview.newQuantity > item.quantityOnHand
+                      currentQuantity !== null &&
+                        pendingReview.newQuantity > currentQuantity
                         ? "text-emerald-700 dark:text-emerald-400"
                         : "text-amber-700 dark:text-amber-400",
                     )}
                   >
                     {formatSignedQuantity(
-                      pendingReview.newQuantity - item.quantityOnHand,
+                      pendingReview.newQuantity -
+                        (currentQuantity ?? 0),
                     )}
                   </dd>
                 </div>
@@ -221,8 +280,64 @@ export default function AdjustStockDialog({
             noValidate
           >
             <div className="space-y-2">
+              <Label htmlFor="adjust-storage-location">
+                Storage location{" "}
+                <span className="text-destructive" aria-hidden="true">
+                  *
+                </span>
+              </Label>
+              <select
+                id="adjust-storage-location"
+                {...selectedLocationField}
+                className={selectClassName}
+                disabled={
+                  locations.isPending || locations.options.length === 0
+                }
+                aria-required="true"
+                aria-invalid={Boolean(errors.storageLocationId)}
+              >
+                <option value="">
+                  {locations.isPending
+                    ? "Loading storage locations..."
+                    : "Select a storage location"}
+                </option>
+                {locations.options.map((location) => (
+                  <option key={location.id} value={location.id}>
+                    {location.label}
+                  </option>
+                ))}
+              </select>
+              {errors.storageLocationId?.message && (
+                <p role="alert" className="text-sm text-destructive">
+                  {errors.storageLocationId.message}
+                </p>
+              )}
+              {locationsError && (
+                <div className="flex flex-col gap-2">
+                  <p role="alert" className="text-sm text-destructive">
+                    {locationsError}
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={locations.refetch}
+                    className="h-8 self-start px-3"
+                  >
+                    Retry
+                  </Button>
+                </div>
+              )}
+              {noLocations && (
+                <p className="text-sm text-muted-foreground">
+                  No stock balance exists for this item at any storage
+                  location. Receive stock first.
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-2">
               <Label htmlFor="adjust-new-quantity">
-                New quantity{" "}
+                New quantity at this location{" "}
                 <span className="text-destructive" aria-hidden="true">
                   *
                 </span>
@@ -236,11 +351,18 @@ export default function AdjustStockDialog({
                 {...register("newQuantity", { valueAsNumber: true })}
                 aria-required="true"
                 aria-invalid={Boolean(errors.newQuantity)}
+                disabled={currentQuantity === null}
                 className="h-10"
               />
               {errors.newQuantity?.message && (
                 <p role="alert" className="text-sm text-destructive">
                   {errors.newQuantity.message}
+                </p>
+              )}
+              {currentQuantity !== null && (
+                <p className="text-xs text-muted-foreground">
+                  Current quantity at the selected location:{" "}
+                  {formatInventoryQuantity(currentQuantity)}
                 </p>
               )}
             </div>
@@ -275,7 +397,7 @@ export default function AdjustStockDialog({
 
             <div className="rounded-md border border-border bg-muted/40 p-3 text-sm">
               <p className="text-muted-foreground">
-                Difference from current quantity
+                Difference from the selected location quantity
               </p>
               <p
                 className={cn(
@@ -304,7 +426,11 @@ export default function AdjustStockDialog({
               >
                 Cancel
               </Button>
-              <Button type="submit" className="h-10 px-4">
+              <Button
+                type="submit"
+                disabled={locations.options.length === 0}
+                className="h-10 px-4"
+              >
                 Review adjustment
               </Button>
             </DialogFooter>

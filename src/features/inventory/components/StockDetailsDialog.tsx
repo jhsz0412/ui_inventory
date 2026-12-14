@@ -2,10 +2,16 @@ import type { ReactNode } from "react";
 import { LoaderCircle } from "lucide-react";
 
 import StockStatusBadge from "@/features/inventory/components/StockStatusBadge";
-import { useInventoryStockBalance } from "@/features/inventory/hooks/use-inventory-stock";
+import {
+  useInventoryLocationStockBalances,
+  useInventoryStockBalance,
+} from "@/features/inventory/hooks/use-inventory-stock";
+import { useStorageLocations } from "@/features/inventory/hooks/use-storage-locations";
+import { INVENTORY_PERMISSIONS } from "@/features/inventory/permissions";
 import type { InventoryStockBalanceSummary } from "@/features/inventory/types/inventory-stock";
 import { getInventoryErrorMessage } from "@/features/inventory/utils/errors";
 import { formatInventoryQuantity } from "@/features/inventory/utils/quantity";
+import { usePermissions } from "@/features/auth/hooks/use-permissions";
 import StatusBadge from "@/features/organization/shared/components/StatusBadge";
 import { formatDateTime } from "@/features/organization/shared/utils/date";
 import { Button } from "@/components/ui/button";
@@ -40,7 +46,25 @@ export default function StockDetailsDialog({
   item,
   onClose,
 }: StockDetailsDialogProps) {
+  const { hasPermission } = usePermissions();
+  const canReadLocations = hasPermission(
+    INVENTORY_PERMISSIONS.storageLocationsRead,
+  );
   const balanceQuery = useInventoryStockBalance(item.inventoryItemId);
+  const locationBalancesQuery = useInventoryLocationStockBalances(
+    item.inventoryItemId,
+  );
+  const locationsQuery = useStorageLocations({
+    enabled: canReadLocations,
+  });
+
+  const locationById = new Map(
+    (locationsQuery.data ?? []).map((location) => [
+      location.id,
+      location,
+    ]),
+  );
+  const locationBalances = locationBalancesQuery.data ?? [];
 
   return (
     <Dialog
@@ -113,6 +137,64 @@ export default function StockDetailsDialog({
                 )}
               />
             </dl>
+
+            <div className="mt-4 rounded-md border border-border bg-muted/40 p-3">
+              <div className="flex items-center justify-between gap-4">
+                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                  Stock by storage location
+                </p>
+                {locationBalancesQuery.isFetching && (
+                  <LoaderCircle
+                    className="size-3.5 animate-spin text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                )}
+              </div>
+
+              {locationBalancesQuery.isError ? (
+                <p className="mt-2 text-sm text-destructive">
+                  {getInventoryErrorMessage(
+                    locationBalancesQuery.error,
+                    "Unable to load per-location balances.",
+                  )}
+                </p>
+              ) : locationBalances.length === 0 ? (
+                <p className="mt-2 text-sm text-muted-foreground">
+                  No storage location has received this item yet.
+                </p>
+              ) : (
+                <ul className="mt-2 divide-y divide-border">
+                  {locationBalances.map((balance) => {
+                    const location = locationById.get(
+                      balance.storageLocationId,
+                    );
+
+                    return (
+                      <li
+                        key={balance.id}
+                        className="flex items-center justify-between gap-4 py-2 text-sm"
+                      >
+                        <span className="text-muted-foreground">
+                          {location
+                            ? `${location.code} — ${location.name}`
+                            : balance.storageLocationId}
+                        </span>
+                        <span className="font-medium">
+                          {formatInventoryQuantity(balance.quantityOnHand)}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+
+              {!canReadLocations && (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Storage location names require the
+                  inventory.storage-locations.read permission.
+                </p>
+              )}
+            </div>
 
             {!item.isActive && (
               <p className="mt-4 rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-400">

@@ -6,6 +6,7 @@ import LoginPage from "@/features/auth/pages/LoginPage";
 import ProtectedRoute from "@/app/router/ProtectedRoute";
 import PermissionRoute from "@/app/router/PermissionRoute";
 import { ORGANIZATION_PERMISSIONS } from "@/features/organization/shared/permissions";
+import { INVENTORY_PERMISSIONS } from "@/features/inventory/permissions";
 import InventoryItemsPage from "@/features/inventory/pages/InventoryItemsPage";
 import InventoryCategoriesPage from "@/features/inventory/pages/InventoryCategoriesPage";
 import UnitsOfMeasurePage from "@/features/inventory/pages/UnitsOfMeasurePage";
@@ -111,21 +112,76 @@ export default function AppRouter() {
                 element={<PermissionsPage />}
               />
             </Route>
-            <Route path="inventory/items" element={<InventoryItemsPage />} />
             <Route
-              path="inventory/units-of-measure"
-              element={<UnitsOfMeasurePage />}
-            />
+              element={
+                <PermissionRoute
+                  permission={INVENTORY_PERMISSIONS.itemsRead}
+                />
+              }
+            >
+              <Route path="inventory/items" element={<InventoryItemsPage />} />
+            </Route>
             <Route
-              path="inventory/categories"
-              element={<InventoryCategoriesPage />}
-            />
-            <Route path="inventory/warehouses" element={<WarehousesPage />} />
+              element={
+                <PermissionRoute
+                  permission={INVENTORY_PERMISSIONS.unitsRead}
+                />
+              }
+            >
+              <Route
+                path="inventory/units-of-measure"
+                element={<UnitsOfMeasurePage />}
+              />
+            </Route>
             <Route
-              path="inventory/storage-locations"
-              element={<StorageLocationsPage />}
-            />
-            <Route path="inventory/stock" element={<InventoryStockPage />} />
+              element={
+                <PermissionRoute
+                  permission={INVENTORY_PERMISSIONS.categoriesRead}
+                />
+              }
+            >
+              <Route
+                path="inventory/categories"
+                element={<InventoryCategoriesPage />}
+              />
+            </Route>
+            <Route
+              element={
+                <PermissionRoute
+                  permission={INVENTORY_PERMISSIONS.warehousesRead}
+                />
+              }
+            >
+              <Route
+                path="inventory/warehouses"
+                element={<WarehousesPage />}
+              />
+            </Route>
+            <Route
+              element={
+                <PermissionRoute
+                  permission={INVENTORY_PERMISSIONS.storageLocationsRead}
+                />
+              }
+            >
+              <Route
+                path="inventory/storage-locations"
+                element={<StorageLocationsPage />}
+              />
+            </Route>
+            <Route
+              element={
+                <PermissionRoute
+                  permission={INVENTORY_PERMISSIONS.stockRead}
+                />
+              }
+            >
+              <Route path="inventory/stock" element={<InventoryStockPage />} />
+              <Route
+                path="inventory/stock-movements"
+                element={<PlaceholderPage />}
+              />
+            </Route>
             <Route
               element={
                 <PermissionRoute permission={MENU_PERMISSIONS.read} />
@@ -136,10 +192,6 @@ export default function AppRouter() {
                 element={<MenuGroupAssignmentsPage />}
               />
             </Route>
-            <Route
-              path="inventory/stock-movements"
-              element={<PlaceholderPage />}
-            />
 
             <Route path="planning/fiscal-years" element={<FiscalYearsPage />} />
             <Route path="planning/ppmps" element={<PpmpsPage />} />

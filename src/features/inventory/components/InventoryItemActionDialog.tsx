@@ -8,6 +8,7 @@ import {
   restoreInventoryItem,
 } from "@/features/inventory/api/inventory-api";
 import { inventoryItemsQueryKey } from "@/features/inventory/hooks/use-inventory-items";
+import { inventoryStockQueryKey } from "@/features/inventory/hooks/use-inventory-stock";
 import type { InventoryItem } from "@/features/inventory/types/inventory-item";
 import { getInventoryErrorMessage } from "@/features/inventory/utils/errors";
 import { ApiError } from "@/services/api-error";
@@ -97,9 +98,10 @@ export default function InventoryItemActionDialog({
       }
     },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: inventoryItemsQueryKey,
-      });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: inventoryItemsQueryKey }),
+        queryClient.invalidateQueries({ queryKey: inventoryStockQueryKey }),
+      ]);
 
       onSuccess(action);
     },

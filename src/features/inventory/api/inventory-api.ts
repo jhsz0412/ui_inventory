@@ -5,8 +5,11 @@ import type { UnitOfMeasure } from "@/features/inventory/types/unit-of-measure";
 import type { Warehouse } from "@/features/inventory/types/warehouse";
 import type { StorageLocation } from "@/features/inventory/types/storage-location";
 import type {
+  InventoryLocationStockBalance,
+  InventoryLocationStockSummary,
   InventoryStockBalance,
   InventoryStockBalanceSummary,
+  InventoryStockCard,
   InventoryStockStatus,
   InventoryStockTransaction,
 } from "@/features/inventory/types/inventory-stock";
@@ -125,6 +128,11 @@ export type UpdateInventoryItemRequest = {
   categoryId: string;
   unitOfMeasureId: string;
   reorderLevel: number;
+  /**
+   * The backend accepts an optional item code change; omitting it leaves the
+   * current code untouched.
+   */
+  itemCode?: string | null;
 };
 
 export function updateInventoryItem(
@@ -227,31 +235,26 @@ export type SetStorageLocationStatusRequest = {
   isActive: boolean;
 };
 
-export function getStorageLocationsByWarehouse(warehouseId: string) {
+export function getStorageLocations(warehouseId?: string) {
+  const query = warehouseId
+    ? `?warehouseId=${encodeURIComponent(warehouseId)}`
+    : "";
+
   return apiRequest<StorageLocation[]>(
-    `/api/inventory/storage-locations/warehouse/${warehouseId}`,
+    `/api/inventory/storage-locations${query}`,
   );
 }
 
+export function getStorageLocationsByWarehouse(warehouseId: string) {
+  return getStorageLocations(warehouseId);
+}
+
 /**
- * The backend currently exposes storage locations per warehouse only, so the
- * full collection is assembled from each warehouse. This keeps the page
- * functional without changing the API contract.
+ * The collection endpoint accepts an optional warehouse filter, so a single
+ * request replaces the previous per-warehouse fan-out.
  */
-export async function getAllStorageLocations() {
-  const warehouses = await getWarehouses();
-
-  if (warehouses.length === 0) {
-    return [] as StorageLocation[];
-  }
-
-  const locationGroups = await Promise.all(
-    warehouses.map((warehouse) =>
-      getStorageLocationsByWarehouse(warehouse.id),
-    ),
-  );
-
-  return locationGroups.flat();
+export function getAllStorageLocations() {
+  return getStorageLocations();
 }
 
 export function getStorageLocation(id: string) {
@@ -326,49 +329,36 @@ export function getInventoryStockSummaries(
   );
 }
 
+/** Aggregate balance across every storage location. */
 export function getInventoryStockBalance(inventoryItemId: string) {
   return apiRequest<InventoryStockBalance>(
     `/api/inventory/stock/${inventoryItemId}`,
   );
 }
 
-export function receiveInventoryStock(
-  inventoryItemId: string,
-  quantity: number,
-) {
-  return apiRequest<InventoryStockBalance>(
-    `/api/inventory/stock/${inventoryItemId}/receive`,
-    {
-      method: "POST",
-      body: { quantity },
-    },
+/** Stock movements across every storage location. */
+export function getInventoryStockTransactions(inventoryItemId: string) {
+  return apiRequest<InventoryStockTransaction[]>(
+    `/api/inventory/stock/${inventoryItemId}/transactions`,
   );
 }
 
-export function issueInventoryStock(
-  inventoryItemId: string,
-  quantity: number,
-) {
-  return apiRequest<InventoryStockBalance>(
-    `/api/inventory/stock/${inventoryItemId}/issue`,
-    {
-      method: "POST",
-      body: { quantity },
-    },
-  );
-}
-
-export type AdjustInventoryStockRequest = {
-  newQuantity: number;
-  remarks: string;
+/**
+ * Stock operations are location-aware on the backend. The aggregate
+ * `/api/inventory/stock/{id}/...` endpoints also require a storage location,
+ * so the frontend uses the canonical location-stock routes.
+ */
+export type ReceiveInventoryStockRequest = {
+  inventoryItemId: string;
+  storageLocationId: string;
+  quantity: number;
+  referenceNumber: string;
+  remarks?: string | null;
 };
 
-export function adjustInventoryStock(
-  inventoryItemId: string,
-  request: AdjustInventoryStockRequest,
-) {
-  return apiRequest<InventoryStockBalance>(
-    `/api/inventory/stock/${inventoryItemId}/adjust`,
+export function receiveInventoryStock(request: ReceiveInventoryStockRequest) {
+  return apiRequest<InventoryLocationStockBalance>(
+    "/api/inventory/location-stock/receive",
     {
       method: "POST",
       body: request,
@@ -376,8 +366,133 @@ export function adjustInventoryStock(
   );
 }
 
-export function getInventoryStockTransactions(inventoryItemId: string) {
+export type IssueInventoryStockRequest = {
+  inventoryItemId: string;
+  storageLocationId: string;
+  quantity: number;
+  referenceNumber?: string | null;
+  remarks?: string | null;
+};
+
+export function issueInventoryStock(request: IssueInventoryStockRequest) {
+  return apiRequest<InventoryLocationStockBalance>(
+    "/api/inventory/location-stock/issue",
+    {
+      method: "POST",
+      body: request,
+    },
+  );
+}
+
+export type AdjustInventoryStockRequest = {
+  inventoryItemId: string;
+  storageLocationId: string;
+  newQuantity: number;
+  remarks: string;
+};
+
+export function adjustInventoryStock(request: AdjustInventoryStockRequest) {
+  return apiRequest<InventoryLocationStockBalance>(
+    "/api/inventory/location-stock/adjust",
+    {
+      method: "POST",
+      body: request,
+    },
+  );
+}
+
+export type TransferInventoryStockRequest = {
+  inventoryItemId: string;
+  sourceStorageLocationId: string;
+  destinationStorageLocationId: string;
+  quantity: number;
+  referenceNumber: string;
+  remarks?: string | null;
+};
+
+export function transferInventoryStock(
+  request: TransferInventoryStockRequest,
+) {
+  return apiRequest<void>("/api/inventory/location-stock/transfer", {
+    method: "POST",
+    body: request,
+  });
+}
+
+export function getInventoryLocationStockBalances(inventoryItemId: string) {
+  return apiRequest<InventoryLocationStockBalance[]>(
+    `/api/inventory/location-stock/${inventoryItemId}/locations`,
+  );
+}
+
+export function getInventoryLocationStockBalance(
+  inventoryItemId: string,
+  storageLocationId: string,
+) {
+  return apiRequest<InventoryLocationStockBalance>(
+    `/api/inventory/location-stock/${inventoryItemId}/locations/${storageLocationId}`,
+  );
+}
+
+export function getInventoryLocationStockSummary(inventoryItemId: string) {
+  return apiRequest<InventoryLocationStockSummary>(
+    `/api/inventory/location-stock/${inventoryItemId}/summary`,
+  );
+}
+
+export function getInventoryLocationStockTransactions(
+  inventoryItemId: string,
+  storageLocationId: string,
+) {
   return apiRequest<InventoryStockTransaction[]>(
-    `/api/inventory/stock/${inventoryItemId}/transactions`,
+    `/api/inventory/location-stock/${inventoryItemId}/locations/${storageLocationId}/transactions`,
+  );
+}
+
+export type InventoryStockCardParams = {
+  inventoryItemId?: string;
+  stockNumber?: string;
+  startDate?: string;
+  endDate?: string;
+  page?: number;
+  pageSize?: number;
+};
+
+/**
+ * The backend requires exactly one of `inventoryItemId` or `stockNumber`.
+ */
+export function getInventoryStockCard(
+  params: InventoryStockCardParams,
+) {
+  const searchParams = new URLSearchParams();
+
+  if (params.inventoryItemId) {
+    searchParams.set("inventoryItemId", params.inventoryItemId);
+  }
+
+  if (params.stockNumber) {
+    searchParams.set("stockNumber", params.stockNumber);
+  }
+
+  if (params.startDate) {
+    searchParams.set("startDate", params.startDate);
+  }
+
+  if (params.endDate) {
+    searchParams.set("endDate", params.endDate);
+  }
+
+  if (params.page !== undefined) {
+    searchParams.set("page", String(params.page));
+  }
+
+  if (params.pageSize !== undefined) {
+    searchParams.set("pageSize", String(params.pageSize));
+  }
+
+  const query = searchParams.toString();
+
+  return apiRequest<InventoryStockCard>(
+    `/api/inventory/stock-card${query ? `?${query}` : ""}`,
   );
 }

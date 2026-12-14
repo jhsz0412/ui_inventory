@@ -6,6 +6,7 @@ import { useForm, type SubmitHandler } from "react-hook-form";
 import { createInventoryItem } from "@/features/inventory/api/inventory-api";
 import { useInventoryCategories } from "@/features/inventory/hooks/use-inventory-categories";
 import { inventoryItemsQueryKey } from "@/features/inventory/hooks/use-inventory-items";
+import { inventoryStockQueryKey } from "@/features/inventory/hooks/use-inventory-stock";
 import { useUnitsOfMeasure } from "@/features/inventory/hooks/use-units-of-measure";
 import {
   inventoryItemSchema,
@@ -62,9 +63,10 @@ export default function CreateInventoryItemForm({
   const createMutation = useMutation({
     mutationFn: createInventoryItem,
     onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: inventoryItemsQueryKey,
-      });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: inventoryItemsQueryKey }),
+        queryClient.invalidateQueries({ queryKey: inventoryStockQueryKey }),
+      ]);
 
       onSuccess();
     },

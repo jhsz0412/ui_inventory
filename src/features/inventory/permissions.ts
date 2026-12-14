@@ -26,4 +26,15 @@ export const INVENTORY_PERMISSIONS = {
   stockReceive: "inventory.stock.receive",
   stockIssue: "inventory.stock.issue",
   stockAdjust: "inventory.stock.adjust",
+  stockCardRead: "inventory.stock-card.read",
 } as const;
+
+/**
+ * Moving stock between locations removes it from the source and adds it to
+ * the destination, so the backend requires both the issue and receive
+ * permissions. There is no dedicated `inventory.stock.transfer` permission.
+ */
+export const INVENTORY_STOCK_TRANSFER_PERMISSIONS = [
+  INVENTORY_PERMISSIONS.stockIssue,
+  INVENTORY_PERMISSIONS.stockReceive,
+] as const;
