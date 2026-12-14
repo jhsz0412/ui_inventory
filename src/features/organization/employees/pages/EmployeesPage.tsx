@@ -28,6 +28,8 @@ import { useEmployees } from "@/features/organization/employees/hooks/use-employ
 import { usePositions } from "@/features/organization/positions/hooks/use-positions";
 import { useUsers } from "@/features/organization/users/hooks/use-users";
 import type { Employee } from "@/features/organization/employees/types/employee";
+import { usePermissions } from "@/features/auth/hooks/use-permissions";
+import { ORGANIZATION_PERMISSIONS } from "@/features/organization/shared/permissions";
 import {
   getEmployeeInitials,
   getEmployeeListName,
@@ -50,6 +52,11 @@ const filterSelectClassName =
   "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto";
 
 export default function EmployeesPage() {
+  const { hasPermission } = usePermissions();
+  const canManageEmployees = hasPermission(
+    ORGANIZATION_PERMISSIONS.employeesManage,
+  );
+
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const linkedDetailsEmployeeId = searchParams.get("employeeId");
@@ -287,10 +294,12 @@ export default function EmployeesPage() {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <Button onClick={openCreateDialog} className="h-10 px-4">
-            <Plus className="size-4" aria-hidden="true" />
-            Add employee
-          </Button>
+          {canManageEmployees && (
+            <Button onClick={openCreateDialog} className="h-10 px-4">
+              <Plus className="size-4" aria-hidden="true" />
+              Add employee
+            </Button>
+          )}
 
           <Button
             type="button"
@@ -548,12 +557,12 @@ export default function EmployeesPage() {
               >
                 Clear filters
               </Button>
-            ) : (
+            ) : canManageEmployees ? (
               <Button onClick={openCreateDialog} className="mt-4 h-10 px-4">
                 <Plus className="size-4" aria-hidden="true" />
                 Add employee
               </Button>
-            )}
+            ) : null}
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -693,41 +702,45 @@ export default function EmployeesPage() {
                             <Eye className="size-4" aria-hidden="true" />
                           </Button>
 
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => openEditDialog(employee.id)}
-                            aria-label={`Edit ${displayName}`}
-                            title="Edit employee"
-                            className="text-muted-foreground"
-                          >
-                            <Pencil className="size-4" aria-hidden="true" />
-                          </Button>
+                          {canManageEmployees && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => openEditDialog(employee.id)}
+                              aria-label={`Edit ${displayName}`}
+                              title="Edit employee"
+                              className="text-muted-foreground"
+                            >
+                              <Pencil className="size-4" aria-hidden="true" />
+                            </Button>
+                          )}
 
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => openStatusDialog(employee)}
-                            aria-label={
-                              employee.isActive
-                                ? `Deactivate ${displayName}`
-                                : `Activate ${displayName}`
-                            }
-                            title={
-                              employee.isActive
-                                ? "Deactivate employee"
-                                : "Activate employee"
-                            }
-                            className={
-                              employee.isActive
-                                ? "text-destructive hover:bg-destructive/10 hover:text-destructive"
-                                : "text-emerald-700 hover:bg-emerald-500/10 hover:text-emerald-700 dark:text-emerald-400 dark:hover:text-emerald-400"
-                            }
-                          >
-                            <Power className="size-4" aria-hidden="true" />
-                          </Button>
+                          {canManageEmployees && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => openStatusDialog(employee)}
+                              aria-label={
+                                employee.isActive
+                                  ? `Deactivate ${displayName}`
+                                  : `Activate ${displayName}`
+                              }
+                              title={
+                                employee.isActive
+                                  ? "Deactivate employee"
+                                  : "Activate employee"
+                              }
+                              className={
+                                employee.isActive
+                                  ? "text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                  : "text-emerald-700 hover:bg-emerald-500/10 hover:text-emerald-700 dark:text-emerald-400 dark:hover:text-emerald-400"
+                              }
+                            >
+                              <Power className="size-4" aria-hidden="true" />
+                            </Button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -762,7 +775,7 @@ export default function EmployeesPage() {
         </Dialog>
       )}
 
-      {editEmployeeId && (
+      {canManageEmployees && editEmployeeId && (
         <EditEmployeeDialog
           employeeId={editEmployeeId}
           onClose={() => setEditEmployeeId(null)}
@@ -780,10 +793,12 @@ export default function EmployeesPage() {
           onEdit={openEditDialog}
           onStatusChange={openStatusDialog}
           onViewUserAccount={viewUserAccount}
+          canEdit={canManageEmployees}
+          canChangeStatus={canManageEmployees}
         />
       )}
 
-      {statusEmployee && (
+      {canManageEmployees && statusEmployee && (
         <EmployeeStatusDialog
           employee={statusEmployee}
           linkedUser={usersByEmployeeId.get(statusEmployee.id) ?? null}

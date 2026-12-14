@@ -18,6 +18,8 @@ import PositionForm from "@/features/organization/positions/components/PositionF
 import PositionStatusDialog from "@/features/organization/positions/components/PositionStatusDialog";
 import { usePositions } from "@/features/organization/positions/hooks/use-positions";
 import type { Position } from "@/features/organization/positions/types/position";
+import { usePermissions } from "@/features/auth/hooks/use-permissions";
+import { ORGANIZATION_PERMISSIONS } from "@/features/organization/shared/permissions";
 import StatCard from "@/features/organization/shared/components/StatCard";
 import StatusBadge from "@/features/organization/shared/components/StatusBadge";
 import { formatDateTime } from "@/features/organization/shared/utils/date";
@@ -39,6 +41,11 @@ const filterSelectClassName =
   "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto";
 
 export default function PositionsPage() {
+  const { hasPermission } = usePermissions();
+  const canManagePositions = hasPermission(
+    ORGANIZATION_PERMISSIONS.positionsManage,
+  );
+
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
 
@@ -158,10 +165,12 @@ export default function PositionsPage() {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <Button onClick={openCreateDialog} className="h-10 px-4">
-            <Plus className="size-4" aria-hidden="true" />
-            Add position
-          </Button>
+          {canManagePositions && (
+            <Button onClick={openCreateDialog} className="h-10 px-4">
+              <Plus className="size-4" aria-hidden="true" />
+              Add position
+            </Button>
+          )}
 
           <Button
             type="button"
@@ -309,12 +318,12 @@ export default function PositionsPage() {
               >
                 Clear filters
               </Button>
-            ) : (
+            ) : canManagePositions ? (
               <Button onClick={openCreateDialog} className="mt-4 h-10 px-4">
                 <Plus className="size-4" aria-hidden="true" />
                 Add position
               </Button>
-            )}
+            ) : null}
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -385,41 +394,45 @@ export default function PositionsPage() {
                           <Eye className="size-4" aria-hidden="true" />
                         </Button>
 
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => openEditDialog(position.id)}
-                          aria-label={`Edit ${position.name}`}
-                          title="Edit position"
-                          className="text-muted-foreground"
-                        >
-                          <Pencil className="size-4" aria-hidden="true" />
-                        </Button>
+                        {canManagePositions && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => openEditDialog(position.id)}
+                            aria-label={`Edit ${position.name}`}
+                            title="Edit position"
+                            className="text-muted-foreground"
+                          >
+                            <Pencil className="size-4" aria-hidden="true" />
+                          </Button>
+                        )}
 
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => openStatusDialog(position)}
-                          aria-label={
-                            position.isActive
-                              ? `Deactivate ${position.name}`
-                              : `Activate ${position.name}`
-                          }
-                          title={
-                            position.isActive
-                              ? "Deactivate position"
-                              : "Activate position"
-                          }
-                          className={
-                            position.isActive
-                              ? "text-destructive hover:bg-destructive/10 hover:text-destructive"
-                              : "text-emerald-700 hover:bg-emerald-500/10 hover:text-emerald-700 dark:text-emerald-400 dark:hover:text-emerald-400"
-                          }
-                        >
-                          <Power className="size-4" aria-hidden="true" />
-                        </Button>
+                        {canManagePositions && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => openStatusDialog(position)}
+                            aria-label={
+                              position.isActive
+                                ? `Deactivate ${position.name}`
+                                : `Activate ${position.name}`
+                            }
+                            title={
+                              position.isActive
+                                ? "Deactivate position"
+                                : "Activate position"
+                            }
+                            className={
+                              position.isActive
+                                ? "text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                : "text-emerald-700 hover:bg-emerald-500/10 hover:text-emerald-700 dark:text-emerald-400 dark:hover:text-emerald-400"
+                            }
+                          >
+                            <Power className="size-4" aria-hidden="true" />
+                          </Button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -453,7 +466,7 @@ export default function PositionsPage() {
         </Dialog>
       )}
 
-      {editPositionId && (
+      {canManagePositions && editPositionId && (
         <EditPositionDialog
           positionId={editPositionId}
           onClose={() => setEditPositionId(null)}
@@ -467,10 +480,12 @@ export default function PositionsPage() {
           onClose={() => setDetailsPositionId(null)}
           onEdit={openEditDialog}
           onStatusChange={openStatusDialog}
+          canEdit={canManagePositions}
+          canChangeStatus={canManagePositions}
         />
       )}
 
-      {statusPosition && (
+      {canManagePositions && statusPosition && (
         <PositionStatusDialog
           position={statusPosition}
           onClose={() => setStatusPosition(null)}

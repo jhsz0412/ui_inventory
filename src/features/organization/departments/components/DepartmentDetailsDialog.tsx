@@ -21,6 +21,8 @@ type DepartmentDetailsDialogProps = {
   onClose: () => void;
   onEdit: (departmentId: string) => void;
   onStatusChange: (department: Department) => void;
+  canEdit?: boolean;
+  canChangeStatus?: boolean;
 };
 
 function getLoadErrorMessage(error: unknown) {
@@ -61,6 +63,8 @@ export default function DepartmentDetailsDialog({
   onClose,
   onEdit,
   onStatusChange,
+  canEdit = true,
+  canChangeStatus = true,
 }: DepartmentDetailsDialogProps) {
   const departmentQuery = useDepartment(departmentId);
   const department = departmentQuery.data;
@@ -164,21 +168,25 @@ export default function DepartmentDetailsDialog({
               >
                 Close
               </Button>
-              <Button
-                type="button"
-                variant={department.isActive ? "destructive" : "default"}
-                onClick={() => onStatusChange(department)}
-                className="h-10 px-4"
-              >
-                {department.isActive ? "Deactivate" : "Activate"}
-              </Button>
-              <Button
-                type="button"
-                onClick={() => onEdit(department.id)}
-                className="h-10 px-4"
-              >
-                Edit department
-              </Button>
+              {canChangeStatus && (
+                <Button
+                  type="button"
+                  variant={department.isActive ? "destructive" : "default"}
+                  onClick={() => onStatusChange(department)}
+                  className="h-10 px-4"
+                >
+                  {department.isActive ? "Deactivate" : "Activate"}
+                </Button>
+              )}
+              {canEdit && (
+                <Button
+                  type="button"
+                  onClick={() => onEdit(department.id)}
+                  className="h-10 px-4"
+                >
+                  Edit department
+                </Button>
+              )}
             </DialogFooter>
           </>
         ) : (

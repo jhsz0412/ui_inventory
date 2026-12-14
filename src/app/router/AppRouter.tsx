@@ -4,6 +4,8 @@ import PlaceholderPage from "@/components/shared/PlaceholderPage";
 import DashboardPage from "@/features/dashboard/pages/DashboardPage";
 import LoginPage from "@/features/auth/pages/LoginPage";
 import ProtectedRoute from "@/app/router/ProtectedRoute";
+import PermissionRoute from "@/app/router/PermissionRoute";
+import { ORGANIZATION_PERMISSIONS } from "@/features/organization/shared/permissions";
 import InventoryItemsPage from "@/features/inventory/pages/InventoryItemsPage";
 import InventoryCategoriesPage from "@/features/inventory/pages/InventoryCategoriesPage";
 import UnitsOfMeasurePage from "@/features/inventory/pages/UnitsOfMeasurePage";
@@ -39,19 +41,75 @@ export default function AppRouter() {
           <Route element={<AppLayout />}>
             <Route index element={<DashboardPage />} />
             <Route path="dashboard" element={<DashboardPage />} />
-            <Route path="organization/employees" element={<EmployeesPage />} />
             <Route
-              path="organization/departments"
-              element={<DepartmentsPage />}
-            />
-            <Route path="organization/groups" element={<GroupsPage />} />
-            <Route path="organization/positions" element={<PositionsPage />} />
-            <Route path="organization/users" element={<UsersPage />} />
-            <Route path="organization/roles" element={<RolesPage />} />
+              element={
+                <PermissionRoute
+                  permission={ORGANIZATION_PERMISSIONS.employeesRead}
+                />
+              }
+            >
+              <Route path="organization/employees" element={<EmployeesPage />} />
+            </Route>
             <Route
-              path="organization/permissions"
-              element={<PermissionsPage />}
-            />
+              element={
+                <PermissionRoute
+                  permission={ORGANIZATION_PERMISSIONS.departmentsRead}
+                />
+              }
+            >
+              <Route
+                path="organization/departments"
+                element={<DepartmentsPage />}
+              />
+            </Route>
+            <Route
+              element={
+                <PermissionRoute
+                  permission={ORGANIZATION_PERMISSIONS.groupsRead}
+                />
+              }
+            >
+              <Route path="organization/groups" element={<GroupsPage />} />
+            </Route>
+            <Route
+              element={
+                <PermissionRoute
+                  permission={ORGANIZATION_PERMISSIONS.positionsRead}
+                />
+              }
+            >
+              <Route path="organization/positions" element={<PositionsPage />} />
+            </Route>
+            <Route
+              element={
+                <PermissionRoute
+                  permission={ORGANIZATION_PERMISSIONS.usersRead}
+                />
+              }
+            >
+              <Route path="organization/users" element={<UsersPage />} />
+            </Route>
+            <Route
+              element={
+                <PermissionRoute
+                  permission={ORGANIZATION_PERMISSIONS.rolesManage}
+                />
+              }
+            >
+              <Route path="organization/roles" element={<RolesPage />} />
+            </Route>
+            <Route
+              element={
+                <PermissionRoute
+                  permission={ORGANIZATION_PERMISSIONS.permissionsManage}
+                />
+              }
+            >
+              <Route
+                path="organization/permissions"
+                element={<PermissionsPage />}
+              />
+            </Route>
             <Route path="inventory/items" element={<InventoryItemsPage />} />
             <Route
               path="inventory/units-of-measure"

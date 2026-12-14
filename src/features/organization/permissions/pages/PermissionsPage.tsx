@@ -19,6 +19,8 @@ import PermissionForm from "@/features/organization/permissions/components/Permi
 import PermissionRolesDialog from "@/features/organization/permissions/components/PermissionRolesDialog";
 import { usePermissions } from "@/features/organization/permissions/hooks/use-permissions";
 import type { Permission } from "@/features/organization/permissions/types/permission";
+import { usePermissions as useTokenPermissions } from "@/features/auth/hooks/use-permissions";
+import { ORGANIZATION_PERMISSIONS } from "@/features/organization/shared/permissions";
 import StatCard from "@/features/organization/shared/components/StatCard";
 import { formatDateTime } from "@/features/organization/shared/utils/date";
 import { ApiError } from "@/services/api-error";
@@ -34,6 +36,11 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
 export default function PermissionsPage() {
+  const authPermissions = useTokenPermissions();
+  const canManagePermissions = authPermissions.hasPermission(
+    ORGANIZATION_PERMISSIONS.permissionsManage,
+  );
+
   const [search, setSearch] = useState("");
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -145,10 +152,12 @@ export default function PermissionsPage() {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <Button onClick={openCreateDialog} className="h-10 px-4">
-            <Plus className="size-4" aria-hidden="true" />
-            Add permission
-          </Button>
+          {canManagePermissions && (
+            <Button onClick={openCreateDialog} className="h-10 px-4">
+              <Plus className="size-4" aria-hidden="true" />
+              Add permission
+            </Button>
+          )}
 
           <Button
             type="button"
@@ -278,12 +287,12 @@ export default function PermissionsPage() {
               >
                 Clear search
               </Button>
-            ) : (
+            ) : canManagePermissions ? (
               <Button onClick={openCreateDialog} className="mt-4 h-10 px-4">
                 <Plus className="size-4" aria-hidden="true" />
                 Add permission
               </Button>
-            )}
+            ) : null}
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -363,41 +372,47 @@ export default function PermissionsPage() {
                           <Eye className="size-4" aria-hidden="true" />
                         </Button>
 
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => openRolesDialog(permission)}
-                          aria-label={`View roles assigned to ${permission.name}`}
-                          title="View assigned roles"
-                          className="text-muted-foreground"
-                        >
-                          <ShieldCheck className="size-4" aria-hidden="true" />
-                        </Button>
+                        {canManagePermissions && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => openRolesDialog(permission)}
+                            aria-label={`View roles assigned to ${permission.name}`}
+                            title="View assigned roles"
+                            className="text-muted-foreground"
+                          >
+                            <ShieldCheck className="size-4" aria-hidden="true" />
+                          </Button>
+                        )}
 
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => openEditDialog(permission.id)}
-                          aria-label={`Edit ${permission.name}`}
-                          title="Edit permission"
-                          className="text-muted-foreground"
-                        >
-                          <Pencil className="size-4" aria-hidden="true" />
-                        </Button>
+                        {canManagePermissions && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => openEditDialog(permission.id)}
+                            aria-label={`Edit ${permission.name}`}
+                            title="Edit permission"
+                            className="text-muted-foreground"
+                          >
+                            <Pencil className="size-4" aria-hidden="true" />
+                          </Button>
+                        )}
 
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => openDeleteDialog(permission)}
-                          aria-label={`Delete ${permission.name}`}
-                          title="Delete permission"
-                          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                        >
-                          <Trash2 className="size-4" aria-hidden="true" />
-                        </Button>
+                        {canManagePermissions && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => openDeleteDialog(permission)}
+                            aria-label={`Delete ${permission.name}`}
+                            title="Delete permission"
+                            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                          >
+                            <Trash2 className="size-4" aria-hidden="true" />
+                          </Button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -431,7 +446,7 @@ export default function PermissionsPage() {
         </Dialog>
       )}
 
-      {editPermissionId && (
+      {canManagePermissions && editPermissionId && (
         <EditPermissionDialog
           permissionId={editPermissionId}
           onClose={() => setEditPermissionId(null)}
@@ -444,10 +459,11 @@ export default function PermissionsPage() {
           permissionId={detailsPermissionId}
           onClose={() => setDetailsPermissionId(null)}
           onEdit={openEditDialog}
+          canEdit={canManagePermissions}
         />
       )}
 
-      {deletePermission && (
+      {canManagePermissions && deletePermission && (
         <DeletePermissionDialog
           permission={deletePermission}
           onClose={() => setDeletePermission(null)}
@@ -455,7 +471,7 @@ export default function PermissionsPage() {
         />
       )}
 
-      {rolesPermission && (
+      {canManagePermissions && rolesPermission && (
         <PermissionRolesDialog
           permission={rolesPermission}
           onClose={() => setRolesPermission(null)}

@@ -25,6 +25,8 @@ import UserForm from "@/features/organization/users/components/UserForm";
 import UserStatusDialog from "@/features/organization/users/components/UserStatusDialog";
 import { useUsers } from "@/features/organization/users/hooks/use-users";
 import { useEmployees } from "@/features/organization/employees/hooks/use-employees";
+import { usePermissions } from "@/features/auth/hooks/use-permissions";
+import { ORGANIZATION_PERMISSIONS } from "@/features/organization/shared/permissions";
 import StatCard from "@/features/organization/shared/components/StatCard";
 import StatusBadge from "@/features/organization/shared/components/StatusBadge";
 import { AccountAccessBadge } from "@/features/organization/shared/components/AccountStatusBadge";
@@ -48,6 +50,12 @@ const filterSelectClassName =
   "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto";
 
 export default function UsersPage() {
+  const { hasPermission } = usePermissions();
+  const canManageUsers = hasPermission(ORGANIZATION_PERMISSIONS.usersManage);
+  const canManageUserRoles = hasPermission(
+    ORGANIZATION_PERMISSIONS.userRolesManage,
+  );
+
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const linkedDetailsUserId = searchParams.get("userId");
@@ -254,10 +262,12 @@ export default function UsersPage() {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <Button onClick={openCreateDialog} className="h-10 px-4">
-            <Plus className="size-4" aria-hidden="true" />
-            Add user
-          </Button>
+          {canManageUsers && (
+            <Button onClick={openCreateDialog} className="h-10 px-4">
+              <Plus className="size-4" aria-hidden="true" />
+              Add user
+            </Button>
+          )}
 
           <Button
             type="button"
@@ -431,12 +441,12 @@ export default function UsersPage() {
               >
                 Clear filters
               </Button>
-            ) : (
+            ) : canManageUsers ? (
               <Button onClick={openCreateDialog} className="mt-4 h-10 px-4">
                 <Plus className="size-4" aria-hidden="true" />
                 Add user
               </Button>
-            )}
+            ) : null}
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -609,56 +619,62 @@ export default function UsersPage() {
                             <Eye className="size-4" aria-hidden="true" />
                           </Button>
 
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => openEditDialog(user.id)}
-                            aria-label={`Edit ${user.userName}`}
-                            title="Edit user"
-                            className="text-muted-foreground"
-                          >
-                            <Pencil className="size-4" aria-hidden="true" />
-                          </Button>
+                          {canManageUsers && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => openEditDialog(user.id)}
+                              aria-label={`Edit ${user.userName}`}
+                              title="Edit user"
+                              className="text-muted-foreground"
+                            >
+                              <Pencil className="size-4" aria-hidden="true" />
+                            </Button>
+                          )}
 
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => openRolesDialog(user)}
-                            aria-label={`Manage roles for ${user.userName}`}
-                            title="Manage roles"
-                            className="text-muted-foreground"
-                          >
-                            <ShieldCheck
-                              className="size-4"
-                              aria-hidden="true"
-                            />
-                          </Button>
+                          {canManageUserRoles && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => openRolesDialog(user)}
+                              aria-label={`Manage roles for ${user.userName}`}
+                              title="Manage roles"
+                              className="text-muted-foreground"
+                            >
+                              <ShieldCheck
+                                className="size-4"
+                                aria-hidden="true"
+                              />
+                            </Button>
+                          )}
 
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => openStatusDialog(user)}
-                            aria-label={
-                              user.isActive
-                                ? `Deactivate ${user.userName}`
-                                : `Activate ${user.userName}`
-                            }
-                            title={
-                              user.isActive
-                                ? "Deactivate user"
-                                : "Activate user"
-                            }
-                            className={
-                              user.isActive
-                                ? "text-destructive hover:bg-destructive/10 hover:text-destructive"
-                                : "text-emerald-700 hover:bg-emerald-500/10 hover:text-emerald-700 dark:text-emerald-400 dark:hover:text-emerald-400"
-                            }
-                          >
-                            <Power className="size-4" aria-hidden="true" />
-                          </Button>
+                          {canManageUsers && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => openStatusDialog(user)}
+                              aria-label={
+                                user.isActive
+                                  ? `Deactivate ${user.userName}`
+                                  : `Activate ${user.userName}`
+                              }
+                              title={
+                                user.isActive
+                                  ? "Deactivate user"
+                                  : "Activate user"
+                              }
+                              className={
+                                user.isActive
+                                  ? "text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                  : "text-emerald-700 hover:bg-emerald-500/10 hover:text-emerald-700 dark:text-emerald-400 dark:hover:text-emerald-400"
+                              }
+                            >
+                              <Power className="size-4" aria-hidden="true" />
+                            </Button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -693,7 +709,7 @@ export default function UsersPage() {
         </Dialog>
       )}
 
-      {editUserId && (
+      {canManageUsers && editUserId && (
         <EditUserDialog
           userId={editUserId}
           onClose={() => setEditUserId(null)}
@@ -708,10 +724,12 @@ export default function UsersPage() {
           onEdit={openEditDialog}
           onStatusChange={openStatusDialog}
           onViewEmployee={viewEmployeeRecord}
+          canEdit={canManageUsers}
+          canChangeStatus={canManageUsers}
         />
       )}
 
-      {statusUser && (
+      {canManageUsers && statusUser && (
         <UserStatusDialog
           user={statusUser}
           linkedEmployee={
@@ -722,7 +740,7 @@ export default function UsersPage() {
         />
       )}
 
-      {rolesUser && (
+      {canManageUserRoles && rolesUser && (
         <ManageUserRolesDialog
           user={rolesUser}
           onClose={() => setRolesUser(null)}

@@ -18,6 +18,7 @@ type PermissionDetailsDialogProps = {
   permissionId: string;
   onClose: () => void;
   onEdit: (permissionId: string) => void;
+  canEdit?: boolean;
 };
 
 function getLoadErrorMessage(error: unknown) {
@@ -61,6 +62,7 @@ export default function PermissionDetailsDialog({
   permissionId,
   onClose,
   onEdit,
+  canEdit = true,
 }: PermissionDetailsDialogProps) {
   const permissionQuery = usePermission(permissionId);
   const permission = permissionQuery.data;
@@ -161,13 +163,15 @@ export default function PermissionDetailsDialog({
               >
                 Close
               </Button>
-              <Button
-                type="button"
-                onClick={() => onEdit(permission.id)}
-                className="h-10 px-4"
-              >
-                Edit permission
-              </Button>
+              {canEdit && (
+                <Button
+                  type="button"
+                  onClick={() => onEdit(permission.id)}
+                  className="h-10 px-4"
+                >
+                  Edit permission
+                </Button>
+              )}
             </DialogFooter>
           </>
         ) : (

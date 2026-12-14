@@ -43,6 +43,8 @@ type EmployeeDetailsDialogProps = {
   onEdit: (employeeId: string) => void;
   onStatusChange: (employee: Employee) => void;
   onViewUserAccount?: (userId: string) => void;
+  canEdit?: boolean;
+  canChangeStatus?: boolean;
 };
 
 function getLoadErrorMessage(error: unknown) {
@@ -77,6 +79,8 @@ export default function EmployeeDetailsDialog({
   onEdit,
   onStatusChange,
   onViewUserAccount,
+  canEdit = true,
+  canChangeStatus = true,
 }: EmployeeDetailsDialogProps) {
   const employeeQuery = useEmployee(employeeId);
   const departmentsQuery = useDepartments();
@@ -318,21 +322,25 @@ export default function EmployeeDetailsDialog({
               >
                 Close
               </Button>
-              <Button
-                type="button"
-                variant={employee.isActive ? "destructive" : "default"}
-                onClick={() => onStatusChange(employee)}
-                className="h-10 px-4"
-              >
-                {employee.isActive ? "Deactivate" : "Activate"}
-              </Button>
-              <Button
-                type="button"
-                onClick={() => onEdit(employee.id)}
-                className="h-10 px-4"
-              >
-                Edit employee
-              </Button>
+              {canChangeStatus && (
+                <Button
+                  type="button"
+                  variant={employee.isActive ? "destructive" : "default"}
+                  onClick={() => onStatusChange(employee)}
+                  className="h-10 px-4"
+                >
+                  {employee.isActive ? "Deactivate" : "Activate"}
+                </Button>
+              )}
+              {canEdit && (
+                <Button
+                  type="button"
+                  onClick={() => onEdit(employee.id)}
+                  className="h-10 px-4"
+                >
+                  Edit employee
+                </Button>
+              )}
             </DialogFooter>
           </>
         ) : (

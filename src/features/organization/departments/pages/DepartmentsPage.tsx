@@ -18,6 +18,8 @@ import DepartmentStatusDialog from "@/features/organization/departments/componen
 import EditDepartmentDialog from "@/features/organization/departments/components/EditDepartmentDialog";
 import { useDepartments } from "@/features/organization/departments/hooks/use-departments";
 import type { Department } from "@/features/organization/departments/types/department";
+import { usePermissions } from "@/features/auth/hooks/use-permissions";
+import { ORGANIZATION_PERMISSIONS } from "@/features/organization/shared/permissions";
 import StatCard from "@/features/organization/shared/components/StatCard";
 import StatusBadge from "@/features/organization/shared/components/StatusBadge";
 import { formatDateTime } from "@/features/organization/shared/utils/date";
@@ -39,6 +41,14 @@ const filterSelectClassName =
   "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto";
 
 export default function DepartmentsPage() {
+  const { hasPermission } = usePermissions();
+  const canCreate = hasPermission(
+    ORGANIZATION_PERMISSIONS.departmentsCreate,
+  );
+  const canUpdate = hasPermission(
+    ORGANIZATION_PERMISSIONS.departmentsUpdate,
+  );
+
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
 
@@ -164,10 +174,12 @@ export default function DepartmentsPage() {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <Button onClick={openCreateDialog} className="h-10 px-4">
-            <Plus className="size-4" aria-hidden="true" />
-            Add department
-          </Button>
+          {canCreate && (
+            <Button onClick={openCreateDialog} className="h-10 px-4">
+              <Plus className="size-4" aria-hidden="true" />
+              Add department
+            </Button>
+          )}
 
           <Button
             type="button"
@@ -315,12 +327,12 @@ export default function DepartmentsPage() {
               >
                 Clear filters
               </Button>
-            ) : (
+            ) : canCreate ? (
               <Button onClick={openCreateDialog} className="mt-4 h-10 px-4">
                 <Plus className="size-4" aria-hidden="true" />
                 Add department
               </Button>
-            )}
+            ) : null}
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -391,41 +403,45 @@ export default function DepartmentsPage() {
                           <Eye className="size-4" aria-hidden="true" />
                         </Button>
 
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => openEditDialog(department.id)}
-                          aria-label={`Edit ${department.name}`}
-                          title="Edit department"
-                          className="text-muted-foreground"
-                        >
-                          <Pencil className="size-4" aria-hidden="true" />
-                        </Button>
+                        {canUpdate && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => openEditDialog(department.id)}
+                            aria-label={`Edit ${department.name}`}
+                            title="Edit department"
+                            className="text-muted-foreground"
+                          >
+                            <Pencil className="size-4" aria-hidden="true" />
+                          </Button>
+                        )}
 
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => openStatusDialog(department)}
-                          aria-label={
-                            department.isActive
-                              ? `Deactivate ${department.name}`
-                              : `Activate ${department.name}`
-                          }
-                          title={
-                            department.isActive
-                              ? "Deactivate department"
-                              : "Activate department"
-                          }
-                          className={
-                            department.isActive
-                              ? "text-destructive hover:bg-destructive/10 hover:text-destructive"
-                              : "text-emerald-700 hover:bg-emerald-500/10 hover:text-emerald-700 dark:text-emerald-400 dark:hover:text-emerald-400"
-                          }
-                        >
-                          <Power className="size-4" aria-hidden="true" />
-                        </Button>
+                        {canUpdate && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => openStatusDialog(department)}
+                            aria-label={
+                              department.isActive
+                                ? `Deactivate ${department.name}`
+                                : `Activate ${department.name}`
+                            }
+                            title={
+                              department.isActive
+                                ? "Deactivate department"
+                                : "Activate department"
+                            }
+                            className={
+                              department.isActive
+                                ? "text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                : "text-emerald-700 hover:bg-emerald-500/10 hover:text-emerald-700 dark:text-emerald-400 dark:hover:text-emerald-400"
+                            }
+                          >
+                            <Power className="size-4" aria-hidden="true" />
+                          </Button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -459,7 +475,7 @@ export default function DepartmentsPage() {
         </Dialog>
       )}
 
-      {editDepartmentId && (
+      {canUpdate && editDepartmentId && (
         <EditDepartmentDialog
           departmentId={editDepartmentId}
           onClose={() => setEditDepartmentId(null)}
@@ -473,10 +489,12 @@ export default function DepartmentsPage() {
           onClose={() => setDetailsDepartmentId(null)}
           onEdit={openEditDialog}
           onStatusChange={openStatusDialog}
+          canEdit={canUpdate}
+          canChangeStatus={canUpdate}
         />
       )}
 
-      {statusDepartment && (
+      {canUpdate && statusDepartment && (
         <DepartmentStatusDialog
           department={statusDepartment}
           onClose={() => setStatusDepartment(null)}

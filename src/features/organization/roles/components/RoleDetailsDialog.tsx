@@ -20,6 +20,8 @@ type RoleDetailsDialogProps = {
   onClose: () => void;
   onEdit: (roleId: string) => void;
   onManagePermissions: (role: Role) => void;
+  canEdit?: boolean;
+  canManagePermissions?: boolean;
 };
 
 function getLoadErrorMessage(error: unknown) {
@@ -64,6 +66,8 @@ export default function RoleDetailsDialog({
   onClose,
   onEdit,
   onManagePermissions,
+  canEdit = true,
+  canManagePermissions = true,
 }: RoleDetailsDialogProps) {
   const roleQuery = useRole(roleId);
   const role = roleQuery.data;
@@ -161,21 +165,25 @@ export default function RoleDetailsDialog({
               >
                 Close
               </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => onManagePermissions(role)}
-                className="h-10 px-4"
-              >
-                Manage permissions
-              </Button>
-              <Button
-                type="button"
-                onClick={() => onEdit(role.id)}
-                className="h-10 px-4"
-              >
-                Edit role
-              </Button>
+              {canManagePermissions && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => onManagePermissions(role)}
+                  className="h-10 px-4"
+                >
+                  Manage permissions
+                </Button>
+              )}
+              {canEdit && (
+                <Button
+                  type="button"
+                  onClick={() => onEdit(role.id)}
+                  className="h-10 px-4"
+                >
+                  Edit role
+                </Button>
+              )}
             </DialogFooter>
           </>
         ) : (

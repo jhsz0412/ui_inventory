@@ -27,6 +27,9 @@ type GroupDetailsDialogProps = {
   onEdit: (groupId: string) => void;
   onStatusChange: (group: Group) => void;
   onManageMembers: (group: Group) => void;
+  canEdit?: boolean;
+  canChangeStatus?: boolean;
+  canManageMembers?: boolean;
 };
 
 function getLoadErrorMessage(error: unknown) {
@@ -68,6 +71,9 @@ export default function GroupDetailsDialog({
   onEdit,
   onStatusChange,
   onManageMembers,
+  canEdit = true,
+  canChangeStatus = true,
+  canManageMembers = true,
 }: GroupDetailsDialogProps) {
   const groupQuery = useGroup(groupId);
   const group = groupQuery.data;
@@ -172,30 +178,36 @@ export default function GroupDetailsDialog({
               >
                 Close
               </Button>
-              <Button
-                type="button"
-                variant={group.isActive ? "destructive" : "default"}
-                onClick={() => onStatusChange(group)}
-                className="h-10 px-4"
-              >
-                {group.isActive ? "Deactivate" : "Activate"}
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => onEdit(group.id)}
-                className="h-10 px-4"
-              >
-                Edit group
-              </Button>
-              <Button
-                type="button"
-                onClick={() => onManageMembers(group)}
-                className="h-10 px-4"
-              >
-                <UserCog className="size-4" aria-hidden="true" />
-                Manage members
-              </Button>
+              {canChangeStatus && (
+                <Button
+                  type="button"
+                  variant={group.isActive ? "destructive" : "default"}
+                  onClick={() => onStatusChange(group)}
+                  className="h-10 px-4"
+                >
+                  {group.isActive ? "Deactivate" : "Activate"}
+                </Button>
+              )}
+              {canEdit && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => onEdit(group.id)}
+                  className="h-10 px-4"
+                >
+                  Edit group
+                </Button>
+              )}
+              {canManageMembers && (
+                <Button
+                  type="button"
+                  onClick={() => onManageMembers(group)}
+                  className="h-10 px-4"
+                >
+                  <UserCog className="size-4" aria-hidden="true" />
+                  Manage members
+                </Button>
+              )}
             </DialogFooter>
           </>
         ) : (

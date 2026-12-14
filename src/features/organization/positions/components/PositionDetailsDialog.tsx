@@ -21,6 +21,8 @@ type PositionDetailsDialogProps = {
   onClose: () => void;
   onEdit: (positionId: string) => void;
   onStatusChange: (position: Position) => void;
+  canEdit?: boolean;
+  canChangeStatus?: boolean;
 };
 
 function getLoadErrorMessage(error: unknown) {
@@ -61,6 +63,8 @@ export default function PositionDetailsDialog({
   onClose,
   onEdit,
   onStatusChange,
+  canEdit = true,
+  canChangeStatus = true,
 }: PositionDetailsDialogProps) {
   const positionQuery = usePosition(positionId);
   const position = positionQuery.data;
@@ -164,21 +168,25 @@ export default function PositionDetailsDialog({
               >
                 Close
               </Button>
-              <Button
-                type="button"
-                variant={position.isActive ? "destructive" : "default"}
-                onClick={() => onStatusChange(position)}
-                className="h-10 px-4"
-              >
-                {position.isActive ? "Deactivate" : "Activate"}
-              </Button>
-              <Button
-                type="button"
-                onClick={() => onEdit(position.id)}
-                className="h-10 px-4"
-              >
-                Edit position
-              </Button>
+              {canChangeStatus && (
+                <Button
+                  type="button"
+                  variant={position.isActive ? "destructive" : "default"}
+                  onClick={() => onStatusChange(position)}
+                  className="h-10 px-4"
+                >
+                  {position.isActive ? "Deactivate" : "Activate"}
+                </Button>
+              )}
+              {canEdit && (
+                <Button
+                  type="button"
+                  onClick={() => onEdit(position.id)}
+                  className="h-10 px-4"
+                >
+                  Edit position
+                </Button>
+              )}
             </DialogFooter>
           </>
         ) : (

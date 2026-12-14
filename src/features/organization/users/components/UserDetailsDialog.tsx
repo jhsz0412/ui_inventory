@@ -30,6 +30,8 @@ type UserDetailsDialogProps = {
   onEdit: (userId: string) => void;
   onStatusChange: (user: UserType) => void;
   onViewEmployee?: (employeeId: string) => void;
+  canEdit?: boolean;
+  canChangeStatus?: boolean;
 };
 
 function getLoadErrorMessage(error: unknown) {
@@ -65,6 +67,8 @@ export default function UserDetailsDialog({
   onEdit,
   onStatusChange,
   onViewEmployee,
+  canEdit = true,
+  canChangeStatus = true,
 }: UserDetailsDialogProps) {
   const userQuery = useUser(userId);
   const employeesQuery = useEmployees();
@@ -248,21 +252,25 @@ export default function UserDetailsDialog({
                   View employee
                 </Button>
               )}
-              <Button
-                type="button"
-                variant={user.isActive ? "destructive" : "default"}
-                onClick={() => onStatusChange(user)}
-                className="h-10 px-4"
-              >
-                {user.isActive ? "Deactivate" : "Activate"}
-              </Button>
-              <Button
-                type="button"
-                onClick={() => onEdit(user.id)}
-                className="h-10 px-4"
-              >
-                Edit user
-              </Button>
+              {canChangeStatus && (
+                <Button
+                  type="button"
+                  variant={user.isActive ? "destructive" : "default"}
+                  onClick={() => onStatusChange(user)}
+                  className="h-10 px-4"
+                >
+                  {user.isActive ? "Deactivate" : "Activate"}
+                </Button>
+              )}
+              {canEdit && (
+                <Button
+                  type="button"
+                  onClick={() => onEdit(user.id)}
+                  className="h-10 px-4"
+                >
+                  Edit user
+                </Button>
+              )}
             </DialogFooter>
           </>
         ) : (

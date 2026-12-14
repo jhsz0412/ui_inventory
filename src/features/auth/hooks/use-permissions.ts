@@ -17,10 +17,21 @@ export function usePermissions() {
   );
 
   const hasAnyPermission = useCallback(
-    (required: string[]) =>
+    (required: readonly string[]) =>
       required.some((permission) => permissions.has(permission)),
     [permissions],
   );
 
-  return { permissions, hasPermission, hasAnyPermission };
+  const hasAllPermissions = useCallback(
+    (required: readonly string[]) =>
+      required.every((permission) => permissions.has(permission)),
+    [permissions],
+  );
+
+  return {
+    permissions,
+    hasPermission,
+    hasAnyPermission,
+    hasAllPermissions,
+  };
 }

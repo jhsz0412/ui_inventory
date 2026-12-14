@@ -20,6 +20,8 @@ import GroupMembersDialog from "@/features/organization/groups/components/GroupM
 import GroupStatusDialog from "@/features/organization/groups/components/GroupStatusDialog";
 import { useGroups } from "@/features/organization/groups/hooks/use-groups";
 import type { Group } from "@/features/organization/groups/types/group";
+import { usePermissions } from "@/features/auth/hooks/use-permissions";
+import { ORGANIZATION_PERMISSIONS } from "@/features/organization/shared/permissions";
 import StatCard from "@/features/organization/shared/components/StatCard";
 import StatusBadge from "@/features/organization/shared/components/StatusBadge";
 import { formatDateTime } from "@/features/organization/shared/utils/date";
@@ -41,6 +43,9 @@ const filterSelectClassName =
   "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto";
 
 export default function GroupsPage() {
+  const { hasPermission } = usePermissions();
+  const canManageGroups = hasPermission(ORGANIZATION_PERMISSIONS.groupsManage);
+
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
 
@@ -164,10 +169,12 @@ export default function GroupsPage() {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <Button onClick={openCreateDialog} className="h-10 px-4">
-            <Plus className="size-4" aria-hidden="true" />
-            Add group
-          </Button>
+          {canManageGroups && (
+            <Button onClick={openCreateDialog} className="h-10 px-4">
+              <Plus className="size-4" aria-hidden="true" />
+              Add group
+            </Button>
+          )}
 
           <Button
             type="button"
@@ -315,12 +322,12 @@ export default function GroupsPage() {
               >
                 Clear filters
               </Button>
-            ) : (
+            ) : canManageGroups ? (
               <Button onClick={openCreateDialog} className="mt-4 h-10 px-4">
                 <Plus className="size-4" aria-hidden="true" />
                 Add group
               </Button>
-            )}
+            ) : null}
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -391,53 +398,59 @@ export default function GroupsPage() {
                           <Eye className="size-4" aria-hidden="true" />
                         </Button>
 
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => openMembersDialog(group)}
-                          aria-label={`Manage members of ${group.name}`}
-                          title="Manage members"
-                          className="text-muted-foreground"
-                        >
-                          <UserCog className="size-4" aria-hidden="true" />
-                        </Button>
+                        {canManageGroups && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => openMembersDialog(group)}
+                            aria-label={`Manage members of ${group.name}`}
+                            title="Manage members"
+                            className="text-muted-foreground"
+                          >
+                            <UserCog className="size-4" aria-hidden="true" />
+                          </Button>
+                        )}
 
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => openEditDialog(group.id)}
-                          aria-label={`Edit ${group.name}`}
-                          title="Edit group"
-                          className="text-muted-foreground"
-                        >
-                          <Pencil className="size-4" aria-hidden="true" />
-                        </Button>
+                        {canManageGroups && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => openEditDialog(group.id)}
+                            aria-label={`Edit ${group.name}`}
+                            title="Edit group"
+                            className="text-muted-foreground"
+                          >
+                            <Pencil className="size-4" aria-hidden="true" />
+                          </Button>
+                        )}
 
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => openStatusDialog(group)}
-                          aria-label={
-                            group.isActive
-                              ? `Deactivate ${group.name}`
-                              : `Activate ${group.name}`
-                          }
-                          title={
-                            group.isActive
-                              ? "Deactivate group"
-                              : "Activate group"
-                          }
-                          className={
-                            group.isActive
-                              ? "text-destructive hover:bg-destructive/10 hover:text-destructive"
-                              : "text-emerald-700 hover:bg-emerald-500/10 hover:text-emerald-700 dark:text-emerald-400 dark:hover:text-emerald-400"
-                          }
-                        >
-                          <Power className="size-4" aria-hidden="true" />
-                        </Button>
+                        {canManageGroups && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => openStatusDialog(group)}
+                            aria-label={
+                              group.isActive
+                                ? `Deactivate ${group.name}`
+                                : `Activate ${group.name}`
+                            }
+                            title={
+                              group.isActive
+                                ? "Deactivate group"
+                                : "Activate group"
+                            }
+                            className={
+                              group.isActive
+                                ? "text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                : "text-emerald-700 hover:bg-emerald-500/10 hover:text-emerald-700 dark:text-emerald-400 dark:hover:text-emerald-400"
+                            }
+                          >
+                            <Power className="size-4" aria-hidden="true" />
+                          </Button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -471,7 +484,7 @@ export default function GroupsPage() {
         </Dialog>
       )}
 
-      {editGroupId && (
+      {canManageGroups && editGroupId && (
         <EditGroupDialog
           groupId={editGroupId}
           onClose={() => setEditGroupId(null)}
@@ -486,17 +499,20 @@ export default function GroupsPage() {
           onEdit={openEditDialog}
           onStatusChange={openStatusDialog}
           onManageMembers={openMembersDialog}
+          canEdit={canManageGroups}
+          canChangeStatus={canManageGroups}
+          canManageMembers={canManageGroups}
         />
       )}
 
-      {membersGroup && (
+      {canManageGroups && membersGroup && (
         <GroupMembersDialog
           group={membersGroup}
           onClose={() => setMembersGroup(null)}
         />
       )}
 
-      {statusGroup && (
+      {canManageGroups && statusGroup && (
         <GroupStatusDialog
           group={statusGroup}
           onClose={() => setStatusGroup(null)}

@@ -23,6 +23,8 @@ import RolePermissionsDialog, {
 } from "@/features/organization/roles/components/RolePermissionsDialog";
 import { useRoles } from "@/features/organization/roles/hooks/use-roles";
 import type { Role } from "@/features/organization/roles/types/role";
+import { usePermissions } from "@/features/auth/hooks/use-permissions";
+import { ORGANIZATION_PERMISSIONS } from "@/features/organization/shared/permissions";
 import StatCard from "@/features/organization/shared/components/StatCard";
 import { formatDateTime } from "@/features/organization/shared/utils/date";
 import { ApiError } from "@/services/api-error";
@@ -38,6 +40,15 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
 export default function RolesPage() {
+  const { hasPermission } = usePermissions();
+  const canManageRoles = hasPermission(ORGANIZATION_PERMISSIONS.rolesManage);
+  const canManagePermissions = hasPermission(
+    ORGANIZATION_PERMISSIONS.permissionsManage,
+  );
+  const canManageUserRoles = hasPermission(
+    ORGANIZATION_PERMISSIONS.userRolesManage,
+  );
+
   const [search, setSearch] = useState("");
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -158,10 +169,12 @@ export default function RolesPage() {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <Button onClick={openCreateDialog} className="h-10 px-4">
-            <Plus className="size-4" aria-hidden="true" />
-            Add role
-          </Button>
+          {canManageRoles && (
+            <Button onClick={openCreateDialog} className="h-10 px-4">
+              <Plus className="size-4" aria-hidden="true" />
+              Add role
+            </Button>
+          )}
 
           <Button
             type="button"
@@ -294,12 +307,12 @@ export default function RolesPage() {
               >
                 Clear search
               </Button>
-            ) : (
+            ) : canManageRoles ? (
               <Button onClick={openCreateDialog} className="mt-4 h-10 px-4">
                 <Plus className="size-4" aria-hidden="true" />
                 Add role
               </Button>
-            )}
+            ) : null}
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -367,53 +380,61 @@ export default function RolesPage() {
                           <Eye className="size-4" aria-hidden="true" />
                         </Button>
 
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => openEditDialog(role.id)}
-                          aria-label={`Edit ${role.name}`}
-                          title="Edit role"
-                          className="text-muted-foreground"
-                        >
-                          <Pencil className="size-4" aria-hidden="true" />
-                        </Button>
+                        {canManageRoles && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => openEditDialog(role.id)}
+                            aria-label={`Edit ${role.name}`}
+                            title="Edit role"
+                            className="text-muted-foreground"
+                          >
+                            <Pencil className="size-4" aria-hidden="true" />
+                          </Button>
+                        )}
 
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => openPermissionsDialog(role)}
-                          aria-label={`Manage permissions for ${role.name}`}
-                          title="Manage permissions"
-                          className="text-muted-foreground"
-                        >
-                          <KeyRound className="size-4" aria-hidden="true" />
-                        </Button>
+                        {canManagePermissions && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => openPermissionsDialog(role)}
+                            aria-label={`Manage permissions for ${role.name}`}
+                            title="Manage permissions"
+                            className="text-muted-foreground"
+                          >
+                            <KeyRound className="size-4" aria-hidden="true" />
+                          </Button>
+                        )}
 
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => openAssignedUsersDialog(role)}
-                          aria-label={`View assigned users for ${role.name}`}
-                          title="View assigned users"
-                          className="text-muted-foreground"
-                        >
-                          <Users className="size-4" aria-hidden="true" />
-                        </Button>
+                        {canManageUserRoles && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => openAssignedUsersDialog(role)}
+                            aria-label={`View assigned users for ${role.name}`}
+                            title="View assigned users"
+                            className="text-muted-foreground"
+                          >
+                            <Users className="size-4" aria-hidden="true" />
+                          </Button>
+                        )}
 
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => openDeleteDialog(role)}
-                          aria-label={`Delete ${role.name}`}
-                          title="Delete role"
-                          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                        >
-                          <Trash2 className="size-4" aria-hidden="true" />
-                        </Button>
+                        {canManageRoles && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => openDeleteDialog(role)}
+                            aria-label={`Delete ${role.name}`}
+                            title="Delete role"
+                            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                          >
+                            <Trash2 className="size-4" aria-hidden="true" />
+                          </Button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -447,7 +468,7 @@ export default function RolesPage() {
         </Dialog>
       )}
 
-      {editRoleId && (
+      {canManageRoles && editRoleId && (
         <EditRoleDialog
           roleId={editRoleId}
           onClose={() => setEditRoleId(null)}
@@ -461,10 +482,12 @@ export default function RolesPage() {
           onClose={() => setDetailsRoleId(null)}
           onEdit={openEditDialog}
           onManagePermissions={openPermissionsDialog}
+          canEdit={canManageRoles}
+          canManagePermissions={canManagePermissions}
         />
       )}
 
-      {deleteRole && (
+      {canManageRoles && deleteRole && (
         <DeleteRoleDialog
           role={deleteRole}
           onClose={() => setDeleteRole(null)}
@@ -472,7 +495,7 @@ export default function RolesPage() {
         />
       )}
 
-      {permissionsRole && (
+      {canManagePermissions && permissionsRole && (
         <RolePermissionsDialog
           role={permissionsRole}
           onClose={() => setPermissionsRole(null)}
@@ -480,7 +503,7 @@ export default function RolesPage() {
         />
       )}
 
-      {assignedUsersRole && (
+      {canManageUserRoles && assignedUsersRole && (
         <RoleAssignedUsersDialog
           role={assignedUsersRole}
           onClose={() => setAssignedUsersRole(null)}
