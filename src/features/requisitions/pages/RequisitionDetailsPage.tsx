@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import {
   ArrowLeft,
   CheckCircle2,
@@ -13,14 +13,11 @@ import RequisitionStatusBadge from "@/features/requisitions/components/Requisiti
 import { useRequisition } from "@/features/requisitions/hooks/use-requisitions";
 import { REQUISITION_PERMISSIONS } from "@/features/requisitions/permissions";
 import { usePermissions } from "@/features/auth/hooks/use-permissions";
-import { useInventoryItems } from "@/features/inventory/hooks/use-inventory-items";
-import { useFiscalYears } from "@/features/planning/hooks/use-fiscal-years";
 import {
   formatAmount,
   formatQuantity,
 } from "@/features/planning/shared/utils/format";
 import { getApiErrorMessage } from "@/features/planning/shared/utils/errors";
-import { useDepartments } from "@/features/organization/departments/hooks/use-departments";
 import { formatDateTime } from "@/features/organization/shared/utils/date";
 import { ApiError } from "@/services/api-error";
 import { Button } from "@/components/ui/button";
@@ -29,37 +26,10 @@ export default function RequisitionDetailsPage() {
   const { requisitionId } = useParams<{ requisitionId: string }>();
   const { hasPermission } = usePermissions();
   const requisitionQuery = useRequisition(requisitionId ?? null);
-  const inventoryItemsQuery = useInventoryItems();
-  const fiscalYearsQuery = useFiscalYears();
-  const departmentsQuery = useDepartments();
   const [isAddItemOpen, setIsAddItemOpen] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
 
   const requisition = requisitionQuery.data;
-
-  const inventoryItemById = useMemo(
-    () =>
-      new Map(
-        (inventoryItemsQuery.data ?? []).map((item) => [item.id, item]),
-      ),
-    [inventoryItemsQuery.data],
-  );
-
-  const fiscalYear = useMemo(
-    () =>
-      (fiscalYearsQuery.data ?? []).find(
-        (item) => item.id === requisition?.fiscalYearId,
-      ),
-    [fiscalYearsQuery.data, requisition?.fiscalYearId],
-  );
-
-  const department = useMemo(
-    () =>
-      (departmentsQuery.data ?? []).find(
-        (item) => item.id === requisition?.departmentId,
-      ),
-    [departmentsQuery.data, requisition?.departmentId],
-  );
 
   if (requisitionQuery.isPending) {
     return (
@@ -189,7 +159,9 @@ export default function RequisitionDetailsPage() {
             Fiscal year
           </p>
           <p className="mt-1 font-semibold">
-            {fiscalYear ? `${fiscalYear.code} — ${fiscalYear.name}` : "—"}
+            {requisition.fiscalYear
+              ? `${requisition.fiscalYear.code} — ${requisition.fiscalYear.name}`
+              : "—"}
           </p>
         </div>
         <div className="rounded-xl border border-border bg-card p-4">
@@ -197,7 +169,7 @@ export default function RequisitionDetailsPage() {
             Department
           </p>
           <p className="mt-1 font-semibold">
-            {department ? department.name : "—"}
+            {requisition.department?.name ?? "—"}
           </p>
         </div>
         <div className="rounded-xl border border-border bg-card p-4">
@@ -254,10 +226,13 @@ export default function RequisitionDetailsPage() {
               <thead className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
                   <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
-                    Item code
+                    Stock number
                   </th>
                   <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
                     Item name
+                  </th>
+                  <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
+                    UOM
                   </th>
                   <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
                     PPMP item
@@ -281,45 +256,40 @@ export default function RequisitionDetailsPage() {
               </thead>
 
               <tbody className="divide-y divide-border">
-                {requisition.items.map((item) => {
-                  const inventoryItem = inventoryItemById.get(
-                    item.inventoryItemId,
-                  );
-
-                  return (
-                    <tr key={item.id} className="hover:bg-muted/30">
-                      <td className="whitespace-nowrap px-4 py-3 font-medium">
-                        {inventoryItem?.itemCode ?? "—"}
-                      </td>
-                      <td className="px-4 py-3">
-                        {inventoryItem?.name ?? "—"}
-                      </td>
-                      <td
-                        className="whitespace-nowrap px-4 py-3 font-mono text-xs text-muted-foreground"
-                        title={item.ppmpItemId}
-                      >
-                        {item.ppmpItemId.slice(0, 8)}…
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
-                        {formatQuantity(item.quantityRequested)}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
-                        {formatQuantity(item.fulfilledQuantity)}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
-                        {formatAmount(item.estimatedUnitCost)}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right font-medium tabular-nums">
-                        {formatAmount(
-                          item.quantityRequested * item.estimatedUnitCost,
-                        )}
-                      </td>
-                      <td className="max-w-xs px-4 py-3 text-muted-foreground">
-                        {item.notes || "—"}
-                      </td>
-                    </tr>
-                  );
-                })}
+                {requisition.items.map((item) => (
+                  <tr key={item.id} className="hover:bg-muted/30">
+                    <td className="whitespace-nowrap px-4 py-3 font-medium">
+                      {item.stockNumber ?? "—"}
+                    </td>
+                    <td className="px-4 py-3">{item.itemName ?? "—"}</td>
+                    <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
+                      {item.unitOfMeasureCode ?? "—"}
+                    </td>
+                    <td
+                      className="whitespace-nowrap px-4 py-3 font-mono text-xs text-muted-foreground"
+                      title={item.ppmpItemId}
+                    >
+                      {item.ppmpItemId.slice(0, 8)}…
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
+                      {formatQuantity(item.quantityRequested)}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
+                      {formatQuantity(item.fulfilledQuantity)}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
+                      {formatAmount(item.estimatedUnitCost)}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-right font-medium tabular-nums">
+                      {formatAmount(
+                        item.quantityRequested * item.estimatedUnitCost,
+                      )}
+                    </td>
+                    <td className="max-w-xs px-4 py-3 text-muted-foreground">
+                      {item.notes || "—"}
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>

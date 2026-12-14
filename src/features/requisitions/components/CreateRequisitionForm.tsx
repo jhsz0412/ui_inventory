@@ -13,7 +13,6 @@ import {
   type RequisitionFormValues,
 } from "@/features/requisitions/schemas/requisition-schema";
 import type { Requisition } from "@/features/requisitions/types/requisition";
-import { useAuth } from "@/features/auth/hooks/use-auth";
 import { useFiscalYears } from "@/features/planning/hooks/use-fiscal-years";
 import { formatDateOnly } from "@/features/planning/shared/utils/format";
 import { getApiErrorMessage } from "@/features/planning/shared/utils/errors";
@@ -45,7 +44,6 @@ export default function CreateRequisitionForm({
   onSuccess,
 }: CreateRequisitionFormProps) {
   const queryClient = useQueryClient();
-  const { user } = useAuth();
   const fiscalYearsQuery = useFiscalYears();
   const departmentsQuery = useDepartments();
 
@@ -71,14 +69,7 @@ export default function CreateRequisitionForm({
 
   const createMutation = useMutation({
     mutationFn: (values: RequisitionFormValues) => {
-      if (!user?.employeeId) {
-        throw new Error(
-          "Your account is not linked to an employee record. Contact an administrator.",
-        );
-      }
-
       const request: CreateRequisitionRequest = {
-        requestedByEmployeeId: user.employeeId,
         departmentId: values.departmentId,
         fiscalYearId: values.fiscalYearId,
         purpose: values.purpose.trim(),
@@ -112,13 +103,7 @@ export default function CreateRequisitionForm({
   const optionsLoading = fiscalYearsQuery.isPending || departmentsQuery.isPending;
 
   const formError = createMutation.isError
-    ? createMutation.error instanceof Error &&
-      !("status" in createMutation.error)
-      ? createMutation.error.message
-      : getApiErrorMessage(
-          createMutation.error,
-          "Unable to create the requisition.",
-        )
+    ? getApiErrorMessage(createMutation.error, "Unable to create the requisition.")
     : "";
 
   return (
@@ -230,7 +215,7 @@ export default function CreateRequisitionForm({
         </Button>
         <Button
           type="submit"
-          disabled={isBusy || optionsLoading || !user?.employeeId}
+          disabled={isBusy || optionsLoading}
           className="h-10 px-4"
         >
           {isBusy ? "Creating..." : "Create requisition"}

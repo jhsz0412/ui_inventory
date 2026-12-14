@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import {
   ClipboardList,
   Eye,
@@ -13,9 +13,7 @@ import RequisitionStatusBadge from "@/features/requisitions/components/Requisiti
 import { useRequisitions } from "@/features/requisitions/hooks/use-requisitions";
 import { REQUISITION_PERMISSIONS } from "@/features/requisitions/permissions";
 import { usePermissions } from "@/features/auth/hooks/use-permissions";
-import { useFiscalYears } from "@/features/planning/hooks/use-fiscal-years";
 import { getApiErrorMessage } from "@/features/planning/shared/utils/errors";
-import { useDepartments } from "@/features/organization/departments/hooks/use-departments";
 import { formatDateTime } from "@/features/organization/shared/utils/date";
 import { Button } from "@/components/ui/button";
 import {
@@ -34,30 +32,6 @@ export default function RequisitionsPage() {
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const requisitionsQuery = useRequisitions();
-  const fiscalYearsQuery = useFiscalYears();
-  const departmentsQuery = useDepartments();
-
-  const departmentById = useMemo(
-    () =>
-      new Map(
-        (departmentsQuery.data ?? []).map((department) => [
-          department.id,
-          department,
-        ]),
-      ),
-    [departmentsQuery.data],
-  );
-
-  const fiscalYearById = useMemo(
-    () =>
-      new Map(
-        (fiscalYearsQuery.data ?? []).map((fiscalYear) => [
-          fiscalYear.id,
-          fiscalYear,
-        ]),
-      ),
-    [fiscalYearsQuery.data],
-  );
 
   const requisitions = requisitionsQuery.data ?? [];
 
@@ -205,10 +179,10 @@ export default function RequisitionsPage() {
                       {requisition.requisitionNumber}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
-                      {departmentById.get(requisition.departmentId)?.name ?? "—"}
+                      {requisition.department?.name ?? "—"}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
-                      {fiscalYearById.get(requisition.fiscalYearId)?.code ?? "—"}
+                      {requisition.fiscalYear?.code ?? "—"}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3">
                       <RequisitionStatusBadge status={requisition.status} />

@@ -5,7 +5,11 @@ import { CircleAlert, LoaderCircle } from "lucide-react";
 import { addRequisitionItem } from "@/features/requisitions/api/requisition-api";
 import { requisitionsQueryKey } from "@/features/requisitions/hooks/use-requisitions";
 import type { Requisition } from "@/features/requisitions/types/requisition";
-import { usePpmps, usePpmpUtilization } from "@/features/planning/hooks/use-ppmps";
+import {
+  ppmpsQueryKey,
+  usePpmps,
+  usePpmpUtilization,
+} from "@/features/planning/hooks/use-ppmps";
 import {
   formatAmount,
   formatQuantity,
@@ -98,7 +102,12 @@ export default function AddRequisitionItemDialog({
       });
     },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: requisitionsQueryKey });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: requisitionsQueryKey }),
+        // Adding a requisition item reserves PPMP quantity and budget, so
+        // cached utilization and PPMP details are no longer accurate.
+        queryClient.invalidateQueries({ queryKey: ppmpsQueryKey }),
+      ]);
       onSuccess();
     },
   });

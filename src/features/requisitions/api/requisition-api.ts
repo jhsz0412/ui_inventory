@@ -1,11 +1,15 @@
 import { apiRequest } from "@/services/api-client";
 import type { Requisition } from "@/features/requisitions/types/requisition";
 
+/**
+ * The backend takes the requester from the authenticated employee, so the
+ * request must not send a requester identifier.
+ */
 export type CreateRequisitionRequest = {
-  requestedByEmployeeId: string;
   departmentId: string;
   fiscalYearId: string;
   purpose: string;
+  receivedByEmployeeId?: string | null;
 };
 
 export type AddRequisitionItemRequest = {

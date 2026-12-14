@@ -27,8 +27,10 @@ import FiscalYearsPage from "@/features/planning/pages/FiscalYearsPage";
 import PpmpsPage from "@/features/planning/pages/PpmpsPage";
 import PpmpDetailsPage from "@/features/planning/pages/PpmpDetailsPage";
 import PpmpUtilizationPage from "@/features/planning/pages/PpmpUtilizationPage";
+import { PLANNING_PERMISSIONS } from "@/features/planning/shared/permissions";
 import RequisitionsPage from "@/features/requisitions/pages/RequisitionsPage";
 import RequisitionDetailsPage from "@/features/requisitions/pages/RequisitionDetailsPage";
+import { REQUISITION_PERMISSIONS } from "@/features/requisitions/permissions";
 import ApprovalWorkflowsPage from "@/features/approvals/pages/ApprovalWorkflowsPage";
 import ApprovalInboxPage from "@/features/approvals/pages/ApprovalInboxPage";
 import ApprovalDetailsPage from "@/features/approvals/pages/ApprovalDetailsPage";
@@ -193,19 +195,55 @@ export default function AppRouter() {
               />
             </Route>
 
-            <Route path="planning/fiscal-years" element={<FiscalYearsPage />} />
-            <Route path="planning/ppmps" element={<PpmpsPage />} />
-            <Route path="planning/ppmps/:ppmpId" element={<PpmpDetailsPage />} />
             <Route
-              path="planning/ppmps/:ppmpId/utilization"
-              element={<PpmpUtilizationPage />}
-            />
+              element={
+                <PermissionRoute
+                  permission={PLANNING_PERMISSIONS.fiscalYearsRead}
+                />
+              }
+            >
+              <Route
+                path="planning/fiscal-years"
+                element={<FiscalYearsPage />}
+              />
+            </Route>
+            <Route
+              element={
+                <PermissionRoute permission={PLANNING_PERMISSIONS.ppmpRead} />
+              }
+            >
+              <Route path="planning/ppmps" element={<PpmpsPage />} />
+              <Route
+                path="planning/ppmps/:ppmpId"
+                element={<PpmpDetailsPage />}
+              />
+            </Route>
+            <Route
+              element={
+                <PermissionRoute
+                  permission={PLANNING_PERMISSIONS.utilizationRead}
+                />
+              }
+            >
+              <Route
+                path="planning/ppmps/:ppmpId/utilization"
+                element={<PpmpUtilizationPage />}
+              />
+            </Route>
 
-            <Route path="requisitions" element={<RequisitionsPage />} />
             <Route
-              path="requisitions/:requisitionId"
-              element={<RequisitionDetailsPage />}
-            />
+              element={
+                <PermissionRoute
+                  permission={REQUISITION_PERMISSIONS.read}
+                />
+              }
+            >
+              <Route path="requisitions" element={<RequisitionsPage />} />
+              <Route
+                path="requisitions/:requisitionId"
+                element={<RequisitionDetailsPage />}
+              />
+            </Route>
 
             <Route
               path="approvals/workflows"
