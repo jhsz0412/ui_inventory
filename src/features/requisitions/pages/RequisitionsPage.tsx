@@ -149,6 +149,9 @@ export default function RequisitionsPage() {
                     Requisition no.
                   </th>
                   <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
+                    Requested by
+                  </th>
+                  <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
                     Department
                   </th>
                   <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
@@ -177,6 +180,16 @@ export default function RequisitionsPage() {
                   <tr key={requisition.id} className="hover:bg-muted/30">
                     <td className="whitespace-nowrap px-4 py-3 font-medium">
                       {requisition.requisitionNumber}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3">
+                      <span className="block">
+                        {requisition.requestedBy?.fullName ?? "—"}
+                      </span>
+                      {requisition.requestedBy?.employeeNumber && (
+                        <span className="mt-0.5 block text-xs text-muted-foreground">
+                          {requisition.requestedBy.employeeNumber}
+                        </span>
+                      )}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
                       {requisition.department?.name ?? "—"}

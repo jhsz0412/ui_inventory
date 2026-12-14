@@ -87,6 +87,29 @@ vi.mock("@/features/requisitions/hooks/use-requisitions", () => ({
   }),
 }));
 
+vi.mock("@/features/approvals/hooks/use-approvals", () => ({
+  useRequisitionApprovalAudit: () => ({
+    data: [],
+    isPending: false,
+    isError: false,
+    isFetching: false,
+    error: null,
+    refetch: vi.fn(),
+  }),
+}));
+
+// The panel and the approval panel have their own tests; this file focuses on
+// the page-level action and permission guards.
+vi.mock(
+  "@/features/requisitions/components/RequisitionIssuancesPanel",
+  () => ({ default: () => <div>Issuances panel</div> }),
+);
+
+vi.mock(
+  "@/features/requisitions/components/RequisitionApprovalProgress",
+  () => ({ default: () => <div>Approval progress panel</div> }),
+);
+
 function renderPage() {
   return render(
     <MemoryRouter initialEntries={["/requisitions/req-1"]}>
@@ -119,6 +142,7 @@ describe("RequisitionDetailsPage PPMP integration", () => {
     expect(screen.getByText("000123")).toBeTruthy();
     expect(screen.getByText("Flour")).toBeTruthy();
     expect(screen.getByText("kg")).toBeTruthy();
+    expect(screen.getByText(/Ada Requester/)).toBeTruthy();
   });
 
   it("hides item entry without requisitions.update", () => {
@@ -158,6 +182,101 @@ describe("RequisitionDetailsPage PPMP integration", () => {
 
     expect(
       screen.queryByRole("button", { name: /add ppmp item/i }),
+    ).toBeNull();
+  });
+
+  it("offers item edit and remove actions only for a draft with update", () => {
+    permissionState.permissions = new Set([
+      "requisitions.read",
+      "requisitions.update",
+    ]);
+
+    renderPage();
+
+    expect(
+      screen.getByRole("button", { name: "Edit Flour" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Remove Flour" }),
+    ).toBeTruthy();
+  });
+
+  it("hides item edit and remove actions from a read-only user", () => {
+    permissionState.permissions = new Set(["requisitions.read"]);
+
+    renderPage();
+
+    expect(screen.queryByRole("button", { name: "Edit Flour" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Remove Flour" })).toBeNull();
+  });
+
+  it("offers submission for a draft with requisitions.submit", () => {
+    permissionState.permissions = new Set([
+      "requisitions.read",
+      "requisitions.submit",
+    ]);
+
+    renderPage();
+
+    expect(
+      screen.getByRole("button", { name: /submit for approval/i }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: /cancel requisition/i }),
+    ).toBeNull();
+  });
+
+  it("hides submission without requisitions.submit", () => {
+    permissionState.permissions = new Set(["requisitions.read"]);
+
+    renderPage();
+
+    expect(
+      screen.queryByRole("button", { name: /submit for approval/i }),
+    ).toBeNull();
+  });
+
+  it("offers cancellation only for draft or submitted requisitions", () => {
+    permissionState.permissions = new Set([
+      "requisitions.read",
+      "requisitions.cancel",
+    ]);
+
+    renderPage();
+
+    expect(
+      screen.getByRole("button", { name: /cancel requisition/i }),
+    ).toBeTruthy();
+  });
+
+  it("hides cancellation for an approved requisition", () => {
+    permissionState.permissions = new Set([
+      "requisitions.read",
+      "requisitions.cancel",
+    ]);
+    requisitionState.requisition = {
+      ...requisitionState.requisition,
+      status: "Approved",
+    };
+
+    renderPage();
+
+    expect(
+      screen.queryByRole("button", { name: /cancel requisition/i }),
+    ).toBeNull();
+  });
+
+  it("does not treat read-only requisition access as a write permission", () => {
+    permissionState.permissions = new Set(["requisitions.read"]);
+
+    renderPage();
+
+    expect(screen.queryByRole("button", { name: /add ppmp item/i })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: /submit for approval/i }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: /cancel requisition/i }),
     ).toBeNull();
   });
 });

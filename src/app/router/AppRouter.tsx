@@ -34,6 +34,8 @@ import { REQUISITION_PERMISSIONS } from "@/features/requisitions/permissions";
 import ApprovalWorkflowsPage from "@/features/approvals/pages/ApprovalWorkflowsPage";
 import ApprovalInboxPage from "@/features/approvals/pages/ApprovalInboxPage";
 import ApprovalDetailsPage from "@/features/approvals/pages/ApprovalDetailsPage";
+import DeliveriesPage from "@/features/deliveries/pages/DeliveriesPage";
+import { DELIVERY_PERMISSIONS } from "@/features/deliveries/permissions";
 
 export default function AppRouter() {
   return (
@@ -254,7 +256,13 @@ export default function AppRouter() {
               path="approvals/inbox/:requisitionId"
               element={<ApprovalDetailsPage />}
             />
-            <Route path="deliveries" element={<PlaceholderPage />} />
+            <Route
+              element={
+                <PermissionRoute permission={DELIVERY_PERMISSIONS.read} />
+              }
+            >
+              <Route path="deliveries" element={<DeliveriesPage />} />
+            </Route>
             <Route path="reports" element={<PlaceholderPage />} />
             <Route
               element={
