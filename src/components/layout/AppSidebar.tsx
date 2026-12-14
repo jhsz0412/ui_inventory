@@ -11,6 +11,7 @@ import {
   normalizeMenuRoute,
 } from "@/features/menu/utils/menu-utils";
 import type { MenuItemNode } from "@/features/menu/types/menu-item";
+import { ApiError } from "@/services/api-error";
 
 type AppSidebarProps = {
   open: boolean;
@@ -46,6 +47,28 @@ function isRouteActive(route: string | null, pathname: string): boolean {
     (normalizedRoute !== "/" &&
       normalizedPathname.startsWith(`${normalizedRoute}/`))
   );
+}
+
+function getMenuErrorMessage(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.status === 401) {
+      return "Your session has expired. Please sign in again.";
+    }
+
+    if (error.status === 403) {
+      return "You do not have permission to view the navigation menu.";
+    }
+
+    if (error.status === 0) {
+      return "Unable to connect to the API. Check that the backend is running.";
+    }
+
+    return error.message;
+  }
+
+  return error instanceof Error
+    ? error.message
+    : "Unable to load menu items.";
 }
 
 export default function AppSidebar({ open, onClose }: AppSidebarProps) {
@@ -224,9 +247,7 @@ export default function AppSidebar({ open, onClose }: AppSidebarProps) {
           {isError && (
             <div className="space-y-2 px-3 py-2">
               <p role="alert" className="text-sm text-destructive">
-                {error instanceof Error
-                  ? error.message
-                  : "Unable to load menu items."}
+                {getMenuErrorMessage(error)}
               </p>
 
               <button

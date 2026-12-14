@@ -69,9 +69,22 @@ export function buildMenuTree(items: MenuItem[]): MenuItemNode[] {
     }
   }
 
+  // A parent without a route is only a grouping menu. Hide it when none of its
+  // visible children remain so the sidebar never shows an empty expandable
+  // entry. Nodes with their own route stay visible even without children.
+  function pruneEmptyGroupingMenus(nodes: MenuItemNode[]): MenuItemNode[] {
+    for (const node of nodes) {
+      node.children = pruneEmptyGroupingMenus(node.children);
+    }
+
+    return nodes.filter(
+      (node) => Boolean(node.route) || node.children.length > 0,
+    );
+  }
+
   sortNodes(roots);
 
-  return roots;
+  return pruneEmptyGroupingMenus(roots);
 }
 
 export function getMenuPageTitle(

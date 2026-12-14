@@ -1,6 +1,6 @@
 import { apiRequest } from "@/services/api-client";
+import { getGroups } from "@/features/organization/groups/api/group-api";
 import type { MenuItem } from "@/features/menu/types/menu-item";
-import type { MenuGroup } from "@/features/menu/types/menu-group";
 
 export type CreateMenuItemRequest = {
   name: string;
@@ -67,7 +67,7 @@ export function deactivateMenuItem(id: string) {
 // Group menu assignments.
 
 export function getMenuGroups() {
-  return apiRequest<MenuGroup[]>("/api/groups");
+  return getGroups();
 }
 
 export function getAssignedMenuItems(groupId: string) {

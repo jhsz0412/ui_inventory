@@ -22,8 +22,10 @@ import MenuItemForm from "@/features/menu/components/MenuItemForm";
 import MenuStatusBadge from "@/features/menu/components/MenuStatusBadge";
 import ReactivateMenuItemDialog from "@/features/menu/components/ReactivateMenuItemDialog";
 import { useMenuCatalog } from "@/features/menu/hooks/use-menu-items";
+import { MENU_PERMISSIONS } from "@/features/menu/permissions";
 import type { MenuItem } from "@/features/menu/types/menu-item";
 import { flattenMenuItems } from "@/features/menu/utils/menu-utils";
+import { usePermissions } from "@/features/auth/hooks/use-permissions";
 import { ApiError } from "@/services/api-error";
 import { Button } from "@/components/ui/button";
 import {
@@ -44,6 +46,11 @@ const selectClassName =
 
 export default function MenuItemsPage() {
   const navigate = useNavigate();
+  const { hasPermission } = usePermissions();
+
+  const canCreate = hasPermission(MENU_PERMISSIONS.create);
+  const canUpdate = hasPermission(MENU_PERMISSIONS.update);
+  const canDelete = hasPermission(MENU_PERMISSIONS.delete);
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
@@ -181,10 +188,12 @@ export default function MenuItemsPage() {
             Manage group access
           </Button>
 
-          <Button onClick={openCreateDialog} className="h-10 px-4">
-            <Plus className="size-4" aria-hidden="true" />
-            Add menu item
-          </Button>
+          {canCreate && (
+            <Button onClick={openCreateDialog} className="h-10 px-4">
+              <Plus className="size-4" aria-hidden="true" />
+              Add menu item
+            </Button>
+          )}
 
           <Button
             type="button"
@@ -352,12 +361,12 @@ export default function MenuItemsPage() {
               >
                 Clear filters
               </Button>
-            ) : (
+            ) : canCreate ? (
               <Button onClick={openCreateDialog} className="mt-4 h-10 px-4">
                 <Plus className="size-4" aria-hidden="true" />
                 Add menu item
               </Button>
-            )}
+            ) : null}
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -472,19 +481,21 @@ export default function MenuItemsPage() {
                             <Eye className="size-4" aria-hidden="true" />
                           </Button>
 
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => openEditDialog(item)}
-                            aria-label={`Edit ${item.label}`}
-                            title="Edit menu item"
-                            className="text-muted-foreground"
-                          >
-                            <Pencil className="size-4" aria-hidden="true" />
-                          </Button>
+                          {canUpdate && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => openEditDialog(item)}
+                              aria-label={`Edit ${item.label}`}
+                              title="Edit menu item"
+                              className="text-muted-foreground"
+                            >
+                              <Pencil className="size-4" aria-hidden="true" />
+                            </Button>
+                          )}
 
-                          {item.isActive ? (
+                          {canDelete && item.isActive && (
                             <Button
                               type="button"
                               variant="ghost"
@@ -496,7 +507,9 @@ export default function MenuItemsPage() {
                             >
                               <Power className="size-4" aria-hidden="true" />
                             </Button>
-                          ) : (
+                          )}
+
+                          {canUpdate && !item.isActive && (
                             <Button
                               type="button"
                               variant="ghost"
@@ -523,7 +536,7 @@ export default function MenuItemsPage() {
         )}
       </div>
 
-      {isCreateOpen && (
+      {canCreate && isCreateOpen && (
         <Dialog
           open
           onOpenChange={(open) => {
@@ -548,7 +561,7 @@ export default function MenuItemsPage() {
         </Dialog>
       )}
 
-      {editItem && (
+      {canUpdate && editItem && (
         <Dialog
           open
           onOpenChange={(open) => {
@@ -580,6 +593,7 @@ export default function MenuItemsPage() {
           menuItemId={detailsItemId}
           menuItems={items}
           onClose={() => setDetailsItemId(null)}
+          canEdit={canUpdate}
           onEdit={(menuItemId) => {
             const item = items.find(
               (candidate) => candidate.id === menuItemId,
@@ -594,7 +608,7 @@ export default function MenuItemsPage() {
         />
       )}
 
-      {deactivateItem && (
+      {canDelete && deactivateItem && (
         <DeactivateMenuItemDialog
           menuItem={deactivateItem}
           onClose={() => setDeactivateItem(null)}
@@ -602,7 +616,7 @@ export default function MenuItemsPage() {
         />
       )}
 
-      {reactivateItem && (
+      {canUpdate && reactivateItem && (
         <ReactivateMenuItemDialog
           menuItem={reactivateItem}
           onClose={() => setReactivateItem(null)}

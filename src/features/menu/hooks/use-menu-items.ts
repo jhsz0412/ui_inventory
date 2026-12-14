@@ -11,6 +11,10 @@ export const menuCatalogQueryKey = [
   "catalog",
 ] as const;
 
+export function assignedMenuItemsQueryKey(groupId: string) {
+  return [...menuItemsQueryKey, "assigned-to-group", groupId] as const;
+}
+
 /**
  * Menu items visible to the signed-in employee. Used to build navigation.
  * This must keep using GET /api/menu-items, not the administrative catalog.

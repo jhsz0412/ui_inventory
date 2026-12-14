@@ -1,13 +1,14 @@
-import { useQuery } from "@tanstack/react-query";
+import {
+  groupsQueryKey,
+  useGroups,
+} from "@/features/organization/groups/hooks/use-groups";
 
-import { getMenuGroups } from "@/features/menu/api/menu-api";
-
-export const menuGroupsQueryKey = ["menu-groups"] as const;
+/**
+ * Menu group assignment reuses the Organization group query so both features
+ * read and invalidate the same cache entry.
+ */
+export const menuGroupsQueryKey = groupsQueryKey;
 
 export function useMenuGroups() {
-  return useQuery({
-    queryKey: menuGroupsQueryKey,
-    queryFn: getMenuGroups,
-    staleTime: 5 * 60 * 1000,
-  });
+  return useGroups();
 }

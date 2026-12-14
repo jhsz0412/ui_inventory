@@ -25,11 +25,14 @@ import MenuAssignmentBadge from "@/features/menu/components/MenuAssignmentBadge"
 import MenuStatusBadge from "@/features/menu/components/MenuStatusBadge";
 import { useMenuGroups } from "@/features/menu/hooks/use-menu-groups";
 import {
+  assignedMenuItemsQueryKey,
   menuItemsQueryKey,
   useMenuCatalog,
 } from "@/features/menu/hooks/use-menu-items";
+import { MENU_PERMISSIONS } from "@/features/menu/permissions";
 import type { MenuItem } from "@/features/menu/types/menu-item";
 import { flattenMenuItems } from "@/features/menu/utils/menu-utils";
+import { usePermissions } from "@/features/auth/hooks/use-permissions";
 import StatCard from "@/features/organization/shared/components/StatCard";
 import StatusBadge from "@/features/organization/shared/components/StatusBadge";
 import { formatDateTime } from "@/features/organization/shared/utils/date";
@@ -56,10 +59,6 @@ type AssignmentVariables = {
 
 const selectClassName =
   "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50";
-
-function assignedMenuQueryKey(groupId: string) {
-  return ["menu-items", "assigned-to-group", groupId] as const;
-}
 
 function getApiErrorMessage(error: unknown, fallback: string) {
   if (error instanceof ApiError) {
@@ -88,6 +87,8 @@ function getApiErrorMessage(error: unknown, fallback: string) {
 export default function MenuGroupAssignmentsPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { hasPermission } = usePermissions();
+  const canUpdate = hasPermission(MENU_PERMISSIONS.update);
 
   const [selectedGroupId, setSelectedGroupId] = useState("");
   const [search, setSearch] = useState("");
@@ -119,7 +120,7 @@ export default function MenuGroupAssignmentsPage() {
     groups.find((group) => group.id === activeSelectedGroupId) ?? null;
 
   const assignedQuery = useQuery({
-    queryKey: assignedMenuQueryKey(activeSelectedGroupId),
+    queryKey: assignedMenuItemsQueryKey(activeSelectedGroupId),
     queryFn: () => getAssignedMenuItems(activeSelectedGroupId),
     enabled: Boolean(activeSelectedGroupId),
   });
@@ -217,7 +218,7 @@ export default function MenuGroupAssignmentsPage() {
 
       await Promise.all([
         queryClient.invalidateQueries({
-          queryKey: assignedMenuQueryKey(variables.groupId),
+          queryKey: assignedMenuItemsQueryKey(variables.groupId),
         }),
         queryClient.invalidateQueries({
           queryKey: menuItemsQueryKey,
@@ -239,7 +240,7 @@ export default function MenuGroupAssignmentsPage() {
         (error.status === 409 || error.status === 404)
       ) {
         await queryClient.invalidateQueries({
-          queryKey: assignedMenuQueryKey(variables.groupId),
+          queryKey: assignedMenuItemsQueryKey(variables.groupId),
         });
       }
     },
@@ -293,7 +294,7 @@ export default function MenuGroupAssignmentsPage() {
   }
 
   function toggleAssignment(item: MenuItem, shouldAssign: boolean) {
-    if (!activeSelectedGroupId) return;
+    if (!canUpdate || !activeSelectedGroupId) return;
 
     setNotice("");
     setActionError("");
@@ -776,46 +777,47 @@ export default function MenuGroupAssignmentsPage() {
                                     />
                                   )}
 
-                                  <label
-                                    className={cn(
-                                      "inline-flex items-center gap-3",
-                                      assignmentMutation.isPending &&
-                                        "cursor-not-allowed",
-                                    )}
-                                  >
-                                    <MenuAssignmentBadge
-                                      isAssigned={isAssigned}
-                                      isActive={item.isActive}
-                                    />
+                                  <MenuAssignmentBadge
+                                    isAssigned={isAssigned}
+                                    isActive={item.isActive}
+                                  />
 
-
-                                    <input
-                                      type="checkbox"
-                                      role="switch"
-                                      aria-label={`${
-                                        isAssigned ? "Remove" : "Assign"
-                                      } ${item.label}`}
-                                      checked={isAssigned}
-                                      disabled={assignmentMutation.isPending}
-                                      onChange={(event) =>
-                                        toggleAssignment(
-                                          item,
-                                          event.target.checked,
-                                        )
-                                      }
-                                      className="peer sr-only"
-                                    />
-
-                                    <span
-                                      aria-hidden="true"
+                                  {canUpdate && (
+                                    <label
                                       className={cn(
-                                        "relative h-6 w-11 shrink-0 rounded-full bg-muted transition-colors peer-checked:bg-primary peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50",
-                                        "after:absolute after:left-0.5 after:top-0.5 after:size-5 after:rounded-full after:bg-background after:shadow-sm after:transition-transform peer-checked:after:translate-x-5",
+                                        "inline-flex items-center gap-3",
                                         assignmentMutation.isPending &&
-                                          "opacity-60",
+                                          "cursor-not-allowed",
                                       )}
-                                    />
-                                  </label>
+                                    >
+                                      <input
+                                        type="checkbox"
+                                        role="switch"
+                                        aria-label={`${
+                                          isAssigned ? "Remove" : "Assign"
+                                        } ${item.label}`}
+                                        checked={isAssigned}
+                                        disabled={assignmentMutation.isPending}
+                                        onChange={(event) =>
+                                          toggleAssignment(
+                                            item,
+                                            event.target.checked,
+                                          )
+                                        }
+                                        className="peer sr-only"
+                                      />
+
+                                      <span
+                                        aria-hidden="true"
+                                        className={cn(
+                                          "relative h-6 w-11 shrink-0 rounded-full bg-muted transition-colors peer-checked:bg-primary peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50",
+                                          "after:absolute after:left-0.5 after:top-0.5 after:size-5 after:rounded-full after:bg-background after:shadow-sm after:transition-transform peer-checked:after:translate-x-5",
+                                          assignmentMutation.isPending &&
+                                            "opacity-60",
+                                        )}
+                                      />
+                                    </label>
+                                  )}
                                 </div>
                               </td>
                             </tr>

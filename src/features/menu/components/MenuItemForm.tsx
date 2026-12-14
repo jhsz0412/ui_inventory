@@ -9,7 +9,10 @@ import {
   type CreateMenuItemRequest,
   type UpdateMenuItemRequest,
 } from "@/features/menu/api/menu-api";
-import { menuItemsQueryKey } from "@/features/menu/hooks/use-menu-items";
+import {
+  assignedMenuItemsQueryKey,
+  menuItemsQueryKey,
+} from "@/features/menu/hooks/use-menu-items";
 import { useMenuGroups } from "@/features/menu/hooks/use-menu-groups";
 import {
   createMenuItemSchema,
@@ -133,8 +136,23 @@ export default function MenuItemForm({
 
       return createMenuItem(request);
     },
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: menuItemsQueryKey });
+    onSuccess: async (_result, values) => {
+      const invalidations = [
+        queryClient.invalidateQueries({ queryKey: menuItemsQueryKey }),
+      ];
+
+      // The backend creates the group assignment as part of the create call.
+      // Refresh the selected group's assignment view instead of sending a
+      // second, redundant assignment request.
+      if (!menuItem && values.groupId) {
+        invalidations.push(
+          queryClient.invalidateQueries({
+            queryKey: assignedMenuItemsQueryKey(values.groupId),
+          }),
+        );
+      }
+
+      await Promise.all(invalidations);
       onSuccess();
     },
   });

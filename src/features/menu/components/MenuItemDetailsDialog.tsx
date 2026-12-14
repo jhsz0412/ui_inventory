@@ -27,6 +27,7 @@ type MenuItemDetailsDialogProps = {
   menuItems: MenuItem[];
   onClose: () => void;
   onEdit: (menuItemId: string) => void;
+  canEdit?: boolean;
 };
 
 function getLoadErrorMessage(error: unknown) {
@@ -71,6 +72,7 @@ export default function MenuItemDetailsDialog({
   menuItems,
   onClose,
   onEdit,
+  canEdit = true,
 }: MenuItemDetailsDialogProps) {
   const menuItemQuery = useMenuItem(menuItemId);
   const menuItem = menuItemQuery.data;
@@ -195,14 +197,16 @@ export default function MenuItemDetailsDialog({
               >
                 Close
               </Button>
-              <Button
-                type="button"
-                onClick={() => onEdit(menuItem.id)}
-                className="h-10 px-4"
-              >
-                <Pencil className="size-4" aria-hidden="true" />
-                Edit menu item
-              </Button>
+              {canEdit && (
+                <Button
+                  type="button"
+                  onClick={() => onEdit(menuItem.id)}
+                  className="h-10 px-4"
+                >
+                  <Pencil className="size-4" aria-hidden="true" />
+                  Edit menu item
+                </Button>
+              )}
             </DialogFooter>
           </>
         ) : (

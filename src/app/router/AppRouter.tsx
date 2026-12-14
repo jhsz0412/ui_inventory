@@ -14,6 +14,7 @@ import StorageLocationsPage from "@/features/inventory/pages/StorageLocationsPag
 import InventoryStockPage from "@/features/inventory/pages/InventoryStockPage";
 import MenuItemsPage from "@/features/menu/pages/MenuItemsPage";
 import MenuGroupAssignmentsPage from "@/features/menu/pages/MenuGroupAssignmentsPage";
+import { MENU_PERMISSIONS } from "@/features/menu/permissions";
 import EmployeesPage from "@/features/organization/employees/pages/EmployeesPage";
 import DepartmentsPage from "@/features/organization/departments/pages/DepartmentsPage";
 import GroupsPage from "@/features/organization/groups/pages/GroupsPage";
@@ -126,9 +127,15 @@ export default function AppRouter() {
             />
             <Route path="inventory/stock" element={<InventoryStockPage />} />
             <Route
-              path="settings/menu-groups"
-              element={<MenuGroupAssignmentsPage />}
-            />
+              element={
+                <PermissionRoute permission={MENU_PERMISSIONS.read} />
+              }
+            >
+              <Route
+                path="settings/menu-groups"
+                element={<MenuGroupAssignmentsPage />}
+              />
+            </Route>
             <Route
               path="inventory/stock-movements"
               element={<PlaceholderPage />}
@@ -159,7 +166,16 @@ export default function AppRouter() {
             />
             <Route path="deliveries" element={<PlaceholderPage />} />
             <Route path="reports" element={<PlaceholderPage />} />
-            <Route path="settings/menu-items" element={<MenuItemsPage />} />
+            <Route
+              element={
+                <PermissionRoute permission={MENU_PERMISSIONS.read} />
+              }
+            >
+              <Route
+                path="settings/menu-items"
+                element={<MenuItemsPage />}
+              />
+            </Route>
             <Route path="settings" element={<PlaceholderPage />} />
 
             <Route path="*" element={<PlaceholderPage />} />
