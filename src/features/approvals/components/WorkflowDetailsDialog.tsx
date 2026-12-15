@@ -63,16 +63,18 @@ export default function WorkflowDetailsDialog({
         if (!open) onClose();
       }}
     >
-      <DialogContent className="max-w-4xl">
-        <DialogHeader>
-          <DialogTitle>Requisition approval workflow details</DialogTitle>
-          <DialogDescription>
-            Review the requisition approval workflow configuration, ordered
-            approvers, and read-only audit history.
-          </DialogDescription>
-        </DialogHeader>
+      <DialogContent className="max-w-4xl" scrollable={false}>
+        <div className="flex max-h-[calc(90vh-3.25rem)] min-w-0 flex-col gap-5">
+          <DialogHeader className="shrink-0">
+            <DialogTitle>Requisition approval workflow details</DialogTitle>
+            <DialogDescription>
+              Review the requisition approval workflow configuration, ordered
+              approvers, and read-only audit history.
+            </DialogDescription>
+          </DialogHeader>
 
-        {workflowQuery.isPending ? (
+          <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden">
+            {workflowQuery.isPending ? (
           <div
             role="status"
             className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground"
@@ -137,13 +139,13 @@ export default function WorkflowDetailsDialog({
                   This workflow has no approvers.
                 </p>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-sm">
+                <div className="min-w-0">
+                  <table className="w-full table-fixed text-left text-sm">
                     <thead className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
                       <tr>
                         <th
                           scope="col"
-                          className="whitespace-nowrap px-4 py-3 font-medium"
+                          className="w-28 px-4 py-3 font-medium"
                         >
                           Sequence
                         </th>
@@ -165,10 +167,10 @@ export default function WorkflowDetailsDialog({
 
                           return (
                             <tr key={step.id} className="hover:bg-muted/30">
-                              <td className="whitespace-nowrap px-4 py-3 font-medium">
+                              <td className="px-4 py-3 font-medium">
                                 {step.sequenceOrder}
                               </td>
-                              <td className="px-4 py-3">
+                              <td className="break-words px-4 py-3">
                                 <span className="block font-medium">
                                   {step.approverEmployeeName ?? "—"}
                                 </span>
@@ -200,17 +202,19 @@ export default function WorkflowDetailsDialog({
             </div>
           </div>
         )}
+          </div>
 
-        <DialogFooter>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onClose}
-            className="h-10 px-4"
-          >
-            Close
-          </Button>
-        </DialogFooter>
+          <DialogFooter className="shrink-0">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onClose}
+              className="h-10 px-4"
+            >
+              Close
+            </Button>
+          </DialogFooter>
+        </div>
       </DialogContent>
     </Dialog>
   );

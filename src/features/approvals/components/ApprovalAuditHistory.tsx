@@ -82,29 +82,38 @@ export default function ApprovalAuditHistory({
   }
 
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-left text-sm">
+    <div className="min-w-0">
+      <table className="w-full table-fixed text-left text-sm">
+        <colgroup>
+          <col className="w-[15%]" />
+          <col className="w-[15%]" />
+          <col className="w-[12%]" />
+          <col className="w-[12%]" />
+          <col className="w-[9%]" />
+          <col className="w-[21%]" />
+          <col className="w-[16%]" />
+        </colgroup>
         <thead className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
           <tr>
-            <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
+            <th scope="col" className="px-3 py-3 font-medium">
               Action
             </th>
-            <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
+            <th scope="col" className="px-3 py-3 font-medium">
               Actor
             </th>
-            <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
+            <th scope="col" className="px-3 py-3 font-medium">
               Previous status
             </th>
-            <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
+            <th scope="col" className="px-3 py-3 font-medium">
               New status
             </th>
-            <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
+            <th scope="col" className="px-3 py-3 font-medium">
               Sequence
             </th>
-            <th scope="col" className="px-4 py-3 font-medium">
+            <th scope="col" className="px-3 py-3 font-medium">
               Comments
             </th>
-            <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
+            <th scope="col" className="px-3 py-3 font-medium">
               Date and time
             </th>
           </tr>
@@ -113,23 +122,25 @@ export default function ApprovalAuditHistory({
         <tbody className="divide-y divide-border">
           {entries.map((entry) => (
             <tr key={entry.id} className="hover:bg-muted/30">
-              <td className="whitespace-nowrap px-4 py-3 font-medium">
+              <td className="break-words px-3 py-3 font-medium">
                 {getApprovalActionLabel(entry.action)}
               </td>
-              <td className="px-4 py-3">{entry.actorEmployeeName ?? "—"}</td>
-              <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
+              <td className="break-words px-3 py-3">
+                {entry.actorEmployeeName ?? "—"}
+              </td>
+              <td className="break-words px-3 py-3 text-muted-foreground">
                 {entry.previousStatus ?? "—"}
               </td>
-              <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
+              <td className="break-words px-3 py-3 text-muted-foreground">
                 {entry.newStatus ?? "—"}
               </td>
-              <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
+              <td className="break-words px-3 py-3 text-muted-foreground">
                 {entry.sequenceOrder ?? "—"}
               </td>
-              <td className="max-w-sm px-4 py-3 text-muted-foreground">
+              <td className="break-words px-3 py-3 text-muted-foreground">
                 {entry.comments || "—"}
               </td>
-              <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
+              <td className="break-words px-3 py-3 text-muted-foreground">
                 {formatDateTime(entry.occurredAtUtc)}
               </td>
             </tr>
