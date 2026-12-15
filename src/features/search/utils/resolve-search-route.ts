@@ -26,14 +26,14 @@ export function resolveSearchRoute(item: SearchResultItem): string | null {
       if (!item.route || !isInternalRoute(item.route)) return null;
 
       const normalized = item.route.trim();
-      return normalized.length > 1 ? normalized.replace(/\/+$/, "") : normalized;
+      return normalized.length > 1
+        ? normalized.replace(/\/+$/, "")
+        : normalized;
     }
     case "inventory-item":
       return "/inventory/items";
     case "requisition":
-      return UUID_PATTERN.test(item.id)
-        ? `/requisitions/${item.id}`
-        : null;
+      return UUID_PATTERN.test(item.id) ? `/requisitions/${item.id}` : null;
     case "delivery":
       return "/deliveries";
     case "employee":
