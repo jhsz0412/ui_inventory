@@ -10,6 +10,7 @@ import {
 import { ppmpsQueryKey } from "@/features/planning/hooks/use-ppmps";
 import {
   addPpmpItemSchema,
+  parseEstimatedUnitCost,
   type AddPpmpItemFormValues,
 } from "@/features/planning/schemas/ppmp-item-schema";
 import { formatAmount, formatQuantity } from "@/features/planning/shared/utils/format";
@@ -222,21 +223,23 @@ export default function AddPpmpItemForm({
         <div className="space-y-2">
           <Label htmlFor="ppmp-item-unit-cost">
             Estimated unit cost{" "}
-            <span className="text-destructive" aria-hidden="true">
-              *
-            </span>
+            <span className="text-muted-foreground">(optional)</span>
           </Label>
           <Input
             id="ppmp-item-unit-cost"
             type="number"
             min="0"
             step="0.01"
-            {...register("estimatedUnitCost", { valueAsNumber: true })}
-            aria-required="true"
+            {...register("estimatedUnitCost", {
+              setValueAs: parseEstimatedUnitCost,
+            })}
             aria-invalid={Boolean(errors.estimatedUnitCost)}
             className="h-10"
           />
           <FieldError message={errors.estimatedUnitCost?.message} />
+          <p className="text-xs text-muted-foreground">
+            Leave blank or enter 0 when cost is not tracked.
+          </p>
         </div>
       </div>
 

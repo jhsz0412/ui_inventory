@@ -73,7 +73,10 @@ export default function AddRequisitionItemDialog({
   const eligibleItems = useMemo(
     () =>
       (utilizationQuery.data?.items ?? []).filter(
-        (item) => item.remainingQuantity > 0 && item.remainingBudget > 0,
+        // Cost is optional: a PPMP item with a zero budget still has
+        // remaining quantity and must stay selectable. The budget
+        // comparison in handleSubmit still guards non-zero costs.
+        (item) => item.remainingQuantity > 0,
       ),
     [utilizationQuery.data],
   );

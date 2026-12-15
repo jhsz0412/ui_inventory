@@ -6,6 +6,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { updatePpmpItem } from "@/features/planning/api/ppmp-api";
 import { ppmpsQueryKey } from "@/features/planning/hooks/use-ppmps";
 import {
+  parseEstimatedUnitCost,
   updatePpmpItemSchema,
   type UpdatePpmpItemFormValues,
 } from "@/features/planning/schemas/ppmp-item-schema";
@@ -133,21 +134,23 @@ export default function EditPpmpItemForm({
         <div className="space-y-2">
           <Label htmlFor="edit-ppmp-item-unit-cost">
             Estimated unit cost{" "}
-            <span className="text-destructive" aria-hidden="true">
-              *
-            </span>
+            <span className="text-muted-foreground">(optional)</span>
           </Label>
           <Input
             id="edit-ppmp-item-unit-cost"
             type="number"
             min="0"
             step="0.01"
-            {...register("estimatedUnitCost", { valueAsNumber: true })}
-            aria-required="true"
+            {...register("estimatedUnitCost", {
+              setValueAs: parseEstimatedUnitCost,
+            })}
             aria-invalid={Boolean(errors.estimatedUnitCost)}
             className="h-10"
           />
           <FieldError message={errors.estimatedUnitCost?.message} />
+          <p className="text-xs text-muted-foreground">
+            Leave blank or enter 0 when cost is not tracked.
+          </p>
         </div>
       </div>
 

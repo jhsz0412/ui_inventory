@@ -19,3 +19,17 @@ export const updatePpmpItemSchema = addPpmpItemSchema.omit({
 });
 
 export type UpdatePpmpItemFormValues = z.infer<typeof updatePpmpItemSchema>;
+
+/**
+ * Cost is optional. A cleared unit-cost input is reported by the browser as
+ * an empty string (or NaN through valueAsNumber), which would fail the
+ * numeric schema. Treat it as 0 so the field never blocks a PPMP item.
+ */
+export function parseEstimatedUnitCost(value: unknown): number {
+  if (value === "" || value === null || value === undefined) {
+    return 0;
+  }
+
+  const parsed = Number(value);
+  return Number.isNaN(parsed) ? 0 : parsed;
+}
