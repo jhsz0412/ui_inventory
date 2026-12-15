@@ -249,29 +249,30 @@ export default function AppRouter() {
             </Route>
 
             <Route
-              path="approvals/workflows"
               element={
                 <PermissionRoute
                   permission={APPROVAL_PERMISSIONS.workflowsRead}
                 />
               }
-            />
+            >
+              <Route
+                path="approvals/workflows"
+                element={<ApprovalWorkflowsPage />}
+              />
+            </Route>
             <Route
-              path="approvals/inbox"
               element={
                 <PermissionRoute
                   permission={APPROVAL_PERMISSIONS.inboxRead}
                 />
               }
-            />
-            <Route
-              path="approvals/inbox/:requisitionId"
-              element={
-                <PermissionRoute
-                  permission={APPROVAL_PERMISSIONS.inboxRead}
-                />
-              }
-            />
+            >
+              <Route path="approvals/inbox" element={<ApprovalInboxPage />} />
+              <Route
+                path="approvals/inbox/:requisitionId"
+                element={<ApprovalDetailsPage />}
+              />
+            </Route>
             <Route
               element={
                 <PermissionRoute permission={DELIVERY_PERMISSIONS.read} />
