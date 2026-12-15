@@ -37,6 +37,7 @@ export type PpmpApprovalHistoryEntry = {
   id: string;
   action: PpmpApprovalAction;
   actorEmployeeId: string | null;
+  actorEmployeeName: string | null;
   previousStatus: string | null;
   newStatus: string | null;
   comments: string | null;

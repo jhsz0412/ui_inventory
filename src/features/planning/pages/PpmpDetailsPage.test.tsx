@@ -45,6 +45,7 @@ const ppmpState = vi.hoisted<{ ppmp: Ppmp }>(() => ({
         id: "history-1",
         action: "Created",
         actorEmployeeId: "employee-1",
+        actorEmployeeName: "Doe, Jane",
         previousStatus: null,
         newStatus: "Draft",
         comments: null,
@@ -218,6 +219,7 @@ describe("PpmpDetailsPage workflow permissions", () => {
     renderPage();
 
     expect(screen.getAllByText("Created").length).toBeGreaterThan(0);
-    expect(screen.getByText("employee-1")).toBeTruthy();
+    expect(screen.getByText("Doe, Jane")).toBeTruthy();
+    expect(screen.queryByText("employee-1")).toBeNull();
   });
 });

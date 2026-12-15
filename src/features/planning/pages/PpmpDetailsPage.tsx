@@ -606,7 +606,7 @@ export default function PpmpDetailsPage() {
                     New status
                   </th>
                   <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
-                    Actor employee ID
+                    Actor
                   </th>
                   <th scope="col" className="px-4 py-3 font-medium">
                     Comments
@@ -630,7 +630,7 @@ export default function PpmpDetailsPage() {
                       {entry.newStatus ?? "—"}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
-                      {entry.actorEmployeeId ?? "—"}
+                      {entry.actorEmployeeName ?? "—"}
                     </td>
                     <td className="max-w-sm px-4 py-3 text-muted-foreground">
                       {entry.comments || "—"}
