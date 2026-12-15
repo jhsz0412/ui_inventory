@@ -26,6 +26,7 @@ import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import LucideIconPicker from "@/features/menu/components/LucideIconPicker";
 
 type MenuItemFormProps = {
   menuItem?: MenuItem;
@@ -92,6 +93,8 @@ export default function MenuItemForm({
   const {
     register,
     handleSubmit,
+    setValue,
+    watch,
     formState: { errors, isSubmitting },
   } = useForm<MenuItemFormValues>({
     resolver: zodResolver(
@@ -186,6 +189,7 @@ export default function MenuItemForm({
     ? getSaveErrorMessage(saveMutation.error, isEditing)
     : "";
   const idPrefix = isEditing ? "edit-menu-item" : "create-menu-item";
+  const iconValue = watch("icon") ?? "";
 
   return (
     <form
@@ -276,23 +280,17 @@ export default function MenuItemForm({
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor={`${idPrefix}-icon`}>Icon</Label>
-          <Input
+          <LucideIconPicker
             id={`${idPrefix}-icon`}
-            {...register("icon")}
-            autoComplete="off"
-            aria-invalid={Boolean(errors.icon)}
-            aria-describedby={
-              errors.icon ? `${idPrefix}-icon-error` : `${idPrefix}-icon-hint`
-            }
-            className="h-10"
-            placeholder="e.g. Settings"
+            value={iconValue}
+            onChange={(name) => setValue("icon", name)}
+            disabled={isBusy}
           />
           <p
             id={`${idPrefix}-icon-hint`}
             className="text-xs text-muted-foreground"
           >
-            Optional Lucide icon name.
+            Optional Lucide icon shown in the sidebar navigation.
           </p>
           <FieldError
             id={`${idPrefix}-icon-error`}

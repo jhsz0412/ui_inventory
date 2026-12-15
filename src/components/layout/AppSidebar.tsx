@@ -1,8 +1,6 @@
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import * as LucideIcons from "lucide-react";
-import type { LucideIcon } from "lucide-react";
-import { Boxes, ChevronDown, Circle, X } from "lucide-react";
+import { Boxes, ChevronDown, X } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 
 import { useMenuItems } from "@/features/menu/hooks/use-menu-items";
@@ -10,6 +8,7 @@ import {
   buildMenuTree,
   normalizeMenuRoute,
 } from "@/features/menu/utils/menu-utils";
+import { resolveMenuIcon } from "@/features/menu/utils/menu-icon";
 import type { MenuItemNode } from "@/features/menu/types/menu-item";
 import { ApiError } from "@/services/api-error";
 
@@ -17,22 +16,6 @@ type AppSidebarProps = {
   open: boolean;
   onClose: () => void;
 };
-
-const iconRegistry = LucideIcons as unknown as Record<string, LucideIcon>;
-
-function getMenuIcon(iconName: string | null): LucideIcon {
-  if (!iconName) {
-    return Boxes;
-  }
-
-  const componentName = iconName
-    .split(/[-_\s]/)
-    .filter(Boolean)
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join("");
-
-  return iconRegistry[componentName] ?? Circle;
-}
 
 function isRouteActive(route: string | null, pathname: string): boolean {
   if (!route) {
@@ -107,7 +90,7 @@ export default function AppSidebar({ open, onClose }: AppSidebarProps) {
   }
 
   function renderMenuItem(item: MenuItemNode, depth = 0): ReactNode {
-    const Icon = getMenuIcon(item.icon);
+    const Icon = resolveMenuIcon(item.icon);
     const hasChildren = item.children.length > 0;
     const isExpanded = expandedIds.has(item.id);
     const branchActive = isBranchActive(item);
