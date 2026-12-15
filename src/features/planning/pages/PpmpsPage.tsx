@@ -33,7 +33,9 @@ import { cn } from "@/lib/utils";
 type StatusFilter = PpmpStatus | "all";
 
 const filterSelectClassName =
-  "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 sm:w-auto";
+  "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
+
+const filterFieldClassName = "flex min-w-44 flex-1 flex-col gap-1 sm:flex-none";
 
 const statusOptions: PpmpStatus[] = [
   "Draft",
@@ -169,11 +171,11 @@ export default function PpmpsPage() {
               </p>
             </div>
 
-            <div className="grid gap-2 sm:grid-cols-3">
-              <div>
+            <div className="flex flex-wrap items-end gap-3">
+              <div className={filterFieldClassName}>
                 <label
                   htmlFor="ppmp-filter-fiscal-year"
-                  className="mb-1 block text-xs font-medium text-muted-foreground"
+                  className="block text-xs font-medium text-muted-foreground"
                 >
                   Fiscal year
                 </label>
@@ -193,10 +195,10 @@ export default function PpmpsPage() {
                 </select>
               </div>
 
-              <div>
+              <div className={filterFieldClassName}>
                 <label
                   htmlFor="ppmp-filter-department"
-                  className="mb-1 block text-xs font-medium text-muted-foreground"
+                  className="block text-xs font-medium text-muted-foreground"
                 >
                   Department
                 </label>
@@ -216,10 +218,10 @@ export default function PpmpsPage() {
                 </select>
               </div>
 
-              <div>
+              <div className={filterFieldClassName}>
                 <label
                   htmlFor="ppmp-filter-status"
-                  className="mb-1 block text-xs font-medium text-muted-foreground"
+                  className="block text-xs font-medium text-muted-foreground"
                 >
                   Status
                 </label>
