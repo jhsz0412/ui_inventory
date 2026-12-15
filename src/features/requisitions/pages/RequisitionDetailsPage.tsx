@@ -458,7 +458,7 @@ export default function RequisitionDetailsPage() {
       {isSubmitting && (
         <RequisitionActionDialog
           title="Submit requisition for approval?"
-          description="Submitting starts the department approval workflow. Items can no longer be changed after submission."
+          description="Submitting starts the department's requisition approval workflow. Items can no longer be changed after submission."
           reference={requisition.requisitionNumber}
           detail={`${requisition.items.length} item${
             requisition.items.length === 1 ? "" : "s"

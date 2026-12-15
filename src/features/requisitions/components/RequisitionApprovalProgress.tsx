@@ -29,6 +29,8 @@ export default function RequisitionApprovalProgress({
   const approval = approvalQuery.data;
   const summary = requisition.approval;
 
+  const currentApproverName = approval?.currentApproverEmployeeName ?? null;
+
   const isNotStarted =
     approvalQuery.isError &&
     approvalQuery.error instanceof ApiError &&
@@ -75,9 +77,7 @@ export default function RequisitionApprovalProgress({
           <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
             Current approver
           </p>
-          <p className="mt-1 font-mono text-xs">
-            {summary?.currentApproverEmployeeId ?? "—"}
-          </p>
+          <p className="mt-1 font-semibold">{currentApproverName ?? "—"}</p>
         </div>
       </div>
 
@@ -96,7 +96,8 @@ export default function RequisitionApprovalProgress({
           </span>
           <p className="mt-3 font-medium">No approval process yet</p>
           <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-            Submitting the requisition starts the department approval workflow.
+            Submitting the requisition starts the department's requisition
+            approval workflow.
           </p>
         </div>
       ) : approvalQuery.isError ? (
@@ -130,7 +131,7 @@ export default function RequisitionApprovalProgress({
                   Step
                 </th>
                 <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
-                  Approver employee ID
+                  Approver
                 </th>
                 <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
                   Status
@@ -151,8 +152,8 @@ export default function RequisitionApprovalProgress({
                     <td className="whitespace-nowrap px-4 py-3 font-medium">
                       {step.sequenceOrder}
                     </td>
-                    <td className="px-4 py-3 font-mono text-xs">
-                      {step.approverEmployeeId}
+                    <td className="px-4 py-3">
+                      {step.approverEmployeeName ?? "—"}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3">
                       {getApprovalStepStatusLabel(step.status)}
