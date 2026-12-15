@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Bell, ChevronDown, Lock, LogOut, Menu, Search } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
+import CommandPalette from "@/features/search/components/CommandPalette";
 import { useMenuItems } from "@/features/menu/hooks/use-menu-items";
 import {
   buildMenuTree,
@@ -32,7 +33,35 @@ export default function AppHeader({ onMenuClick }: AppHeaderProps) {
 
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+
+  useEffect(() => {
+    function handleShortcut(event: KeyboardEvent) {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) {
+        return;
+      }
+
+      if (event.key.toLowerCase() !== "k") return;
+
+      const target = event.target as HTMLElement | null;
+
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+
+      event.preventDefault();
+      setIsSearchOpen(true);
+    }
+
+    window.addEventListener("keydown", handleShortcut);
+    return () => window.removeEventListener("keydown", handleShortcut);
+  }, []);
 
   async function handleLogout() {
     if (isLoggingOut) return;
@@ -103,13 +132,18 @@ export default function AppHeader({ onMenuClick }: AppHeaderProps) {
       </div>
 
       <div className="flex items-center gap-2 sm:gap-4">
-        <div className="hidden items-center gap-2 rounded-lg border border-border bg-background px-3 py-2 text-sm text-muted-foreground md:flex">
-          <Search size={16} />
+        <button
+          type="button"
+          onClick={() => setIsSearchOpen(true)}
+          aria-label="Open search"
+          className="hidden items-center gap-2 rounded-lg border border-border bg-background px-3 py-2 text-sm text-muted-foreground hover:bg-muted md:flex"
+        >
+          <Search size={16} aria-hidden="true" />
           <span>Search inventory</span>
           <span className="ml-4 rounded border border-border px-1.5 py-0.5 text-[10px]">
             Ctrl K
           </span>
-        </div>
+        </button>
 
         <button
           type="button"
@@ -195,6 +229,8 @@ export default function AppHeader({ onMenuClick }: AppHeaderProps) {
           )}
         </div>
       </div>
+
+      <CommandPalette open={isSearchOpen} onOpenChange={setIsSearchOpen} />
 
       {isChangePasswordOpen && (
         <Dialog
