@@ -11,6 +11,7 @@ export type ApprovalAuditAction = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
 export type ApprovalWorkflowStep = {
   id: string;
   approverEmployeeId: string;
+  approverEmployeeName: string | null;
   sequenceOrder: number;
 };
 
@@ -47,6 +48,7 @@ export type SetApprovalWorkflowStatusRequest = {
 export type RequisitionApprovalStep = {
   id: string;
   approverEmployeeId: string;
+  approverEmployeeName: string | null;
   sequenceOrder: number;
   status: ApprovalStepStatus;
   actedAtUtc: string | null;
@@ -62,6 +64,7 @@ export type RequisitionApproval = {
   startedAtUtc: string;
   completedAtUtc: string | null;
   currentApproverEmployeeId: string | null;
+  currentApproverEmployeeName: string | null;
   steps: RequisitionApprovalStep[];
 };
 
@@ -73,6 +76,7 @@ export type PendingApproval = {
   departmentId: string;
   departmentName: string | null;
   requestedByEmployeeId: string;
+  requestedByEmployeeName: string | null;
   requisitionRequestedAtUtc: string;
   approvalStartedAtUtc: string;
   currentSequenceOrder: number;
@@ -96,6 +100,7 @@ export type ApprovalAuditLog = {
   departmentId: string | null;
   departmentApprovalWorkflowId: string | null;
   actorEmployeeId: string;
+  actorEmployeeName: string | null;
   action: ApprovalAuditAction;
   sequenceOrder: number | null;
   previousStatus: string | null;

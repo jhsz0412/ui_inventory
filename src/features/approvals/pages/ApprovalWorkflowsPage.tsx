@@ -101,20 +101,20 @@ export default function ApprovalWorkflowsPage() {
 
   function handleCreateSuccess() {
     setIsCreateOpen(false);
-    setSuccessMessage("Approval workflow created successfully.");
+    setSuccessMessage("Requisition approval workflow created successfully.");
   }
 
   function handleEditSuccess() {
     setEditWorkflowId(null);
-    setSuccessMessage("Approval workflow updated successfully.");
+    setSuccessMessage("Requisition approval workflow updated successfully.");
   }
 
   function handleStatusSuccess(isActive: boolean) {
     setStatusWorkflow(null);
     setSuccessMessage(
       isActive
-        ? "Approval workflow activated successfully."
-        : "Approval workflow deactivated successfully.",
+        ? "Requisition approval workflow activated successfully."
+        : "Requisition approval workflow deactivated successfully.",
     );
   }
 
@@ -124,10 +124,11 @@ export default function ApprovalWorkflowsPage() {
         <div>
           <p className="text-sm font-medium text-primary">APPROVALS</p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight">
-            Approval Workflows
+            Requisition Approval Workflows
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Configure the ordered approval chain for each department.
+            Configure the ordered approver chain every requisition must pass
+            through, per department.
           </p>
         </div>
 
@@ -136,7 +137,7 @@ export default function ApprovalWorkflowsPage() {
             <Lock className="size-5" aria-hidden="true" />
           </span>
           <p className="mt-3 font-medium">
-            You do not have permission to view approval workflows
+            You do not have permission to view requisition approval workflows
           </p>
           <p className="mt-1 max-w-md text-sm text-muted-foreground">
             Ask an administrator to grant the approvals.workflows.read
@@ -153,10 +154,11 @@ export default function ApprovalWorkflowsPage() {
         <div>
           <p className="text-sm font-medium text-primary">APPROVALS</p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight">
-            Approval Workflows
+            Requisition Approval Workflows
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Configure the ordered approval chain for each department.
+            Configure the ordered approver chain every requisition must pass
+            through, per department.
           </p>
         </div>
 
@@ -214,7 +216,8 @@ export default function ApprovalWorkflowsPage() {
           <div>
             <h2 className="font-semibold">Department</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Select a department to view and manage its approval workflows.
+              Select a department to view and manage its requisition approval
+              workflows.
             </p>
           </div>
 
@@ -260,7 +263,7 @@ export default function ApprovalWorkflowsPage() {
           departments.length === 0 && (
             <p className="mt-3 text-sm text-muted-foreground">
               No departments are available. Create a department before
-              configuring approval workflows.
+              configuring requisition approval workflows.
             </p>
           )}
       </div>
@@ -289,8 +292,8 @@ export default function ApprovalWorkflowsPage() {
         <div className="border-b border-border p-4">
           <h2 className="font-semibold">
             {selectedDepartment
-              ? `${selectedDepartment.name} workflows`
-              : "Department workflows"}
+              ? `${selectedDepartment.name} requisition approval workflows`
+              : "Requisition approval workflows"}
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
             {!effectiveDepartmentId
@@ -310,7 +313,8 @@ export default function ApprovalWorkflowsPage() {
             </span>
             <p className="mt-3 font-medium">Select a department</p>
             <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-              Choose a department above to view its approval workflows.
+              Choose a department above to view its requisition approval
+              workflows.
             </p>
           </div>
         ) : workflowsQuery.isPending ? (
@@ -343,8 +347,8 @@ export default function ApprovalWorkflowsPage() {
             </span>
             <p className="mt-3 font-medium">No workflows for this department</p>
             <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-              Create an approval workflow with at least one approver. A
-              department can have only one active workflow at a time.
+              Create a requisition approval workflow with at least one approver.
+              A department can have only one active workflow at a time.
             </p>
             {canManage && (
               <Button
@@ -477,7 +481,7 @@ export default function ApprovalWorkflowsPage() {
         >
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Create approval workflow</DialogTitle>
+              <DialogTitle>Create requisition approval workflow</DialogTitle>
               <DialogDescription>
                 Choose the department, name the workflow, and add approvers in
                 the order they should review requisitions.
@@ -502,7 +506,7 @@ export default function ApprovalWorkflowsPage() {
         >
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Edit approval workflow</DialogTitle>
+              <DialogTitle>Edit requisition approval workflow</DialogTitle>
               <DialogDescription>
                 Update the workflow name or approver order. Only inactive
                 workflows can be edited.

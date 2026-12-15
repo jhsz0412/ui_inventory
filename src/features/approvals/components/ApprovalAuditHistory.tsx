@@ -7,22 +7,18 @@ import {
 import {
   getApprovalActionLabel,
   getApprovalsErrorMessage,
-  getEmployeeReference,
 } from "@/features/approvals/utils/approval-utils";
-import type { Employee } from "@/features/organization/employees/types/employee";
 import { formatDateTime } from "@/features/organization/shared/utils/date";
 import { Button } from "@/components/ui/button";
 
 type ApprovalAuditHistoryProps = {
   workflowId?: string;
   requisitionId?: string;
-  employees?: Employee[];
 };
 
 export default function ApprovalAuditHistory({
   workflowId,
   requisitionId,
-  employees,
 }: ApprovalAuditHistoryProps) {
   const workflowAuditQuery = useApprovalWorkflowAudit(
     workflowId ?? null,
@@ -94,7 +90,7 @@ export default function ApprovalAuditHistory({
               Action
             </th>
             <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
-              Actor employee ID
+              Actor
             </th>
             <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
               Previous status
@@ -115,55 +111,29 @@ export default function ApprovalAuditHistory({
         </thead>
 
         <tbody className="divide-y divide-border">
-          {entries.map((entry) => {
-            const actor = getEmployeeReference(
-              employees,
-              entry.actorEmployeeId,
-            );
-
-            return (
-              <tr key={entry.id} className="hover:bg-muted/30">
-                <td className="whitespace-nowrap px-4 py-3 font-medium">
-                  {getApprovalActionLabel(entry.action)}
-                </td>
-                <td className="px-4 py-3">
-                  {actor ? (
-                    <>
-                      <span className="block font-medium">{actor.name}</span>
-                      <span
-                        className="mt-0.5 block font-mono text-xs text-muted-foreground"
-                        title={entry.actorEmployeeId}
-                      >
-                        {actor.employeeNumber}
-                      </span>
-                    </>
-                  ) : (
-                    <span
-                      className="font-mono text-xs text-muted-foreground"
-                      title={entry.actorEmployeeId}
-                    >
-                      {entry.actorEmployeeId}
-                    </span>
-                  )}
-                </td>
-                <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
-                  {entry.previousStatus ?? "—"}
-                </td>
-                <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
-                  {entry.newStatus ?? "—"}
-                </td>
-                <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
-                  {entry.sequenceOrder ?? "—"}
-                </td>
-                <td className="max-w-sm px-4 py-3 text-muted-foreground">
-                  {entry.comments || "—"}
-                </td>
-                <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
-                  {formatDateTime(entry.occurredAtUtc)}
-                </td>
-              </tr>
-            );
-          })}
+          {entries.map((entry) => (
+            <tr key={entry.id} className="hover:bg-muted/30">
+              <td className="whitespace-nowrap px-4 py-3 font-medium">
+                {getApprovalActionLabel(entry.action)}
+              </td>
+              <td className="px-4 py-3">{entry.actorEmployeeName ?? "—"}</td>
+              <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
+                {entry.previousStatus ?? "—"}
+              </td>
+              <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
+                {entry.newStatus ?? "—"}
+              </td>
+              <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
+                {entry.sequenceOrder ?? "—"}
+              </td>
+              <td className="max-w-sm px-4 py-3 text-muted-foreground">
+                {entry.comments || "—"}
+              </td>
+              <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
+                {formatDateTime(entry.occurredAtUtc)}
+              </td>
+            </tr>
+          ))}
         </tbody>
       </table>
     </div>

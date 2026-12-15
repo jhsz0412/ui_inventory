@@ -58,7 +58,7 @@ export default function WorkflowStatusDialog({
           </DialogTitle>
           <DialogDescription>
             {nextIsActive
-              ? "This workflow will become the department's approval workflow. Any other active workflow for the department will be deactivated automatically."
+              ? "This workflow will become the department's requisition approval workflow. Any other active workflow for the department will be deactivated automatically."
               : "New requisitions for this department will no longer use this approval sequence. Existing approvals are not affected."}
           </DialogDescription>
         </DialogHeader>

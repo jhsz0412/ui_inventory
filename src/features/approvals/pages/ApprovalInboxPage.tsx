@@ -14,12 +14,10 @@ import { useApprovalInbox } from "@/features/approvals/hooks/use-approvals";
 import { APPROVAL_PERMISSIONS } from "@/features/approvals/permissions";
 import {
   getApprovalsErrorMessage,
-  getEmployeeReference,
   toRequisitionStatus,
 } from "@/features/approvals/utils/approval-utils";
 import { usePermissions } from "@/features/auth/hooks/use-permissions";
 import { useDepartments } from "@/features/organization/departments/hooks/use-departments";
-import { useEmployees } from "@/features/organization/employees/hooks/use-employees";
 import { formatDateTime } from "@/features/organization/shared/utils/date";
 import RequisitionStatusBadge from "@/features/requisitions/components/RequisitionStatusBadge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -49,7 +47,6 @@ export default function ApprovalInboxPage() {
     canRead,
   );
   const departmentsQuery = useDepartments();
-  const employeesQuery = useEmployees();
 
   const departments = [...(departmentsQuery.data ?? [])].sort((left, right) =>
     left.name.localeCompare(right.name),
@@ -317,10 +314,6 @@ export default function ApprovalInboxPage() {
 
                 <tbody className="divide-y divide-border">
                   {items.map((item) => {
-                    const requester = getEmployeeReference(
-                      employeesQuery.data,
-                      item.requestedByEmployeeId,
-                    );
                     const departmentName =
                       item.departmentName ||
                       departments.find(
@@ -343,26 +336,7 @@ export default function ApprovalInboxPage() {
                           {departmentName ?? "—"}
                         </td>
                         <td className="px-4 py-3">
-                          {requester ? (
-                            <>
-                              <span className="block font-medium">
-                                {requester.name}
-                              </span>
-                              <span
-                                className="mt-0.5 block font-mono text-xs text-muted-foreground"
-                                title={item.requestedByEmployeeId}
-                              >
-                                {requester.employeeNumber}
-                              </span>
-                            </>
-                          ) : (
-                            <span
-                              className="font-mono text-xs text-muted-foreground"
-                              title={item.requestedByEmployeeId}
-                            >
-                              {item.requestedByEmployeeId}
-                            </span>
-                          )}
+                          {item.requestedByEmployeeName ?? "—"}
                         </td>
                         <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
                           {formatDateTime(item.requisitionRequestedAtUtc)}

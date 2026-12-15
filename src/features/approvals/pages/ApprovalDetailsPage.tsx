@@ -22,13 +22,10 @@ import {
 import { APPROVAL_PERMISSIONS } from "@/features/approvals/permissions";
 import {
   getApprovalsErrorMessage,
-  getEmployeeOptionLabel,
-  getEmployeeReference,
 } from "@/features/approvals/utils/approval-utils";
 import { useAuth } from "@/features/auth/hooks/use-auth";
 import { usePermissions } from "@/features/auth/hooks/use-permissions";
 import { useDepartments } from "@/features/organization/departments/hooks/use-departments";
-import { useEmployees } from "@/features/organization/employees/hooks/use-employees";
 import { formatDateTime } from "@/features/organization/shared/utils/date";
 import RequisitionStatusBadge from "@/features/requisitions/components/RequisitionStatusBadge";
 import { useRequisition } from "@/features/requisitions/hooks/use-requisitions";
@@ -55,7 +52,6 @@ export default function ApprovalDetailsPage() {
     canRead,
   );
   const departmentsQuery = useDepartments();
-  const employeesQuery = useEmployees();
 
   const [decision, setDecision] = useState<ApprovalDecision | null>(null);
   const [successMessage, setSuccessMessage] = useState("");
@@ -79,17 +75,6 @@ export default function ApprovalDetailsPage() {
         (left, right) => left.sequenceOrder - right.sequenceOrder,
       ),
     [approval?.steps],
-  );
-
-  const employeeById = useMemo(
-    () =>
-      new Map(
-        (employeesQuery.data ?? []).map((employee) => [
-          employee.id,
-          employee,
-        ]),
-      ),
-    [employeesQuery.data],
   );
 
   if (!canRead) {
@@ -250,18 +235,13 @@ export default function ApprovalDetailsPage() {
   const department = (departmentsQuery.data ?? []).find(
     (item) => item.id === requisition.departmentId,
   );
-  const requester = getEmployeeReference(
-    employeesQuery.data,
-    requisition.requestedByEmployeeId,
-  );
+  const requester = requisition.requestedBy;
   const currentStep = orderedSteps.find(
     (step) =>
       step.status === 1 &&
       step.approverEmployeeId === approval.currentApproverEmployeeId,
   );
-  const currentApprover = currentStep
-    ? employeeById.get(currentStep.approverEmployeeId)
-    : undefined;
+  const currentApproverName = approval.currentApproverEmployeeName;
 
   const isCurrentApprover = Boolean(
     user?.employeeId &&
@@ -377,9 +357,7 @@ export default function ApprovalDetailsPage() {
         isSubmitted && (
           <div className="rounded-md border border-border bg-muted/40 p-3 text-sm text-muted-foreground">
             This requisition is waiting for{" "}
-            {currentApprover
-              ? getEmployeeOptionLabel(currentApprover)
-              : "the current assigned approver"}
+            {currentApproverName ?? "the current assigned approver"}
             . Only the current approver can record a decision.
           </div>
         )}
@@ -398,7 +376,7 @@ export default function ApprovalDetailsPage() {
             Requester
           </p>
           <p className="mt-1 font-semibold">
-            {requester ? requester.name : requisition.requestedByEmployeeId}
+            {requester ? requester.fullName : "—"}
           </p>
           {requester && (
             <p className="mt-0.5 font-mono text-xs text-muted-foreground">
@@ -456,7 +434,6 @@ export default function ApprovalDetailsPage() {
         ) : (
           <ol className="p-4 sm:p-5">
             {orderedSteps.map((step, index) => {
-              const employee = employeeById.get(step.approverEmployeeId);
               const isCurrent =
                 step.status === 1 &&
                 step.approverEmployeeId ===
@@ -517,9 +494,7 @@ export default function ApprovalDetailsPage() {
                       <div>
                         <p className="font-medium">
                           Step {step.sequenceOrder}:{" "}
-                          {employee
-                            ? getEmployeeOptionLabel(employee)
-                            : step.approverEmployeeId}
+                          {step.approverEmployeeName ?? "—"}
                         </p>
                         <p className="mt-0.5 text-xs text-muted-foreground">
                           {step.actedAtUtc
@@ -567,10 +542,7 @@ export default function ApprovalDetailsPage() {
           </p>
         </div>
 
-        <ApprovalAuditHistory
-          requisitionId={requisition.id}
-          employees={employeesQuery.data}
-        />
+        <ApprovalAuditHistory requisitionId={requisition.id} />
       </div>
 
       {decision && (

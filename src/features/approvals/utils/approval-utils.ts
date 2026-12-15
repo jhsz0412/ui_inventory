@@ -80,27 +80,6 @@ export function getEmployeeOptionLabel(employee: Employee) {
   return `${getEmployeeListName(employee)} (${employee.employeeNumber})`;
 }
 
-export function getEmployeeReference(
-  employees: Employee[] | undefined,
-  employeeId: string | null | undefined,
-) {
-  if (!employeeId) {
-    return null;
-  }
-
-  const employee = (employees ?? []).find((item) => item.id === employeeId);
-
-  if (!employee) {
-    return null;
-  }
-
-  return {
-    name: getEmployeeListName(employee),
-    employeeNumber: employee.employeeNumber,
-    label: getEmployeeOptionLabel(employee),
-  };
-}
-
 export function getApprovalsErrorMessage(
   error: unknown,
   fallback: string,

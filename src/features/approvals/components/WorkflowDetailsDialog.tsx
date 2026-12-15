@@ -5,7 +5,6 @@ import ApprovalAuditHistory from "@/features/approvals/components/ApprovalAuditH
 import { useApprovalWorkflow } from "@/features/approvals/hooks/use-approvals";
 import {
   getApprovalsErrorMessage,
-  getEmployeeOptionLabel,
 } from "@/features/approvals/utils/approval-utils";
 import { useDepartments } from "@/features/organization/departments/hooks/use-departments";
 import { useEmployees } from "@/features/organization/employees/hooks/use-employees";
@@ -66,10 +65,10 @@ export default function WorkflowDetailsDialog({
     >
       <DialogContent className="max-w-4xl">
         <DialogHeader>
-          <DialogTitle>Workflow details</DialogTitle>
+          <DialogTitle>Requisition approval workflow details</DialogTitle>
           <DialogDescription>
-            Review the workflow configuration, ordered approvers, and
-            read-only audit history.
+            Review the requisition approval workflow configuration, ordered
+            approvers, and read-only audit history.
           </DialogDescription>
         </DialogHeader>
 
@@ -170,24 +169,13 @@ export default function WorkflowDetailsDialog({
                                 {step.sequenceOrder}
                               </td>
                               <td className="px-4 py-3">
-                                {employee ? (
-                                  <>
-                                    <span className="block font-medium">
-                                      {getEmployeeOptionLabel(employee)}
-                                    </span>
-                                    {!employee.isActive && (
-                                      <span className="mt-0.5 block text-xs text-destructive">
-                                        Inactive employee — replace before
-                                        activation.
-                                      </span>
-                                    )}
-                                  </>
-                                ) : (
-                                  <span
-                                    className="font-mono text-xs text-muted-foreground"
-                                    title={step.approverEmployeeId}
-                                  >
-                                    {step.approverEmployeeId}
+                                <span className="block font-medium">
+                                  {step.approverEmployeeName ?? "—"}
+                                </span>
+                                {employee && !employee.isActive && (
+                                  <span className="mt-0.5 block text-xs text-destructive">
+                                    Inactive employee — replace before
+                                    activation.
                                   </span>
                                 )}
                               </td>
@@ -208,10 +196,7 @@ export default function WorkflowDetailsDialog({
                 </p>
               </div>
 
-              <ApprovalAuditHistory
-                workflowId={workflow.id}
-                employees={employeesQuery.data}
-              />
+              <ApprovalAuditHistory workflowId={workflow.id} />
             </div>
           </div>
         )}
