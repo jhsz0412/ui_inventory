@@ -18,6 +18,8 @@ export type Delivery = {
   id: string;
   deliveryNumber: string;
   requisitionId: string;
+  issuanceId: string | null;
+  isFulfillmentLinked: boolean;
   status: DeliveryStatus;
   preparedByEmployeeId: string | null;
   dispatchedByEmployeeId: string | null;
@@ -36,6 +38,8 @@ export type CreateDeliveryItemRequest = {
 
 export type CreateDeliveryRequest = {
   requisitionId: string;
+  /** Optional formal issuance this delivery transfers. */
+  issuanceId?: string | null;
   preparedByEmployeeId: string;
   remarks: string | null;
   items: CreateDeliveryItemRequest[];

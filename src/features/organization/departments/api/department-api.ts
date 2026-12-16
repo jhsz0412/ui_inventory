@@ -39,3 +39,13 @@ export function updateDepartmentStatus(id: string, isActive: boolean) {
     body: { isActive },
   });
 }
+
+export function setDepartmentProcessing(
+  id: string,
+  isProcessingDepartment: boolean,
+) {
+  return apiRequest<Department>(`/api/departments/${id}/processing`, {
+    method: "PUT",
+    body: { isProcessingDepartment },
+  });
+}

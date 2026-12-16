@@ -10,12 +10,15 @@ import {
   Power,
   RefreshCw,
   Search,
+  Star,
+  StarOff,
 } from "lucide-react";
 
 import DepartmentDetailsDialog from "@/features/organization/departments/components/DepartmentDetailsDialog";
 import DepartmentForm from "@/features/organization/departments/components/DepartmentForm";
 import DepartmentStatusDialog from "@/features/organization/departments/components/DepartmentStatusDialog";
 import EditDepartmentDialog from "@/features/organization/departments/components/EditDepartmentDialog";
+import ProcessingDepartmentDialog from "@/features/organization/departments/components/ProcessingDepartmentDialog";
 import { useDepartments } from "@/features/organization/departments/hooks/use-departments";
 import type { Department } from "@/features/organization/departments/types/department";
 import { usePermissions } from "@/features/auth/hooks/use-permissions";
@@ -48,6 +51,9 @@ export default function DepartmentsPage() {
   const canUpdate = hasPermission(
     ORGANIZATION_PERMISSIONS.departmentsUpdate,
   );
+  const canManageProcessing = hasPermission(
+    ORGANIZATION_PERMISSIONS.departmentsProcessingManage,
+  );
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
@@ -58,6 +64,9 @@ export default function DepartmentsPage() {
     null,
   );
   const [statusDepartment, setStatusDepartment] = useState<Department | null>(
+    null,
+  );
+  const [processingTarget, setProcessingTarget] = useState<Department | null>(
     null,
   );
   const [successMessage, setSuccessMessage] = useState("");
@@ -94,6 +103,10 @@ export default function DepartmentsPage() {
 
   const activeCount = useMemo(
     () => departments.filter((department) => department.isActive).length,
+    [departments],
+  );
+  const processingDepartment = useMemo(
+    () => departments.find((department) => department.isProcessingDepartment),
     [departments],
   );
   const inactiveCount = departments.length - activeCount;
@@ -153,6 +166,15 @@ export default function DepartmentsPage() {
     );
   }
 
+  function handleProcessingSuccess(isProcessingDepartment: boolean) {
+    setProcessingTarget(null);
+    setSuccessMessage(
+      isProcessingDepartment
+        ? "Processing department updated successfully."
+        : "Processing department designation removed successfully.",
+    );
+  }
+
   const loadErrorMessage = departmentsQuery.isError
     ? departmentsQuery.error instanceof ApiError
       ? departmentsQuery.error.status === 403
@@ -171,6 +193,16 @@ export default function DepartmentsPage() {
             Manage department records and availability for employee
             assignments.
           </p>
+          {departmentsQuery.isSuccess && (
+            <p className="mt-2 text-sm text-muted-foreground">
+              Processing department:{" "}
+              <span className="font-medium text-foreground">
+                {processingDepartment
+                  ? processingDepartment.name
+                  : "None designated yet"}
+              </span>
+            </p>
+          )}
         </div>
 
         <div className="flex flex-wrap gap-2">
@@ -379,7 +411,17 @@ export default function DepartmentsPage() {
                       {department.code}
                     </td>
 
-                    <td className="px-4 py-3">{department.name}</td>
+                    <td className="px-4 py-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span>{department.name}</span>
+                        {department.isProcessingDepartment && (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                            <Star className="size-3" aria-hidden="true" />
+                            Processing department
+                          </span>
+                        )}
+                      </div>
+                    </td>
 
                     <td className="whitespace-nowrap px-4 py-3">
                       <StatusBadge isActive={department.isActive} />
@@ -416,6 +458,44 @@ export default function DepartmentsPage() {
                             <Pencil className="size-4" aria-hidden="true" />
                           </Button>
                         )}
+
+                        {canManageProcessing &&
+                          (department.isProcessingDepartment ||
+                            department.isActive) && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => setProcessingTarget(department)}
+                              aria-label={
+                                department.isProcessingDepartment
+                                  ? `Remove processing designation from ${department.name}`
+                                  : `Set ${department.name} as processing department`
+                              }
+                              title={
+                                department.isProcessingDepartment
+                                  ? "Remove processing designation"
+                                  : "Set as processing department"
+                              }
+                              className={
+                                department.isProcessingDepartment
+                                  ? "text-primary hover:bg-primary/10"
+                                  : "text-muted-foreground"
+                              }
+                            >
+                              {department.isProcessingDepartment ? (
+                                <StarOff
+                                  className="size-4"
+                                  aria-hidden="true"
+                                />
+                              ) : (
+                                <Star
+                                  className="size-4"
+                                  aria-hidden="true"
+                                />
+                              )}
+                            </Button>
+                          )}
 
                         {canUpdate && (
                           <Button
@@ -499,6 +579,14 @@ export default function DepartmentsPage() {
           department={statusDepartment}
           onClose={() => setStatusDepartment(null)}
           onSuccess={handleStatusSuccess}
+        />
+      )}
+
+      {canManageProcessing && processingTarget && (
+        <ProcessingDepartmentDialog
+          department={processingTarget}
+          onClose={() => setProcessingTarget(null)}
+          onSuccess={handleProcessingSuccess}
         />
       )}
     </section>

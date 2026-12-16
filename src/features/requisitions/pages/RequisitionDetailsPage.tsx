@@ -25,6 +25,7 @@ import {
 } from "@/features/requisitions/api/requisition-api";
 import { useRequisition } from "@/features/requisitions/hooks/use-requisitions";
 import { REQUISITION_PERMISSIONS } from "@/features/requisitions/permissions";
+import { FULFILLMENT_PERMISSIONS } from "@/features/fulfillment/permissions";
 import type { RequisitionItem } from "@/features/requisitions/types/requisition";
 import { usePermissions } from "@/features/auth/hooks/use-permissions";
 import {
@@ -193,6 +194,19 @@ export default function RequisitionDetailsPage() {
               Submit for approval
             </Button>
           )}
+
+          {hasPermission(FULFILLMENT_PERMISSIONS.read) &&
+            ["Approved", "FulfillmentInProgress", "Fulfilled"].includes(
+              requisition.status,
+            ) && (
+              <Link
+                to={`/requisitions/${requisition.id}/fulfillment`}
+                className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-background px-4 text-sm font-medium transition-colors hover:bg-muted"
+              >
+                <ClipboardList className="size-4" aria-hidden="true" />
+                Fulfillment progress
+              </Link>
+            )}
 
           {canCancel && (
             <Button

@@ -1,0 +1,199 @@
+/**
+ * Mirrors the Fulfillment.Application DTOs. Backend status and event names are
+ * strings, so the UI always shows the actual backend status.
+ */
+export type FulfillmentQueueItem = {
+  requisitionId: string;
+  requisitionNumber: string;
+  requestingDepartmentId: string;
+  requestingDepartmentCode: string | null;
+  requestingDepartmentName: string | null;
+  requestedByEmployeeId: string;
+  requestedByEmployeeName: string | null;
+  requestedAtUtc: string;
+  finalApprovedAtUtc: string;
+  itemCount: number;
+  fulfillmentStatus: string;
+  fulfillmentId: string | null;
+  acceptedByEmployeeId: string | null;
+  acceptedByEmployeeName: string | null;
+  acceptedAtUtc: string | null;
+  processingEmployeeId: string | null;
+  processingEmployeeName: string | null;
+  itemsPrepared: number;
+  itemsFullyPrepared: number;
+  totalPreparedQuantity: number;
+  totalApprovedQuantity: number;
+};
+
+export type FulfillmentApproval = {
+  isCompleted: boolean;
+  isRejected: boolean;
+  completedAtUtc: string | null;
+  steps: {
+    sequenceOrder: number;
+    approverEmployeeId: string;
+    approverEmployeeName: string | null;
+    status: string;
+    actedAtUtc: string | null;
+    comments: string | null;
+  }[];
+};
+
+export type FulfillmentItem = {
+  fulfillmentItemId: string;
+  requisitionItemId: string;
+  inventoryItemId: string;
+  stockNumber: string | null;
+  itemName: string | null;
+  unitOfMeasure: string | null;
+  approvedQuantity: number;
+  preparedQuantity: number;
+  issuedQuantity: number;
+  receivedQuantity: number;
+  outstandingQuantity: number;
+  remainingToPrepareQuantity: number;
+  preparedNotIssuedQuantity: number;
+  outstandingToReceiveQuantity: number;
+  availableQuantity: number;
+  warehouseId: string | null;
+  warehouseCode: string | null;
+  warehouseName: string | null;
+  storageLocationId: string | null;
+  storageLocationCode: string | null;
+  storageLocationName: string | null;
+};
+
+export type FulfillmentEvent = {
+  id: string;
+  eventType: string;
+  employeeId: string;
+  employeeName: string | null;
+  departmentId: string | null;
+  requisitionItemId: string | null;
+  inventoryItemId: string | null;
+  previousQuantity: number | null;
+  newQuantity: number | null;
+  referenceNumber: string | null;
+  remarks: string | null;
+  occurredAtUtc: string;
+};
+
+export type FulfillmentIssuanceHistory = {
+  issuanceId: string;
+  issuanceNumber: string;
+  issuedAtUtc: string;
+  status: string;
+  remarks: string | null;
+  lines: {
+    requisitionItemId: string;
+    inventoryItemId: string;
+    storageLocationId: string;
+    quantityIssued: number;
+  }[];
+};
+
+export type FulfillmentDetails = {
+  fulfillmentId: string;
+  requisitionId: string;
+  requisitionNumber: string;
+  requestingDepartmentId: string;
+  requestingDepartmentCode: string | null;
+  requestingDepartmentName: string | null;
+  requestedByEmployeeId: string;
+  requestedByEmployeeName: string | null;
+  requestedAtUtc: string;
+  purpose: string;
+  finalApprovedAtUtc: string;
+  fulfillmentStatus: string;
+  acceptedByEmployeeId: string;
+  acceptedByEmployeeName: string | null;
+  acceptedAtUtc: string;
+  processingEmployeeId: string | null;
+  processingEmployeeName: string | null;
+  isVerified: boolean;
+  verifiedByEmployeeId: string | null;
+  verifiedAtUtc: string | null;
+  receivedByEmployeeId: string | null;
+  lastReceivedAtUtc: string | null;
+  completedAtUtc: string | null;
+  holdReason: string | null;
+  approval: FulfillmentApproval;
+  items: FulfillmentItem[];
+  events: FulfillmentEvent[];
+  issuances: FulfillmentIssuanceHistory[];
+};
+
+export type FulfillmentWarehouse = {
+  warehouseId: string;
+  code: string;
+  name: string;
+  isActive: boolean;
+};
+
+export type FulfillmentStorageLocation = {
+  storageLocationId: string;
+  warehouseId: string;
+  warehouseCode: string;
+  warehouseName: string;
+  code: string;
+  name: string;
+  isActive: boolean;
+};
+
+export type FulfillmentAvailability = {
+  inventoryItemId: string;
+  totalAvailable: number;
+  locations: {
+    warehouseId: string;
+    storageLocationId: string;
+    quantityOnHand: number;
+  }[];
+};
+
+export type PrepareFulfillmentItemRequest = {
+  warehouseId: string;
+  storageLocationId: string;
+  quantity: number;
+  remarks?: string | null;
+};
+
+export type IssueFulfillmentRequest = {
+  requestId: string;
+  remarks?: string | null;
+  items: { requisitionItemId: string; quantityIssued: number }[];
+};
+
+export type ReceiveFulfillmentRequest = {
+  requestId: string;
+  remarks?: string | null;
+  items: {
+    requisitionItemId: string;
+    quantityReceived: number;
+    discrepancyNotes?: string | null;
+  }[];
+};
+
+export const FULFILLMENT_STATUS_LABELS: Record<string, string> = {
+  Pending: "Pending acceptance",
+  Accepted: "Accepted",
+  Preparing: "Preparing",
+  PartiallyPrepared: "Partially prepared",
+  ReadyForRelease: "Ready for release",
+  PartiallyReleased: "Partially released",
+  Released: "Released",
+  PartiallyReceived: "Partially received",
+  Completed: "Completed",
+  OnHold: "On hold",
+  Cancelled: "Cancelled",
+};
+
+export function formatFulfillmentStatus(status: string): string {
+  return FULFILLMENT_STATUS_LABELS[status] ?? status;
+}
+
+export function formatEventType(eventType: string): string {
+  return eventType
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/^./, (char) => char.toUpperCase());
+}

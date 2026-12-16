@@ -7,7 +7,6 @@ import ProtectedRoute from "@/app/router/ProtectedRoute";
 import PermissionRoute from "@/app/router/PermissionRoute";
 import { ORGANIZATION_PERMISSIONS } from "@/features/organization/shared/permissions";
 import { INVENTORY_PERMISSIONS } from "@/features/inventory/permissions";
-import { APPROVAL_PERMISSIONS } from "@/features/approvals/permissions";
 import InventoryItemsPage from "@/features/inventory/pages/InventoryItemsPage";
 import InventoryCategoriesPage from "@/features/inventory/pages/InventoryCategoriesPage";
 import UnitsOfMeasurePage from "@/features/inventory/pages/UnitsOfMeasurePage";
@@ -28,15 +27,14 @@ import FiscalYearsPage from "@/features/planning/pages/FiscalYearsPage";
 import PpmpsPage from "@/features/planning/pages/PpmpsPage";
 import PpmpDetailsPage from "@/features/planning/pages/PpmpDetailsPage";
 import PpmpUtilizationPage from "@/features/planning/pages/PpmpUtilizationPage";
-import { PLANNING_PERMISSIONS } from "@/features/planning/shared/permissions";
 import RequisitionsPage from "@/features/requisitions/pages/RequisitionsPage";
 import RequisitionDetailsPage from "@/features/requisitions/pages/RequisitionDetailsPage";
-import { REQUISITION_PERMISSIONS } from "@/features/requisitions/permissions";
 import ApprovalWorkflowsPage from "@/features/approvals/pages/ApprovalWorkflowsPage";
 import ApprovalInboxPage from "@/features/approvals/pages/ApprovalInboxPage";
 import ApprovalDetailsPage from "@/features/approvals/pages/ApprovalDetailsPage";
-import DeliveriesPage from "@/features/deliveries/pages/DeliveriesPage";
-import { DELIVERY_PERMISSIONS } from "@/features/deliveries/permissions";
+import FulfillmentQueuePage from "@/features/fulfillment/pages/FulfillmentQueuePage";
+import FulfillmentDetailsPage from "@/features/fulfillment/pages/FulfillmentDetailsPage";
+import { FULFILLMENT_PERMISSIONS } from "@/features/fulfillment/permissions";
 
 export default function AppRouter() {
   return (
@@ -55,7 +53,10 @@ export default function AppRouter() {
                 />
               }
             >
-              <Route path="organization/employees" element={<EmployeesPage />} />
+              <Route
+                path="organization/employees"
+                element={<EmployeesPage />}
+              />
             </Route>
             <Route
               element={
@@ -85,7 +86,10 @@ export default function AppRouter() {
                 />
               }
             >
-              <Route path="organization/positions" element={<PositionsPage />} />
+              <Route
+                path="organization/positions"
+                element={<PositionsPage />}
+              />
             </Route>
             <Route
               element={
@@ -119,18 +123,14 @@ export default function AppRouter() {
             </Route>
             <Route
               element={
-                <PermissionRoute
-                  permission={INVENTORY_PERMISSIONS.itemsRead}
-                />
+                <PermissionRoute permission={INVENTORY_PERMISSIONS.itemsRead} />
               }
             >
               <Route path="inventory/items" element={<InventoryItemsPage />} />
             </Route>
             <Route
               element={
-                <PermissionRoute
-                  permission={INVENTORY_PERMISSIONS.unitsRead}
-                />
+                <PermissionRoute permission={INVENTORY_PERMISSIONS.unitsRead} />
               }
             >
               <Route
@@ -157,10 +157,7 @@ export default function AppRouter() {
                 />
               }
             >
-              <Route
-                path="inventory/warehouses"
-                element={<WarehousesPage />}
-              />
+              <Route path="inventory/warehouses" element={<WarehousesPage />} />
             </Route>
             <Route
               element={
@@ -176,9 +173,7 @@ export default function AppRouter() {
             </Route>
             <Route
               element={
-                <PermissionRoute
-                  permission={INVENTORY_PERMISSIONS.stockRead}
-                />
+                <PermissionRoute permission={INVENTORY_PERMISSIONS.stockRead} />
               }
             >
               <Route path="inventory/stock" element={<InventoryStockPage />} />
@@ -188,9 +183,7 @@ export default function AppRouter() {
               />
             </Route>
             <Route
-              element={
-                <PermissionRoute permission={MENU_PERMISSIONS.read} />
-              }
+              element={<PermissionRoute permission={MENU_PERMISSIONS.read} />}
             >
               <Route
                 path="settings/menu-groups"
@@ -198,98 +191,53 @@ export default function AppRouter() {
               />
             </Route>
 
+            <Route path="planning/fiscal-years" element={<FiscalYearsPage />} />
+            <Route path="planning/ppmps" element={<PpmpsPage />} />
             <Route
-              element={
-                <PermissionRoute
-                  permission={PLANNING_PERMISSIONS.fiscalYearsRead}
-                />
-              }
-            >
-              <Route
-                path="planning/fiscal-years"
-                element={<FiscalYearsPage />}
-              />
-            </Route>
+              path="planning/ppmps/:ppmpId"
+              element={<PpmpDetailsPage />}
+            />
             <Route
-              element={
-                <PermissionRoute permission={PLANNING_PERMISSIONS.ppmpRead} />
-              }
-            >
-              <Route path="planning/ppmps" element={<PpmpsPage />} />
-              <Route
-                path="planning/ppmps/:ppmpId"
-                element={<PpmpDetailsPage />}
-              />
-            </Route>
+              path="planning/ppmps/:ppmpId/utilization"
+              element={<PpmpUtilizationPage />}
+            />
+
+            <Route path="requisitions" element={<RequisitionsPage />} />
             <Route
-              element={
-                <PermissionRoute
-                  permission={PLANNING_PERMISSIONS.utilizationRead}
-                />
-              }
-            >
-              <Route
-                path="planning/ppmps/:ppmpId/utilization"
-                element={<PpmpUtilizationPage />}
-              />
-            </Route>
+              path="requisitions/:requisitionId"
+              element={<RequisitionDetailsPage />}
+            />
 
             <Route
-              element={
-                <PermissionRoute
-                  permission={REQUISITION_PERMISSIONS.read}
-                />
-              }
-            >
-              <Route path="requisitions" element={<RequisitionsPage />} />
-              <Route
-                path="requisitions/:requisitionId"
-                element={<RequisitionDetailsPage />}
-              />
-            </Route>
-
+              path="approvals/workflows"
+              element={<ApprovalWorkflowsPage />}
+            />
+            <Route path="approvals/inbox" element={<ApprovalInboxPage />} />
+            <Route
+              path="approvals/inbox/:requisitionId"
+              element={<ApprovalDetailsPage />}
+            />
             <Route
               element={
-                <PermissionRoute
-                  permission={APPROVAL_PERMISSIONS.workflowsRead}
-                />
+                <PermissionRoute permission={FULFILLMENT_PERMISSIONS.read} />
               }
             >
+              <Route path="fulfillment" element={<FulfillmentQueuePage />} />
               <Route
-                path="approvals/workflows"
-                element={<ApprovalWorkflowsPage />}
+                path="fulfillment/:fulfillmentId"
+                element={<FulfillmentDetailsPage />}
+              />
+              <Route
+                path="requisitions/:requisitionId/fulfillment"
+                element={<FulfillmentDetailsPage />}
               />
             </Route>
-            <Route
-              element={
-                <PermissionRoute
-                  permission={APPROVAL_PERMISSIONS.inboxRead}
-                />
-              }
-            >
-              <Route path="approvals/inbox" element={<ApprovalInboxPage />} />
-              <Route
-                path="approvals/inbox/:requisitionId"
-                element={<ApprovalDetailsPage />}
-              />
-            </Route>
-            <Route
-              element={
-                <PermissionRoute permission={DELIVERY_PERMISSIONS.read} />
-              }
-            >
-              <Route path="deliveries" element={<DeliveriesPage />} />
-            </Route>
+            <Route path="deliveries" element={<PlaceholderPage />} />
             <Route path="reports" element={<PlaceholderPage />} />
             <Route
-              element={
-                <PermissionRoute permission={MENU_PERMISSIONS.read} />
-              }
+              element={<PermissionRoute permission={MENU_PERMISSIONS.read} />}
             >
-              <Route
-                path="settings/menu-items"
-                element={<MenuItemsPage />}
-              />
+              <Route path="settings/menu-items" element={<MenuItemsPage />} />
             </Route>
             <Route path="settings" element={<PlaceholderPage />} />
 

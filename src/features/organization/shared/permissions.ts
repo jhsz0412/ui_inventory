@@ -15,6 +15,7 @@ export const ORGANIZATION_PERMISSIONS = {
   departmentsRead: "departments.read",
   departmentsCreate: "departments.create",
   departmentsUpdate: "departments.update",
+  departmentsProcessingManage: "departments.processing.manage",
   groupsRead: "groups.read",
   groupsManage: "groups.manage",
   positionsRead: "positions.read",

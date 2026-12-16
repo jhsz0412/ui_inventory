@@ -3,5 +3,6 @@ export type Department = {
   code: string;
   name: string;
   isActive: boolean;
+  isProcessingDepartment: boolean;
   createdAtUtc: string;
 };
