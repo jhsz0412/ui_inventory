@@ -4,7 +4,11 @@ import { CircleAlert } from "lucide-react";
 import { setApprovalWorkflowStatus } from "@/features/approvals/api/approval-api";
 import { approvalWorkflowsQueryKey } from "@/features/approvals/hooks/use-approvals";
 import type { ApprovalWorkflow } from "@/features/approvals/types/approval";
-import { getApprovalsErrorMessage } from "@/features/approvals/utils/approval-utils";
+import {
+  getApprovalsErrorMessage,
+  getApprovalTypeLabel,
+  getApprovalTypePluralNoun,
+} from "@/features/approvals/utils/approval-utils";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -28,6 +32,8 @@ export default function WorkflowStatusDialog({
 }: WorkflowStatusDialogProps) {
   const queryClient = useQueryClient();
   const nextIsActive = !workflow.isActive;
+  const typeLabel = getApprovalTypeLabel(workflow.approvalType);
+  const typePluralNoun = getApprovalTypePluralNoun(workflow.approvalType);
 
   const statusMutation = useMutation({
     mutationFn: () =>
@@ -58,15 +64,15 @@ export default function WorkflowStatusDialog({
           </DialogTitle>
           <DialogDescription>
             {nextIsActive
-              ? "This workflow will become the department's requisition approval workflow. Any other active workflow for the department will be deactivated automatically."
-              : "New requisitions for this department will no longer use this approval sequence. Existing approvals are not affected."}
+              ? `This workflow will become the department's ${typeLabel.toLowerCase()} approval workflow. Any other active ${typeLabel.toLowerCase()} workflow for the department will be deactivated automatically. Workflows for the other approval type are not affected.`
+              : `New ${typePluralNoun} submitted by this department will no longer use this approval sequence. Existing approvals are not affected.`}
           </DialogDescription>
         </DialogHeader>
 
         <div className="rounded-lg border border-border bg-muted/40 p-4 text-sm">
           <p className="font-medium">{workflow.name}</p>
           <p className="mt-1 text-muted-foreground">
-            {workflow.steps.length} approval step
+            {typeLabel} · {workflow.steps.length} approval step
             {workflow.steps.length === 1 ? "" : "s"} · Current status:{" "}
             {workflow.isActive ? "Active" : "Inactive"}
           </p>

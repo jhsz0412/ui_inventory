@@ -5,6 +5,7 @@ import ApprovalAuditHistory from "@/features/approvals/components/ApprovalAuditH
 import { useApprovalWorkflow } from "@/features/approvals/hooks/use-approvals";
 import {
   getApprovalsErrorMessage,
+  getApprovalTypeLabel,
 } from "@/features/approvals/utils/approval-utils";
 import { useDepartments } from "@/features/organization/departments/hooks/use-departments";
 import { useEmployees } from "@/features/organization/employees/hooks/use-employees";
@@ -66,10 +67,10 @@ export default function WorkflowDetailsDialog({
       <DialogContent className="max-w-4xl" scrollable={false}>
         <div className="flex max-h-[calc(90vh-3.25rem)] min-w-0 flex-col gap-5">
           <DialogHeader className="shrink-0">
-            <DialogTitle>Requisition approval workflow details</DialogTitle>
+            <DialogTitle>Approval workflow details</DialogTitle>
             <DialogDescription>
-              Review the requisition approval workflow configuration, ordered
-              approvers, and read-only audit history.
+              Review the approval workflow configuration, ordered approvers,
+              and read-only audit history.
             </DialogDescription>
           </DialogHeader>
 
@@ -105,6 +106,10 @@ export default function WorkflowDetailsDialog({
             <dl>
               <DetailRow label="Workflow name" value={workflow.name} />
               <DetailRow
+                label="Approval type"
+                value={getApprovalTypeLabel(workflow.approvalType)}
+              />
+              <DetailRow
                 label="Department"
                 value={
                   department
@@ -130,7 +135,7 @@ export default function WorkflowDetailsDialog({
               <div className="border-b border-border p-4">
                 <h3 className="font-semibold">Ordered approvers</h3>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Requisitions move through these steps in sequence.
+                  Records move through these steps in sequence.
                 </p>
               </div>
 

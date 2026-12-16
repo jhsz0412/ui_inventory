@@ -4,9 +4,18 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 
 import PpmpDetailsPage from "@/features/planning/pages/PpmpDetailsPage";
 import type { Ppmp, PpmpStatus } from "@/features/planning/types/ppmp";
+import type { PpmpApproval, PpmpApprovalStep } from "@/features/approvals/types/approval";
 
 const permissionState = vi.hoisted(() => ({
   permissions: new Set<string>(),
+}));
+
+const userState = vi.hoisted(() => ({
+  employeeId: "employee-approver",
+}));
+
+const approvalState = vi.hoisted<{ approval: PpmpApproval | null }>(() => ({
+  approval: null,
 }));
 
 const ppmpState = vi.hoisted<{ ppmp: Ppmp }>(() => ({
@@ -18,6 +27,7 @@ const ppmpState = vi.hoisted<{ ppmp: Ppmp }>(() => ({
     description: "Laboratory procurement plan",
     status: "Draft",
     totalEstimatedBudget: 250,
+    createdByEmployeeId: "employee-requester",
     submittedAtUtc: null,
     approvedAtUtc: null,
     createdAtUtc: "2026-01-02T08:00:00Z",
@@ -68,6 +78,35 @@ vi.mock("@/features/auth/hooks/use-permissions", () => ({
       required.every((permission) =>
         permissionState.permissions.has(permission),
       ),
+  }),
+}));
+
+vi.mock("@/features/auth/hooks/use-auth", () => ({
+  useAuth: () => ({
+    user: {
+      id: "user-1",
+      employeeId: userState.employeeId,
+      userName: "approver",
+      email: "approver@example.com",
+    },
+    accessToken: "token",
+    isAuthenticated: true,
+    isInitializing: false,
+    login: vi.fn(),
+    logout: vi.fn(),
+  }),
+}));
+
+vi.mock("@/features/approvals/hooks/use-approvals", () => ({
+  ppmpApprovalsQueryKey: ["approvals", "ppmps"],
+  usePpmpApproval: () => ({
+    data: approvalState.approval,
+    isPending: false,
+    isError: false,
+    isSuccess: approvalState.approval !== null,
+    isFetching: false,
+    error: null,
+    refetch: vi.fn(),
   }),
 }));
 
@@ -141,8 +180,66 @@ function setStatus(status: PpmpStatus) {
   ppmpState.ppmp = { ...ppmpState.ppmp, status };
 }
 
+function createApproval(
+  options: {
+    currentApproverEmployeeId?: string | null;
+    currentApproverEmployeeName?: string | null;
+    firstStepStatus?: PpmpApprovalStep["status"];
+    isCompleted?: boolean;
+  } = {},
+): PpmpApproval {
+  const firstStepStatus = options.firstStepStatus ?? 1;
+  const isCompleted = options.isCompleted ?? false;
+
+  return {
+    id: "approval-1",
+    ppmpId: "ppmp-1",
+    departmentId: "dept-1",
+    isCompleted,
+    isRejected: false,
+    isCancelled: false,
+    startedAtUtc: "2026-01-03T08:00:00Z",
+    completedAtUtc: isCompleted ? "2026-01-04T08:00:00Z" : null,
+    currentApproverEmployeeId:
+      options.currentApproverEmployeeId === undefined
+        ? userState.employeeId
+        : options.currentApproverEmployeeId,
+    currentApproverEmployeeName:
+      options.currentApproverEmployeeName === undefined
+        ? "Cruz, Maria"
+        : options.currentApproverEmployeeName,
+    steps: [
+      {
+        id: "step-1",
+        approverEmployeeId: "employee-approver",
+        approverEmployeeName: "Cruz, Maria",
+        sequenceOrder: 1,
+        status: firstStepStatus,
+        actedAtUtc:
+          firstStepStatus === 1 ? null : "2026-01-03T09:00:00Z",
+        comments: null,
+      },
+      {
+        id: "step-2",
+        approverEmployeeId: "employee-director",
+        approverEmployeeName: "Reyes, Ana",
+        sequenceOrder: 2,
+        status: isCompleted ? 2 : 1,
+        actedAtUtc: isCompleted ? "2026-01-04T08:00:00Z" : null,
+        comments: null,
+      },
+    ],
+  };
+}
+
 beforeEach(() => {
   permissionState.permissions = new Set(["planning.ppmp.read"]);
+  userState.employeeId = "employee-approver";
+  approvalState.approval = null;
+  ppmpState.ppmp = {
+    ...ppmpState.ppmp,
+    createdByEmployeeId: "employee-requester",
+  };
   setStatus("Draft");
 });
 
@@ -180,6 +277,7 @@ describe("PpmpDetailsPage workflow permissions", () => {
 
   it("shows only approval actions for a submitted PPMP", () => {
     setStatus("Submitted");
+    approvalState.approval = createApproval();
     permissionState.permissions = new Set([
       "planning.ppmp.read",
       "planning.ppmp.approve",
@@ -201,6 +299,7 @@ describe("PpmpDetailsPage workflow permissions", () => {
 
   it("does not show approval actions without their permissions", () => {
     setStatus("Submitted");
+    approvalState.approval = createApproval();
     permissionState.permissions = new Set([
       "planning.ppmp.read",
       "planning.ppmp.update",
@@ -212,6 +311,86 @@ describe("PpmpDetailsPage workflow permissions", () => {
     expect(
       screen.queryByRole("button", { name: /return for revision/i }),
     ).toBeNull();
+    expect(screen.queryByRole("button", { name: /^reject$/i })).toBeNull();
+  });
+
+  it("hides approve and reject once the employee's step is already approved", () => {
+    setStatus("Submitted");
+    approvalState.approval = createApproval({
+      currentApproverEmployeeId: "employee-director",
+      currentApproverEmployeeName: "Reyes, Ana",
+      firstStepStatus: 2,
+    });
+    permissionState.permissions = new Set([
+      "planning.ppmp.read",
+      "planning.ppmp.approve",
+      "planning.ppmp.return",
+      "planning.ppmp.reject",
+    ]);
+
+    renderPage();
+
+    expect(screen.queryByRole("button", { name: /^approve$/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^reject$/i })).toBeNull();
+    expect(
+      screen.getByRole("button", { name: /return for revision/i }),
+    ).toBeTruthy();
+    expect(screen.getByText("Reyes, Ana")).toBeTruthy();
+  });
+
+  it("hides approve and reject when another employee is the current approver", () => {
+    setStatus("Submitted");
+    approvalState.approval = createApproval({
+      currentApproverEmployeeId: "employee-director",
+      currentApproverEmployeeName: "Reyes, Ana",
+    });
+    permissionState.permissions = new Set([
+      "planning.ppmp.read",
+      "planning.ppmp.approve",
+      "planning.ppmp.reject",
+    ]);
+
+    renderPage();
+
+    expect(screen.queryByRole("button", { name: /^approve$/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^reject$/i })).toBeNull();
+  });
+
+  it("does not let the requester approve or reject their own PPMP", () => {
+    setStatus("Submitted");
+    ppmpState.ppmp = {
+      ...ppmpState.ppmp,
+      createdByEmployeeId: userState.employeeId,
+    };
+    approvalState.approval = createApproval();
+    permissionState.permissions = new Set([
+      "planning.ppmp.read",
+      "planning.ppmp.approve",
+      "planning.ppmp.reject",
+    ]);
+
+    renderPage();
+
+    expect(screen.queryByRole("button", { name: /^approve$/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^reject$/i })).toBeNull();
+  });
+
+  it("hides approval decisions when the approval chain is already closed", () => {
+    setStatus("Submitted");
+    approvalState.approval = createApproval({
+      currentApproverEmployeeId: null,
+      currentApproverEmployeeName: null,
+      isCompleted: true,
+    });
+    permissionState.permissions = new Set([
+      "planning.ppmp.read",
+      "planning.ppmp.approve",
+      "planning.ppmp.reject",
+    ]);
+
+    renderPage();
+
+    expect(screen.queryByRole("button", { name: /^approve$/i })).toBeNull();
     expect(screen.queryByRole("button", { name: /^reject$/i })).toBeNull();
   });
 

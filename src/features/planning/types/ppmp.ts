@@ -52,6 +52,7 @@ export type Ppmp = {
   description: string | null;
   status: PpmpStatus;
   totalEstimatedBudget: number;
+  createdByEmployeeId?: string | null;
   submittedAtUtc: string | null;
   approvedAtUtc: string | null;
   createdAtUtc: string;

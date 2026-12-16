@@ -8,6 +8,13 @@ export type ApprovalStepStatus = 1 | 2 | 3 | 4;
 
 export type ApprovalAuditAction = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
 
+/**
+ * The business process a workflow governs. A department may keep one active
+ * workflow of each type, so requisition and PPMP approval never compete for
+ * the same activation slot.
+ */
+export type ApprovalType = 1 | 2;
+
 export type ApprovalWorkflowStep = {
   id: string;
   approverEmployeeId: string;
@@ -18,6 +25,7 @@ export type ApprovalWorkflowStep = {
 export type ApprovalWorkflow = {
   id: string;
   departmentId: string;
+  approvalType: ApprovalType;
   name: string;
   isActive: boolean;
   createdAtUtc: string;
@@ -32,6 +40,7 @@ export type ApprovalWorkflowStepRequest = {
 
 export type CreateApprovalWorkflowRequest = {
   departmentId: string;
+  approvalType: ApprovalType;
   name: string;
   steps: ApprovalWorkflowStepRequest[];
 };
@@ -68,22 +77,57 @@ export type RequisitionApproval = {
   steps: RequisitionApprovalStep[];
 };
 
+/**
+ * One work item in the approval inbox. `approvalType` identifies whether
+ * `subjectId`/`subjectNumber`/`subjectStatus` describe a requisition or a PPMP,
+ * so the inbox can show both processes in one list.
+ */
 export type PendingApproval = {
+  approvalType: ApprovalType;
   approvalId: string;
   stepId: string;
-  requisitionId: string;
-  requisitionNumber: string;
+  subjectId: string;
+  subjectNumber: string;
   departmentId: string;
   departmentName: string | null;
   requestedByEmployeeId: string;
   requestedByEmployeeName: string | null;
-  requisitionRequestedAtUtc: string;
+  requestedAtUtc: string;
   approvalStartedAtUtc: string;
   currentSequenceOrder: number;
   totalSteps: number;
   approvalStatus: string;
-  requisitionStatus: string;
+  subjectStatus: string;
   stepStatus: ApprovalStepStatus;
+};
+
+export type PpmpApprovalStep = {
+  id: string;
+  approverEmployeeId: string;
+  approverEmployeeName: string | null;
+  sequenceOrder: number;
+  status: ApprovalStepStatus;
+  actedAtUtc: string | null;
+  comments: string | null;
+};
+
+/**
+ * The approval chain of a single PPMP. Mirrors the requisition approval shape
+ * so the detail page can show the current approver and decide whether the
+ * signed-in employee may act.
+ */
+export type PpmpApproval = {
+  id: string;
+  ppmpId: string;
+  departmentId: string;
+  isCompleted: boolean;
+  isRejected: boolean;
+  isCancelled: boolean;
+  startedAtUtc: string;
+  completedAtUtc: string | null;
+  currentApproverEmployeeId: string | null;
+  currentApproverEmployeeName: string | null;
+  steps: PpmpApprovalStep[];
 };
 
 export type PendingApprovalPage = {

@@ -14,7 +14,7 @@ const statusClassNames: Record<RequisitionStatus, string> = {
 
 const statusLabels: Record<RequisitionStatus, string> = {
   Draft: "Draft",
-  Submitted: "Submitted",
+  Submitted: "Approval in progress",
   Approved: "Approved",
   Rejected: "Rejected",
   Cancelled: "Cancelled",

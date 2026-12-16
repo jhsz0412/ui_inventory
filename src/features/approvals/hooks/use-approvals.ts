@@ -5,10 +5,12 @@ import {
   getApprovalWorkflow,
   getApprovalWorkflowAudit,
   getApprovalWorkflowsByDepartment,
+  getPpmpApproval,
   getRequisitionApproval,
   getRequisitionApprovalAudit,
   type ApprovalInboxParams,
 } from "@/features/approvals/api/approval-api";
+import type { ApprovalType } from "@/features/approvals/types/approval";
 
 export const approvalsQueryKey = ["approvals"] as const;
 export const approvalWorkflowsQueryKey = [
@@ -23,9 +25,14 @@ export const requisitionApprovalsQueryKey = [
   ...approvalsQueryKey,
   "requisitions",
 ] as const;
+export const ppmpApprovalsQueryKey = [
+  ...approvalsQueryKey,
+  "ppmps",
+] as const;
 
 export function useApprovalWorkflowsByDepartment(
   departmentId: string | null,
+  approvalType: ApprovalType | null = null,
   enabled = true,
 ) {
   return useQuery({
@@ -33,9 +40,13 @@ export function useApprovalWorkflowsByDepartment(
       ...approvalWorkflowsQueryKey,
       "department",
       departmentId ?? "none",
+      approvalType ?? "all",
     ],
     queryFn: () =>
-      getApprovalWorkflowsByDepartment(departmentId as string),
+      getApprovalWorkflowsByDepartment(
+        departmentId as string,
+        approvalType ?? undefined,
+      ),
     enabled: Boolean(departmentId) && enabled,
     staleTime: 0,
   });
@@ -83,6 +94,15 @@ export function useRequisitionApproval(
     queryKey: [...requisitionApprovalsQueryKey, requisitionId ?? "none"],
     queryFn: () => getRequisitionApproval(requisitionId as string),
     enabled: Boolean(requisitionId) && enabled,
+    staleTime: 0,
+  });
+}
+
+export function usePpmpApproval(ppmpId: string | null, enabled = true) {
+  return useQuery({
+    queryKey: [...ppmpApprovalsQueryKey, ppmpId ?? "none"],
+    queryFn: () => getPpmpApproval(ppmpId as string),
+    enabled: Boolean(ppmpId) && enabled,
     staleTime: 0,
   });
 }

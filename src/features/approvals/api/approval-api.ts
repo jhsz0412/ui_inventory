@@ -3,9 +3,11 @@ import type {
   ApprovalAuditLog,
   ApprovalDecisionRequest,
   ApprovalDecisionResponse,
+  ApprovalType,
   ApprovalWorkflow,
   CreateApprovalWorkflowRequest,
   PendingApprovalPage,
+  PpmpApproval,
   RequisitionApproval,
   SetApprovalWorkflowStatusRequest,
   UpdateApprovalWorkflowRequest,
@@ -30,9 +32,22 @@ function buildInboxQuery(params: ApprovalInboxParams) {
   return searchParams.toString();
 }
 
-export function getApprovalWorkflowsByDepartment(departmentId: string) {
+export function getApprovalWorkflowsByDepartment(
+  departmentId: string,
+  approvalType?: ApprovalType,
+) {
+  const searchParams = new URLSearchParams();
+
+  if (approvalType) {
+    searchParams.set("approvalType", String(approvalType));
+  }
+
+  const query = searchParams.toString();
+
   return apiRequest<ApprovalWorkflow[]>(
-    `/api/approvals/workflows/department/${departmentId}`,
+    `/api/approvals/workflows/department/${departmentId}${
+      query ? `?${query}` : ""
+    }`,
   );
 }
 
@@ -85,6 +100,10 @@ export function getRequisitionApproval(requisitionId: string) {
   return apiRequest<RequisitionApproval>(
     `/api/approvals/requisitions/${requisitionId}`,
   );
+}
+
+export function getPpmpApproval(ppmpId: string) {
+  return apiRequest<PpmpApproval>(`/api/approvals/ppmps/${ppmpId}`);
 }
 
 export function getRequisitionApprovalAudit(requisitionId: string) {

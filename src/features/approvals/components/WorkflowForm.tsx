@@ -23,9 +23,15 @@ import {
   approvalWorkflowSchema,
   type ApprovalWorkflowFormValues,
 } from "@/features/approvals/schemas/workflow-schema";
-import type { ApprovalWorkflow } from "@/features/approvals/types/approval";
+import type {
+  ApprovalType,
+  ApprovalWorkflow,
+} from "@/features/approvals/types/approval";
 import {
+  APPROVAL_TYPE_OPTIONS,
   getApprovalsErrorMessage,
+  getApprovalTypeLabel,
+  getApprovalTypePluralNoun,
   getEmployeeOptionLabel,
 } from "@/features/approvals/utils/approval-utils";
 import { useDepartments } from "@/features/organization/departments/hooks/use-departments";
@@ -38,8 +44,10 @@ import { Label } from "@/components/ui/label";
 type WorkflowFormProps = {
   workflow?: ApprovalWorkflow;
   defaultDepartmentId?: string;
+  /** Approval type preselected when the page is filtered to one process. */
+  defaultApprovalType?: ApprovalType;
   onCancel: () => void;
-  onSuccess: () => void;
+  onSuccess: (workflow: ApprovalWorkflow) => void;
 };
 
 const selectClassName =
@@ -58,6 +66,7 @@ function FieldError({ message }: { message?: string }) {
 export default function WorkflowForm({
   workflow,
   defaultDepartmentId,
+  defaultApprovalType,
   onCancel,
   onSuccess,
 }: WorkflowFormProps) {
@@ -65,6 +74,12 @@ export default function WorkflowForm({
   const isEditing = Boolean(workflow);
   const departmentsQuery = useDepartments();
   const employeesQuery = useEmployees();
+
+  // Approval type is immutable after creation, so the select only renders as
+  // an editable control while creating a workflow.
+  const initialApprovalType = String(
+    workflow?.approvalType ?? defaultApprovalType ?? 1,
+  );
 
   const {
     register,
@@ -76,6 +91,7 @@ export default function WorkflowForm({
     defaultValues: {
       departmentId:
         workflow?.departmentId ?? defaultDepartmentId ?? "",
+      approvalType: initialApprovalType,
       name: workflow?.name ?? "",
       steps: workflow
         ? [...workflow.steps]
@@ -86,6 +102,11 @@ export default function WorkflowForm({
         : [{ approverEmployeeId: "" }],
     },
   });
+
+  const watchedApprovalType = useWatch({ control, name: "approvalType" });
+  const selectedApprovalType = Number(watchedApprovalType);
+  const typeLabel = getApprovalTypeLabel(selectedApprovalType);
+  const typePluralNoun = getApprovalTypePluralNoun(selectedApprovalType);
 
   const { fields, append, remove, move } = useFieldArray({
     control,
@@ -128,16 +149,17 @@ export default function WorkflowForm({
 
       return createApprovalWorkflow({
         departmentId: values.departmentId,
+        approvalType: Number(values.approvalType) as ApprovalType,
         name,
         steps: requestSteps,
       });
     },
-    onSuccess: async () => {
+    onSuccess: async (saved) => {
       await queryClient.invalidateQueries({
         queryKey: approvalWorkflowsQueryKey,
       });
 
-      onSuccess();
+      onSuccess(saved);
     },
   });
 
@@ -160,6 +182,42 @@ export default function WorkflowForm({
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" noValidate>
       <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-2">
+          <Label htmlFor="workflow-approval-type">
+            Approval type{" "}
+            <span className="text-destructive" aria-hidden="true">
+              *
+            </span>
+          </Label>
+          <select
+            id="workflow-approval-type"
+            {...register("approvalType")}
+            aria-required="true"
+            aria-invalid={Boolean(errors.approvalType)}
+            className={selectClassName}
+            disabled={isEditing || isBusy}
+          >
+            {APPROVAL_TYPE_OPTIONS.map((approvalType) => (
+              <option key={approvalType} value={String(approvalType)}>
+                {getApprovalTypeLabel(approvalType)}
+              </option>
+            ))}
+          </select>
+          <FieldError message={errors.approvalType?.message} />
+          {isEditing ? (
+            <p className="text-xs text-muted-foreground">
+              The approval type cannot be changed after the workflow is
+              created. Create a new workflow for a different process.
+            </p>
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              Saving activates the workflow immediately. Any other active{" "}
+              {typeLabel.toLowerCase()} workflow in this department is
+              deactivated.
+            </p>
+          )}
+        </div>
+
         <div className="space-y-2">
           <Label htmlFor="workflow-department">
             Department{" "}
@@ -191,7 +249,7 @@ export default function WorkflowForm({
           )}
         </div>
 
-        <div className="space-y-2">
+        <div className="space-y-2 sm:col-span-2">
           <Label htmlFor="workflow-name">
             Workflow name{" "}
             <span className="text-destructive" aria-hidden="true">
@@ -206,7 +264,11 @@ export default function WorkflowForm({
             aria-required="true"
             aria-invalid={Boolean(errors.name)}
             className="h-10"
-            placeholder="e.g. Administration Approval"
+            placeholder={
+              selectedApprovalType === 2
+                ? "e.g. PPMP Review Board"
+                : "e.g. Administration Approval"
+            }
           />
           <FieldError message={errors.name?.message} />
         </div>
@@ -217,9 +279,9 @@ export default function WorkflowForm({
           <div>
             <h3 className="text-sm font-semibold">Ordered approvers</h3>
             <p className="mt-1 text-xs text-muted-foreground">
-              Approvals run in sequence from 1 to {fields.length || 0}.
-              Sequence numbers update automatically when approvers are
-              reordered.
+              Steps run in sequence from 1 to {fields.length || 0} for{" "}
+              {typePluralNoun} in this department. Sequence numbers update
+              automatically when approvers are reordered.
             </p>
           </div>
 

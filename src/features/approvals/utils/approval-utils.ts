@@ -4,8 +4,30 @@ import { getEmployeeListName } from "@/features/organization/employees/utils/emp
 import type {
   ApprovalAuditAction,
   ApprovalStepStatus,
+  ApprovalType,
 } from "@/features/approvals/types/approval";
 import type { RequisitionStatus } from "@/features/requisitions/types/requisition";
+import type { PpmpStatus } from "@/features/planning/types/ppmp";
+
+export const APPROVAL_TYPE_LABELS: Record<ApprovalType, string> = {
+  1: "Requisition",
+  2: "PPMP",
+};
+
+/** Order used by every approval type selector. */
+export const APPROVAL_TYPE_OPTIONS: ApprovalType[] = [1, 2];
+
+export function getApprovalTypeLabel(approvalType: number) {
+  return (
+    APPROVAL_TYPE_LABELS[approvalType as ApprovalType] ??
+    `Type ${approvalType}`
+  );
+}
+
+/** Plural noun used inside sentences, for example "requisitions". */
+export function getApprovalTypePluralNoun(approvalType: number) {
+  return approvalType === 2 ? "PPMPs" : "requisitions";
+}
 
 export const APPROVAL_STEP_STATUS_LABELS: Record<
   ApprovalStepStatus,
@@ -47,6 +69,23 @@ export function toRequisitionStatus(
   value: string,
 ): RequisitionStatus | null {
   return requisitionStatuses.find((status) => status === value) ?? null;
+}
+
+const ppmpStatuses: PpmpStatus[] = [
+  "Draft",
+  "Submitted",
+  "ReturnedForRevision",
+  "Approved",
+  "Rejected",
+];
+
+export function toPpmpStatus(value: string): PpmpStatus | null {
+  return ppmpStatuses.find((status) => status === value) ?? null;
+}
+
+/** Human label for the document a pending approval belongs to. */
+export function getApprovalSubjectLabel(approvalType: number) {
+  return approvalType === 2 ? "PPMP" : "Requisition";
 }
 
 export function getApprovalActionLabel(action: number) {

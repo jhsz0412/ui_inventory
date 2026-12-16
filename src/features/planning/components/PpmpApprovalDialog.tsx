@@ -9,8 +9,10 @@ import {
   submitPpmp,
 } from "@/features/planning/api/ppmp-api";
 import { ppmpsQueryKey } from "@/features/planning/hooks/use-ppmps";
+import { ppmpApprovalsQueryKey } from "@/features/approvals/hooks/use-approvals";
 import { getApiErrorMessage } from "@/features/planning/shared/utils/errors";
 import type { Ppmp } from "@/features/planning/types/ppmp";
+import PpmpStatusBadge from "@/features/planning/components/PpmpStatusBadge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -93,7 +95,12 @@ export default function PpmpApprovalDialog({
       }
     },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ppmpsQueryKey });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ppmpsQueryKey }),
+        queryClient.invalidateQueries({
+          queryKey: [...ppmpApprovalsQueryKey, ppmp.id],
+        }),
+      ]);
       onSuccess(action);
     },
   });
@@ -117,8 +124,8 @@ export default function PpmpApprovalDialog({
         <div className="rounded-lg border border-border bg-muted/40 p-4 text-sm">
           <p className="font-medium">{ppmp.code}</p>
           <p className="mt-1 text-muted-foreground">
-            Status: {ppmp.status} · {ppmp.items.length} item
-            {ppmp.items.length === 1 ? "" : "s"}
+            Status: <PpmpStatusBadge status={ppmp.status} /> ·{" "}
+            {ppmp.items.length} item{ppmp.items.length === 1 ? "" : "s"}
           </p>
         </div>
 

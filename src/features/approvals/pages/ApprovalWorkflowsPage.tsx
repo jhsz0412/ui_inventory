@@ -17,8 +17,15 @@ import WorkflowForm from "@/features/approvals/components/WorkflowForm";
 import WorkflowStatusDialog from "@/features/approvals/components/WorkflowStatusDialog";
 import { useApprovalWorkflowsByDepartment } from "@/features/approvals/hooks/use-approvals";
 import { APPROVAL_PERMISSIONS } from "@/features/approvals/permissions";
-import type { ApprovalWorkflow } from "@/features/approvals/types/approval";
-import { getApprovalsErrorMessage } from "@/features/approvals/utils/approval-utils";
+import type {
+  ApprovalType,
+  ApprovalWorkflow,
+} from "@/features/approvals/types/approval";
+import {
+  APPROVAL_TYPE_OPTIONS,
+  getApprovalsErrorMessage,
+  getApprovalTypeLabel,
+} from "@/features/approvals/utils/approval-utils";
 import { usePermissions } from "@/features/auth/hooks/use-permissions";
 import { useDepartments } from "@/features/organization/departments/hooks/use-departments";
 import StatCard from "@/features/organization/shared/components/StatCard";
@@ -43,6 +50,9 @@ export default function ApprovalWorkflowsPage() {
   const canManage = hasPermission(APPROVAL_PERMISSIONS.workflowsManage);
 
   const [selectedDepartmentId, setSelectedDepartmentId] = useState("");
+  const [selectedApprovalType, setSelectedApprovalType] = useState<
+    ApprovalType | "all"
+  >("all");
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editWorkflowId, setEditWorkflowId] = useState<string | null>(null);
   const [detailsWorkflowId, setDetailsWorkflowId] = useState<string | null>(
@@ -66,6 +76,7 @@ export default function ApprovalWorkflowsPage() {
 
   const workflowsQuery = useApprovalWorkflowsByDepartment(
     effectiveDepartmentId || null,
+    selectedApprovalType === "all" ? null : selectedApprovalType,
     canRead,
   );
   const workflows = useMemo(
@@ -99,22 +110,36 @@ export default function ApprovalWorkflowsPage() {
       )
     : "";
 
-  function handleCreateSuccess() {
+  function handleCreateSuccess(workflow: ApprovalWorkflow) {
     setIsCreateOpen(false);
-    setSuccessMessage("Requisition approval workflow created successfully.");
+
+    // Creation activates the workflow, so the message says so explicitly.
+    setSuccessMessage(
+      `${getApprovalTypeLabel(
+        workflow.approvalType,
+      )} approval workflow created and activated successfully.`,
+    );
   }
 
-  function handleEditSuccess() {
+  function handleEditSuccess(workflow: ApprovalWorkflow) {
     setEditWorkflowId(null);
-    setSuccessMessage("Requisition approval workflow updated successfully.");
+    setSuccessMessage(
+      `${getApprovalTypeLabel(
+        workflow.approvalType,
+      )} approval workflow updated successfully.`,
+    );
   }
 
   function handleStatusSuccess(isActive: boolean) {
+    const typeLabel = statusWorkflow
+      ? getApprovalTypeLabel(statusWorkflow.approvalType)
+      : "Approval";
+
     setStatusWorkflow(null);
     setSuccessMessage(
       isActive
-        ? "Requisition approval workflow activated successfully."
-        : "Requisition approval workflow deactivated successfully.",
+        ? `${typeLabel} approval workflow activated successfully.`
+        : `${typeLabel} approval workflow deactivated successfully.`,
     );
   }
 
@@ -124,11 +149,11 @@ export default function ApprovalWorkflowsPage() {
         <div>
           <p className="text-sm font-medium text-primary">APPROVALS</p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight">
-            Requisition Approval Workflows
+            Approval Workflows
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Configure the ordered approver chain every requisition must pass
-            through, per department.
+            Configure the ordered approver chain requisitions and PPMPs must
+            pass through, per department and approval type.
           </p>
         </div>
 
@@ -137,7 +162,7 @@ export default function ApprovalWorkflowsPage() {
             <Lock className="size-5" aria-hidden="true" />
           </span>
           <p className="mt-3 font-medium">
-            You do not have permission to view requisition approval workflows
+            You do not have permission to view approval workflows
           </p>
           <p className="mt-1 max-w-md text-sm text-muted-foreground">
             Ask an administrator to grant the approvals.workflows.read
@@ -154,11 +179,11 @@ export default function ApprovalWorkflowsPage() {
         <div>
           <p className="text-sm font-medium text-primary">APPROVALS</p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight">
-            Requisition Approval Workflows
+            Approval Workflows
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Configure the ordered approver chain every requisition must pass
-            through, per department.
+            Configure the ordered approver chain requisitions and PPMPs must
+            pass through, per department and approval type.
           </p>
         </div>
 
@@ -214,38 +239,75 @@ export default function ApprovalWorkflowsPage() {
       <div className="rounded-xl border border-border bg-card p-4">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="font-semibold">Department</h2>
+            <h2 className="font-semibold">Filters</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Select a department to view and manage its requisition approval
+              Select a department and approval type to view and manage its
               workflows.
             </p>
           </div>
 
-          <div className="sm:w-96">
-            <label htmlFor="workflow-department-filter" className="sr-only">
-              Select department
-            </label>
-            <select
-              id="workflow-department-filter"
-              value={effectiveDepartmentId}
-              onChange={(event) => {
-                setSelectedDepartmentId(event.target.value);
-                setEditWorkflowId(null);
-                setDetailsWorkflowId(null);
-              }}
-              disabled={departmentsQuery.isPending || departmentsQuery.isError}
-              className={selectClassName}
-            >
-              {departments.length === 0 && (
-                <option value="">No departments available</option>
-              )}
-              {departments.map((department) => (
-                <option key={department.id} value={department.id}>
-                  {department.code} — {department.name}
-                  {!department.isActive ? " (Inactive)" : ""}
-                </option>
-              ))}
-            </select>
+          <div className="grid gap-3 sm:grid-cols-2 lg:w-[36rem]">
+            <div>
+              <label
+                htmlFor="workflow-department-filter"
+                className="sr-only"
+              >
+                Select department
+              </label>
+              <select
+                id="workflow-department-filter"
+                value={effectiveDepartmentId}
+                onChange={(event) => {
+                  setSelectedDepartmentId(event.target.value);
+                  setEditWorkflowId(null);
+                  setDetailsWorkflowId(null);
+                }}
+                disabled={
+                  departmentsQuery.isPending || departmentsQuery.isError
+                }
+                className={selectClassName}
+              >
+                {departments.length === 0 && (
+                  <option value="">No departments available</option>
+                )}
+                {departments.map((department) => (
+                  <option key={department.id} value={department.id}>
+                    {department.code} — {department.name}
+                    {!department.isActive ? " (Inactive)" : ""}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="workflow-approval-type-filter"
+                className="sr-only"
+              >
+                Select approval type
+              </label>
+              <select
+                id="workflow-approval-type-filter"
+                value={selectedApprovalType}
+                onChange={(event) => {
+                  const value = event.target.value;
+
+                  setSelectedApprovalType(
+                    value === "all" ? "all" : (Number(value) as ApprovalType),
+                  );
+                  setEditWorkflowId(null);
+                  setDetailsWorkflowId(null);
+                }}
+                className={selectClassName}
+              >
+                <option value="all">All approval types</option>
+                {APPROVAL_TYPE_OPTIONS.map((approvalType) => (
+                  <option key={approvalType} value={String(approvalType)}>
+                    {getApprovalTypeLabel(approvalType)}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
         </div>
 
@@ -263,7 +325,7 @@ export default function ApprovalWorkflowsPage() {
           departments.length === 0 && (
             <p className="mt-3 text-sm text-muted-foreground">
               No departments are available. Create a department before
-              configuring requisition approval workflows.
+              configuring approval workflows.
             </p>
           )}
       </div>
@@ -292,8 +354,8 @@ export default function ApprovalWorkflowsPage() {
         <div className="border-b border-border p-4">
           <h2 className="font-semibold">
             {selectedDepartment
-              ? `${selectedDepartment.name} requisition approval workflows`
-              : "Requisition approval workflows"}
+              ? `${selectedDepartment.name} approval workflows`
+              : "Approval workflows"}
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
             {!effectiveDepartmentId
@@ -313,8 +375,7 @@ export default function ApprovalWorkflowsPage() {
             </span>
             <p className="mt-3 font-medium">Select a department</p>
             <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-              Choose a department above to view its requisition approval
-              workflows.
+              Choose a department above to view its approval workflows.
             </p>
           </div>
         ) : workflowsQuery.isPending ? (
@@ -347,8 +408,9 @@ export default function ApprovalWorkflowsPage() {
             </span>
             <p className="mt-3 font-medium">No workflows for this department</p>
             <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-              Create a requisition approval workflow with at least one approver.
-              A department can have only one active workflow at a time.
+              Create an approval workflow with at least one approver. A
+              department can have one active workflow per approval type, so
+              requisition and PPMP approval can both be active.
             </p>
             {canManage && (
               <Button
@@ -368,6 +430,12 @@ export default function ApprovalWorkflowsPage() {
                 <tr>
                   <th scope="col" className="px-4 py-3 font-medium">
                     Workflow name
+                  </th>
+                  <th
+                    scope="col"
+                    className="whitespace-nowrap px-4 py-3 font-medium"
+                  >
+                    Type
                   </th>
                   <th
                     scope="col"
@@ -400,6 +468,11 @@ export default function ApprovalWorkflowsPage() {
                 {workflows.map((workflow) => (
                   <tr key={workflow.id} className="hover:bg-muted/30">
                     <td className="px-4 py-3 font-medium">{workflow.name}</td>
+                    <td className="whitespace-nowrap px-4 py-3">
+                      <span className="inline-flex items-center rounded-full border border-border bg-muted/50 px-2 py-0.5 text-xs font-medium">
+                        {getApprovalTypeLabel(workflow.approvalType)}
+                      </span>
+                    </td>
                     <td className="whitespace-nowrap px-4 py-3">
                       <StatusBadge isActive={workflow.isActive} />
                     </td>
@@ -481,15 +554,21 @@ export default function ApprovalWorkflowsPage() {
         >
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Create requisition approval workflow</DialogTitle>
+              <DialogTitle>Create approval workflow</DialogTitle>
               <DialogDescription>
-                Choose the department, name the workflow, and add approvers in
-                the order they should review requisitions.
+                Choose the approval type and department, name the workflow, and
+                add approvers in the order they should review records. Saving
+                activates the workflow immediately.
               </DialogDescription>
             </DialogHeader>
 
             <WorkflowForm
               defaultDepartmentId={effectiveDepartmentId}
+              defaultApprovalType={
+                selectedApprovalType === "all"
+                  ? undefined
+                  : selectedApprovalType
+              }
               onCancel={() => setIsCreateOpen(false)}
               onSuccess={handleCreateSuccess}
             />
@@ -506,7 +585,7 @@ export default function ApprovalWorkflowsPage() {
         >
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Edit requisition approval workflow</DialogTitle>
+              <DialogTitle>Edit approval workflow</DialogTitle>
               <DialogDescription>
                 Update the workflow name or approver order. Only inactive
                 workflows can be edited.

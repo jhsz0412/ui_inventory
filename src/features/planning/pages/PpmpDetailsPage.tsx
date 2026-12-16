@@ -36,6 +36,8 @@ import type {
   PpmpItem,
 } from "@/features/planning/types/ppmp";
 import { usePermissions } from "@/features/auth/hooks/use-permissions";
+import { useAuth } from "@/features/auth/hooks/use-auth";
+import { usePpmpApproval } from "@/features/approvals/hooks/use-approvals";
 import { useDepartments } from "@/features/organization/departments/hooks/use-departments";
 import StatCard from "@/features/organization/shared/components/StatCard";
 import { ApiError } from "@/services/api-error";
@@ -86,6 +88,7 @@ function InfoRow({
 export default function PpmpDetailsPage() {
   const { ppmpId } = useParams<{ ppmpId: string }>();
   const { hasPermission } = usePermissions();
+  const { user } = useAuth();
   const ppmpQuery = usePpmp(ppmpId ?? null);
   const fiscalYearsQuery = useFiscalYears();
   const departmentsQuery = useDepartments();
@@ -99,6 +102,14 @@ export default function PpmpDetailsPage() {
   const [successMessage, setSuccessMessage] = useState("");
 
   const ppmp = ppmpQuery.data;
+
+  // The approval chain is only meaningful while a PPMP is waiting for a
+  // decision. Loading it lets the screen show who must act and prevents an
+  // approver who already decided from seeing the button again.
+  const approvalQuery = usePpmpApproval(
+    ppmpId ?? null,
+    ppmp?.status === "Submitted",
+  );
 
   const fiscalYear = useMemo(
     () =>
@@ -196,11 +207,36 @@ export default function PpmpDetailsPage() {
 
   const isEditable =
     ppmp.status === "Draft" || ppmp.status === "ReturnedForRevision";
+
+  const approval = approvalQuery.data;
+  const isRequester = Boolean(
+    user?.employeeId && ppmp.createdByEmployeeId === user.employeeId,
+  );
+  const isCurrentApprover = Boolean(
+    user?.employeeId &&
+      approval?.currentApproverEmployeeId === user.employeeId,
+  );
+  const approvalOpen = Boolean(
+    approval &&
+      !approval.isCompleted &&
+      !approval.isRejected &&
+      !approval.isCancelled,
+  );
+  // Only the employee whose turn it is may decide, and never the requester.
+  const canDecide =
+    isCurrentApprover &&
+    !isRequester &&
+    approvalOpen &&
+    ppmp.status === "Submitted";
+
   const showSubmit = isEditable && canSubmit && ppmp.items.length > 0;
-  const showApprove = ppmp.status === "Submitted" && canApprove;
+  const showApprove = canDecide && canApprove;
   const showReturn =
     (ppmp.status === "Submitted" || ppmp.status === "Approved") && canReturn;
-  const showReject = ppmp.status === "Submitted" && canReject;
+  const showReject = canDecide && canReject;
+
+  const approvedStepCount =
+    approval?.steps.filter((step) => step.status === 2).length ?? 0;
 
   function showSuccess(message: string) {
     setSuccessMessage(message);
@@ -373,6 +409,20 @@ export default function PpmpDetailsPage() {
               label="Status"
               value={<PpmpStatusBadge status={ppmp.status} />}
             />
+            {approval && (
+              <>
+                <InfoRow
+                  label="Current approver"
+                  value={approval.currentApproverEmployeeName ?? "—"}
+                />
+                <InfoRow
+                  label="Approval progress"
+                  value={`${approvedStepCount} of ${approval.steps.length} step${
+                    approval.steps.length === 1 ? "" : "s"
+                  } approved`}
+                />
+              </>
+            )}
             <InfoRow
               label="Created"
               value={formatDateTime(ppmp.createdAtUtc)}

@@ -12,7 +12,7 @@ const statusClassNames: Record<PpmpStatus, string> = {
 
 const statusLabels: Record<PpmpStatus, string> = {
   Draft: "Draft",
-  Submitted: "Submitted",
+  Submitted: "Approval in progress",
   ReturnedForRevision: "Returned for revision",
   Approved: "Approved",
   Rejected: "Rejected",

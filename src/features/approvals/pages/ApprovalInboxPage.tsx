@@ -14,11 +14,15 @@ import { useApprovalInbox } from "@/features/approvals/hooks/use-approvals";
 import { APPROVAL_PERMISSIONS } from "@/features/approvals/permissions";
 import {
   getApprovalsErrorMessage,
+  getApprovalTypeLabel,
+  toPpmpStatus,
   toRequisitionStatus,
 } from "@/features/approvals/utils/approval-utils";
 import { usePermissions } from "@/features/auth/hooks/use-permissions";
 import { useDepartments } from "@/features/organization/departments/hooks/use-departments";
 import { formatDateTime } from "@/features/organization/shared/utils/date";
+import { PLANNING_PERMISSIONS } from "@/features/planning/shared/permissions";
+import PpmpStatusBadge from "@/features/planning/components/PpmpStatusBadge";
 import RequisitionStatusBadge from "@/features/requisitions/components/RequisitionStatusBadge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -31,6 +35,7 @@ const selectClassName =
 export default function ApprovalInboxPage() {
   const { hasPermission } = usePermissions();
   const canRead = hasPermission(APPROVAL_PERMISSIONS.inboxRead);
+  const canReadPpmps = hasPermission(PLANNING_PERMISSIONS.ppmpRead);
   const [searchParams, setSearchParams] = useSearchParams();
 
   const pageParam = Number(searchParams.get("page") ?? "1");
@@ -84,7 +89,7 @@ export default function ApprovalInboxPage() {
             My Approval Inbox
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Requisitions currently waiting for your decision.
+            Requisitions and PPMPs currently waiting for your decision.
           </p>
         </div>
 
@@ -120,8 +125,8 @@ export default function ApprovalInboxPage() {
             My Approval Inbox
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Requisitions currently waiting for your decision. The inbox is
-            limited to your authenticated employee record.
+            Requisitions and PPMPs currently waiting for your decision. The
+            inbox is limited to your authenticated employee record.
           </p>
         </div>
 
@@ -236,7 +241,7 @@ export default function ApprovalInboxPage() {
             <p className="mt-1 max-w-sm text-sm text-muted-foreground">
               {hasDepartmentFilter
                 ? "Try selecting a different department or clear the filter."
-                : "You have no requisitions waiting for your decision right now."}
+                : "You have no requisitions or PPMPs waiting for your decision right now."}
             </p>
             {hasDepartmentFilter && (
               <Button
@@ -259,7 +264,13 @@ export default function ApprovalInboxPage() {
                       scope="col"
                       className="whitespace-nowrap px-4 py-3 font-medium"
                     >
-                      Requisition no.
+                      Type
+                    </th>
+                    <th
+                      scope="col"
+                      className="whitespace-nowrap px-4 py-3 font-medium"
+                    >
+                      Reference
                     </th>
                     <th
                       scope="col"
@@ -301,7 +312,7 @@ export default function ApprovalInboxPage() {
                       scope="col"
                       className="whitespace-nowrap px-4 py-3 font-medium"
                     >
-                      Requisition status
+                      Document status
                     </th>
                     <th
                       scope="col"
@@ -320,17 +331,29 @@ export default function ApprovalInboxPage() {
                         (department) =>
                           department.id === item.departmentId,
                       )?.name;
-                    const requisitionStatus = toRequisitionStatus(
-                      item.requisitionStatus,
-                    );
+                    const typeLabel = getApprovalTypeLabel(item.approvalType);
+                    const isPpmp = item.approvalType === 2;
+                    const requisitionStatus = isPpmp
+                      ? null
+                      : toRequisitionStatus(item.subjectStatus);
+                    const ppmpStatus = isPpmp
+                      ? toPpmpStatus(item.subjectStatus)
+                      : null;
+                    const detailsPath = isPpmp
+                      ? `/planning/ppmps/${item.subjectId}`
+                      : `/approvals/inbox/${item.subjectId}`;
+                    const canOpen = !isPpmp || canReadPpmps;
 
                     return (
                       <tr
                         key={item.stepId}
                         className="hover:bg-muted/30"
                       >
+                        <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
+                          {typeLabel}
+                        </td>
                         <td className="whitespace-nowrap px-4 py-3 font-medium">
-                          {item.requisitionNumber || "—"}
+                          {item.subjectNumber || "—"}
                         </td>
                         <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
                           {departmentName ?? "—"}
@@ -339,7 +362,7 @@ export default function ApprovalInboxPage() {
                           {item.requestedByEmployeeName ?? "—"}
                         </td>
                         <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
-                          {formatDateTime(item.requisitionRequestedAtUtc)}
+                          {formatDateTime(item.requestedAtUtc)}
                         </td>
                         <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
                           {formatDateTime(item.approvalStartedAtUtc)}
@@ -351,33 +374,52 @@ export default function ApprovalInboxPage() {
                           <ApprovalStatusBadge status={item.approvalStatus} />
                         </td>
                         <td className="whitespace-nowrap px-4 py-3">
-                          {requisitionStatus ? (
+                          {isPpmp ? (
+                            ppmpStatus ? (
+                              <PpmpStatusBadge status={ppmpStatus} />
+                            ) : (
+                              <span className="text-sm text-muted-foreground">
+                                {item.subjectStatus || "—"}
+                              </span>
+                            )
+                          ) : requisitionStatus ? (
                             <RequisitionStatusBadge
                               status={requisitionStatus}
                             />
                           ) : (
                             <span className="text-sm text-muted-foreground">
-                              {item.requisitionStatus || "—"}
+                              {item.subjectStatus || "—"}
                             </span>
                           )}
                         </td>
                         <td className="whitespace-nowrap px-4 py-3">
                           <div className="flex justify-end">
-                            <Link
-                              to={`/approvals/inbox/${item.requisitionId}`}
-                              aria-label={`View requisition ${item.requisitionNumber}`}
-                              title="View requisition"
-                              className={buttonVariants({
-                                variant: "ghost",
-                                size: "icon",
-                                className: "text-muted-foreground",
-                              })}
-                            >
-                              <Eye
-                                className="size-4"
-                                aria-hidden="true"
-                              />
-                            </Link>
+                            {canOpen ? (
+                              <Link
+                                to={detailsPath}
+                                aria-label={`View ${typeLabel.toLowerCase()} ${
+                                  item.subjectNumber
+                                }`}
+                                title={`View ${typeLabel.toLowerCase()}`}
+                                className={buttonVariants({
+                                  variant: "ghost",
+                                  size: "icon",
+                                  className: "text-muted-foreground",
+                                })}
+                              >
+                                <Eye
+                                  className="size-4"
+                                  aria-hidden="true"
+                                />
+                              </Link>
+                            ) : (
+                              <span
+                                className="text-muted-foreground"
+                                title="You do not have permission to open PPMPs."
+                              >
+                                —
+                              </span>
+                            )}
                           </div>
                         </td>
                       </tr>
