@@ -27,6 +27,7 @@ import {
   getApprovalTypeLabel,
 } from "@/features/approvals/utils/approval-utils";
 import { usePermissions } from "@/features/auth/hooks/use-permissions";
+import { useCurrentDepartmentId } from "@/features/auth/hooks/use-current-department";
 import { useDepartments } from "@/features/organization/departments/hooks/use-departments";
 import StatCard from "@/features/organization/shared/components/StatCard";
 import StatusBadge from "@/features/organization/shared/components/StatusBadge";
@@ -71,8 +72,13 @@ export default function ApprovalWorkflowsPage() {
     [departmentsQuery.data],
   );
 
+  // Prefer the signed-in employee's department, so workflow management
+  // defaults to the caller's own department (the backend denies cross
+  // department workflow management).
+  const callerDepartmentId = useCurrentDepartmentId();
+
   const effectiveDepartmentId =
-    selectedDepartmentId || departments[0]?.id || "";
+    selectedDepartmentId || callerDepartmentId || departments[0]?.id || "";
 
   const workflowsQuery = useApprovalWorkflowsByDepartment(
     effectiveDepartmentId || null,

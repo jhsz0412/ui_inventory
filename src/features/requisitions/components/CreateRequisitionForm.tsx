@@ -16,6 +16,7 @@ import type { Requisition } from "@/features/requisitions/types/requisition";
 import { useFiscalYears } from "@/features/planning/hooks/use-fiscal-years";
 import { formatDateOnly } from "@/features/planning/shared/utils/format";
 import { getApiErrorMessage } from "@/features/planning/shared/utils/errors";
+import { useCurrentDepartmentId } from "@/features/auth/hooks/use-current-department";
 import { useDepartments } from "@/features/organization/departments/hooks/use-departments";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
@@ -46,6 +47,7 @@ export default function CreateRequisitionForm({
   const queryClient = useQueryClient();
   const fiscalYearsQuery = useFiscalYears();
   const departmentsQuery = useDepartments();
+  const callerDepartmentId = useCurrentDepartmentId();
 
   const openFiscalYears = (fiscalYearsQuery.data ?? []).filter(
     (fiscalYear) => fiscalYear.status === "Open",
@@ -53,6 +55,15 @@ export default function CreateRequisitionForm({
   const activeDepartments = (departmentsQuery.data ?? []).filter(
     (department) => department.isActive,
   );
+
+  // A requisition can only be created for the caller's own department (the
+  // backend rejects a different department with 403), so the department is
+  // fixed to the signed-in employee's department.
+  const departmentOptions = callerDepartmentId
+    ? activeDepartments.filter(
+        (department) => department.id === callerDepartmentId,
+      )
+    : activeDepartments;
 
   const {
     register,
@@ -62,7 +73,7 @@ export default function CreateRequisitionForm({
     resolver: zodResolver(requisitionSchema),
     defaultValues: {
       fiscalYearId: "",
-      departmentId: "",
+      departmentId: callerDepartmentId ?? "",
       purpose: "",
     },
   });
@@ -156,10 +167,11 @@ export default function CreateRequisitionForm({
             aria-invalid={Boolean(errors.departmentId)}
             className={selectClassName}
             disabled={optionsLoading || departmentsQuery.isError}
-            defaultValue=""
           >
-            <option value="">Select an active department</option>
-            {activeDepartments.map((department) => (
+            {!callerDepartmentId && (
+              <option value="">Select an active department</option>
+            )}
+            {departmentOptions.map((department) => (
               <option key={department.id} value={department.id}>
                 {department.code} — {department.name}
               </option>
