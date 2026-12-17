@@ -24,6 +24,18 @@ type ApiRequestOptions = Omit<RequestInit, "body"> & {
   suppressUnauthorizedEvent?: boolean;
 };
 
+export type ApiDownloadResult = {
+  blob: Blob;
+  fileName: string | null;
+};
+
+type BuiltRequest = {
+  url: string;
+  init: RequestInit;
+  accessToken: string | null;
+  suppressUnauthorizedEvent: boolean;
+};
+
 function getErrorMessage(payload: unknown, fallback: string): string {
   if (typeof payload === "string" && payload.trim()) {
     return payload;
@@ -63,10 +75,10 @@ function getErrorMessage(payload: unknown, fallback: string): string {
   return fallback;
 }
 
-export async function apiRequest<T>(
+function buildRequest(
   path: string,
-  options: ApiRequestOptions = {},
-): Promise<T> {
+  options: ApiRequestOptions,
+): BuiltRequest {
   const {
     token,
     body,
@@ -78,28 +90,40 @@ export async function apiRequest<T>(
   const headers = new Headers(customHeaders);
   headers.set("Accept", "application/json");
 
-  if (body !== undefined) {
+  const isFormDataBody =
+    typeof FormData !== "undefined" && body instanceof FormData;
+
+  if (body !== undefined && !isFormDataBody) {
     headers.set("Content-Type", "application/json");
   }
 
-  const accessToken =
-    token === undefined ? readAuthSession()?.accessToken : token;
+  const accessToken: string | null =
+    token === undefined ? (readAuthSession()?.accessToken ?? null) : token;
 
   if (accessToken) {
     headers.set("Authorization", `Bearer ${accessToken}`);
   }
 
-  let response: Response;
+  return {
+    url: `${API_BASE_URL}${path.startsWith("/") ? path : `/${path}`}`,
+    init: {
+      ...requestOptions,
+      headers,
+      body:
+        body === undefined
+          ? undefined
+          : isFormDataBody
+            ? (body as FormData)
+            : JSON.stringify(body),
+    },
+    accessToken,
+    suppressUnauthorizedEvent: Boolean(suppressUnauthorizedEvent),
+  };
+}
 
+async function executeFetch(url: string, init: RequestInit): Promise<Response> {
   try {
-    response = await fetch(
-      `${API_BASE_URL}${path.startsWith("/") ? path : `/${path}`}`,
-      {
-        ...requestOptions,
-        headers,
-        body: body === undefined ? undefined : JSON.stringify(body),
-      },
-    );
+    return await fetch(url, init);
   } catch (error) {
     if (error instanceof ApiError) throw error;
 
@@ -109,34 +133,74 @@ export async function apiRequest<T>(
       error,
     );
   }
+}
+
+function handleUnauthorized(
+  response: Response,
+  accessToken: string | null,
+  suppressUnauthorizedEvent: boolean,
+) {
+  if (
+    response.status === 401 &&
+    accessToken &&
+    !suppressUnauthorizedEvent
+  ) {
+    // The backend rejected a token we sent, so the session is expired or
+    // revoked. 403 is deliberately ignored: the user is authenticated but
+    // lacks authorization, which is not a session problem.
+    clearAuthSessionForToken(accessToken);
+    notifyUnauthorized(accessToken);
+  }
+}
+
+function parseJsonOrText(responseText: string): unknown {
+  if (!responseText) return undefined;
+
+  try {
+    return JSON.parse(responseText);
+  } catch {
+    return responseText;
+  }
+}
+
+function parseFileName(header: string | null): string | null {
+  if (!header) return null;
+
+  const utf8Match = /filename\*=UTF-8''([^;]+)/i.exec(header);
+
+  if (utf8Match?.[1]) {
+    const value = utf8Match[1].trim();
+
+    try {
+      return decodeURIComponent(value);
+    } catch {
+      return value;
+    }
+  }
+
+  const filenameMatch = /filename="?([^";]+)"?/i.exec(header);
+  return filenameMatch?.[1]?.trim() ?? null;
+}
+
+export async function apiRequest<T>(
+  path: string,
+  options: ApiRequestOptions = {},
+): Promise<T> {
+  const request = buildRequest(path, options);
+  const response = await executeFetch(request.url, request.init);
 
   if (response.status === 204) {
     return undefined as T;
   }
 
-  const responseText = await response.text();
-  let payload: unknown;
-
-  if (responseText) {
-    try {
-      payload = JSON.parse(responseText);
-    } catch {
-      payload = responseText;
-    }
-  }
+  const payload = parseJsonOrText(await response.text());
 
   if (!response.ok) {
-    if (
-      response.status === 401 &&
-      accessToken &&
-      !suppressUnauthorizedEvent
-    ) {
-      // The backend rejected a token we sent, so the session is expired or
-      // revoked. 403 is deliberately ignored: the user is authenticated but
-      // lacks authorization, which is not a session problem.
-      clearAuthSessionForToken(accessToken);
-      notifyUnauthorized(accessToken);
-    }
+    handleUnauthorized(
+      response,
+      request.accessToken,
+      request.suppressUnauthorizedEvent,
+    );
 
     throw new ApiError(
       getErrorMessage(
@@ -149,4 +213,48 @@ export async function apiRequest<T>(
   }
 
   return payload as T;
+}
+
+/**
+ * Downloads a binary response (for example an .xlsx export) while keeping the
+ * same bearer-token, 401 and error-message handling as `apiRequest`.
+ */
+export async function apiDownload(
+  path: string,
+  options: ApiRequestOptions = {},
+): Promise<ApiDownloadResult> {
+  const request = buildRequest(path, options);
+  const response = await executeFetch(request.url, request.init);
+
+  if (!response.ok) {
+    let responseText = "";
+
+    try {
+      responseText = await response.text();
+    } catch {
+      // Ignore unreadable error bodies and fall back to the status message.
+    }
+
+    const payload = parseJsonOrText(responseText);
+
+    handleUnauthorized(
+      response,
+      request.accessToken,
+      request.suppressUnauthorizedEvent,
+    );
+
+    throw new ApiError(
+      getErrorMessage(
+        payload,
+        `API request failed with status ${response.status}.`,
+      ),
+      response.status,
+      payload,
+    );
+  }
+
+  return {
+    blob: await response.blob(),
+    fileName: parseFileName(response.headers?.get("Content-Disposition") ?? null),
+  };
 }

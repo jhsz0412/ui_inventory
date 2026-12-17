@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { apiRequest } from "./api-client"
+import { apiDownload, apiRequest } from "./api-client"
 import { ApiError } from "./api-error"
 import { subscribeToUnauthorized } from "@/features/auth/api/auth-events"
 import type { LoginResponse } from "@/features/auth/types/auth"
@@ -176,5 +176,64 @@ describe("apiRequest", () => {
     fetchMock.mockResolvedValue(makeResponse(undefined, 204))
 
     await expect(apiRequest("/api/test")).resolves.toBeUndefined()
+  })
+
+  it("sends FormData bodies without JSON encoding", async () => {
+    fetchMock.mockResolvedValue(makeResponse({ ok: true }))
+    const formData = new FormData()
+    formData.append(
+      "file",
+      new File(["xlsx"], "employees.xlsx", {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      }),
+    )
+
+    await apiRequest("/api/employees/import", {
+      method: "POST",
+      body: formData,
+    })
+
+    const [, init] = fetchMock.mock.calls[0]
+    const headers = init?.headers as Headers
+
+    expect(headers.get("Content-Type")).toBeNull()
+    expect(init?.body).toBe(formData)
+  })
+})
+
+describe("apiDownload", () => {
+  it("downloads a file and reads its name from Content-Disposition", async () => {
+    const blob = new Blob(["xlsx"])
+    fetchMock.mockResolvedValue({
+      status: 200,
+      ok: true,
+      headers: new Headers({
+        "Content-Disposition": 'attachment; filename="employees-20261217.xlsx"',
+      }),
+      blob: async () => blob,
+      text: async () => "",
+    } as unknown as Response)
+
+    const result = await apiDownload("/api/employees/export")
+
+    expect(result.blob).toBe(blob)
+    expect(result.fileName).toBe("employees-20261217.xlsx")
+  })
+
+  it("uses the API error message when a download fails", async () => {
+    const token = uniqueToken()
+    storeSession(token)
+    fetchMock.mockResolvedValue(
+      makeResponse({ message: "Forbidden" }, 403),
+    )
+
+    await expect(
+      apiDownload("/api/employees/export"),
+    ).rejects.toMatchObject({
+      status: 403,
+      message: "Forbidden",
+    })
+
+    expect(sessionStorage.getItem(STORAGE_KEY)).not.toBeNull()
   })
 })

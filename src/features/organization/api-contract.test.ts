@@ -14,6 +14,11 @@ import {
   createEmployee,
   updateEmployeeStatus,
 } from "@/features/organization/employees/api/employee-api"
+import {
+  downloadEmployeeImportTemplate,
+  exportEmployees,
+  importEmployees,
+} from "@/features/organization/employees/api/employee-import-export-api"
 import { updatePositionStatus } from "@/features/organization/positions/api/position-api"
 import { createRole } from "@/features/organization/roles/api/role-api"
 import { replaceRolePermissions } from "@/features/organization/roles/api/role-permission-api"
@@ -31,6 +36,8 @@ function makeResponse(body: unknown = []): Response {
   return {
     status: 200,
     ok: true,
+    headers: new Headers(),
+    blob: async () => new Blob([]),
     text: async () => JSON.stringify(body),
   } as Response
 }
@@ -219,6 +226,59 @@ describe("organization API contract", () => {
         name: "Read RSMI reports",
         description: null,
       },
+    })
+  })
+
+  it("uses the employee export, template, and import contracts", async () => {
+    await exportEmployees()
+
+    expect(lastRequest()).toEqual({
+      url: `${API_BASE_URL}/api/employees/export`,
+      method: "GET",
+      body: undefined,
+    })
+
+    await downloadEmployeeImportTemplate()
+
+    expect(lastRequest()).toEqual({
+      url: `${API_BASE_URL}/api/employees/import-template`,
+      method: "GET",
+      body: undefined,
+    })
+
+    const file = new File(["xlsx"], "employees.xlsx", {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    })
+
+    await importEmployees(file)
+
+    const call = fetchMock.mock.calls.at(-1) as
+      | [RequestInfo | URL, RequestInit]
+      | undefined
+
+    expect(call).toBeDefined()
+    expect(String(call?.[0])).toBe(`${API_BASE_URL}/api/employees/import`)
+    expect(call?.[1].method).toBe("POST")
+    expect(call?.[1].body).toBeInstanceOf(FormData)
+
+    const formData = call?.[1].body as FormData
+    const uploadedFile = formData.get("file")
+
+    expect(uploadedFile).toBeInstanceOf(File)
+    expect((uploadedFile as File).name).toBe("employees.xlsx")
+  })
+
+  it("passes employee table filters to the export contract", async () => {
+    await exportEmployees({
+      search: " jane ",
+      status: "active",
+      departmentId: "dept-1",
+    })
+
+    expect(lastRequest()).toEqual({
+      url: `${API_BASE_URL}/api/employees/export?search=jane&status=active&departmentId=dept-1`,
+      method: "GET",
+      body: undefined,
     })
   })
 })

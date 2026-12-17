@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
+import { useMutation } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   CheckCircle2,
   CircleAlert,
+  Download,
   Eye,
   LoaderCircle,
   Pencil,
@@ -10,6 +12,7 @@ import {
   Power,
   RefreshCw,
   Search,
+  Upload,
   UserCheck,
   UserRound,
   Users,
@@ -19,7 +22,13 @@ import {
 import EditEmployeeDialog from "@/features/organization/employees/components/EditEmployeeDialog";
 import EmployeeDetailsDialog from "@/features/organization/employees/components/EmployeeDetailsDialog";
 import EmployeeForm from "@/features/organization/employees/components/EmployeeForm";
+import EmployeeImportDialog from "@/features/organization/employees/components/EmployeeImportDialog";
 import EmployeeStatusDialog from "@/features/organization/employees/components/EmployeeStatusDialog";
+import {
+  exportEmployees,
+  type EmployeeImportResult,
+} from "@/features/organization/employees/api/employee-import-export-api";
+import { saveBlobAsFile } from "@/features/organization/employees/utils/download-file";
 import StatCard from "@/features/organization/shared/components/StatCard";
 import StatusBadge from "@/features/organization/shared/components/StatusBadge";
 import { EmployeeAccountBadge } from "@/features/organization/shared/components/AccountStatusBadge";
@@ -56,6 +65,9 @@ export default function EmployeesPage() {
   const canManageEmployees = hasPermission(
     ORGANIZATION_PERMISSIONS.employeesManage,
   );
+  const canExportEmployees = hasPermission(
+    ORGANIZATION_PERMISSIONS.employeesRead,
+  );
 
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -66,12 +78,14 @@ export default function EmployeesPage() {
   const [departmentFilter, setDepartmentFilter] = useState("all");
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [isImportOpen, setIsImportOpen] = useState(false);
   const [editEmployeeId, setEditEmployeeId] = useState<string | null>(null);
   const [selectedDetailsEmployeeId, setSelectedDetailsEmployeeId] = useState<
     string | null
   >(null);
   const [statusEmployee, setStatusEmployee] = useState<Employee | null>(null);
   const [successMessage, setSuccessMessage] = useState("");
+  const [exportError, setExportError] = useState("");
 
   const detailsEmployeeId =
     selectedDetailsEmployeeId ?? linkedDetailsEmployeeId;
@@ -232,9 +246,48 @@ export default function EmployeesPage() {
     navigate(`/organization/users?userId=${encodeURIComponent(userId)}`);
   }
 
+  const exportMutation = useMutation({
+    mutationFn: exportEmployees,
+    onSuccess: ({ blob, fileName }) => {
+      setExportError("");
+      saveBlobAsFile(
+        blob,
+        fileName ??
+          `employees-${new Date().toISOString().slice(0, 10)}.xlsx`,
+      );
+    },
+    onError: (error) => {
+      setExportError(
+        error instanceof ApiError
+          ? error.message
+          : "Unable to export employees. Please try again.",
+      );
+    },
+  });
+
+  const exportFilters = {
+    search: search.trim() || undefined,
+    status: statusFilter === "all" ? undefined : statusFilter,
+    departmentId:
+      departmentFilter === "all" ? undefined : departmentFilter,
+  };
+
+  function handleExport() {
+    setExportError("");
+    exportMutation.mutate(exportFilters);
+  }
+
   function handleCreateSuccess() {
     setIsCreateOpen(false);
     setSuccessMessage("Employee created successfully.");
+  }
+
+  function handleImportSuccess(result: EmployeeImportResult) {
+    setIsImportOpen(false);
+    setExportError("");
+    setSuccessMessage(
+      `Import complete: ${result.created} created, ${result.updated} updated, ${result.unchanged} unchanged.`,
+    );
   }
 
   function handleEditSuccess() {
@@ -301,6 +354,31 @@ export default function EmployeesPage() {
             </Button>
           )}
 
+          {canManageEmployees && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsImportOpen(true)}
+              className="h-10 px-4"
+            >
+              <Upload className="size-4" aria-hidden="true" />
+              Import
+            </Button>
+          )}
+
+          {canExportEmployees && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleExport}
+              disabled={exportMutation.isPending}
+              className="h-10 px-4"
+            >
+              <Download className="size-4" aria-hidden="true" />
+              {exportMutation.isPending ? "Exporting..." : "Export Excel"}
+            </Button>
+          )}
+
           <Button
             type="button"
             variant="outline"
@@ -347,6 +425,19 @@ export default function EmployeesPage() {
             aria-hidden="true"
           />
           <span>{successMessage}</span>
+        </div>
+      )}
+
+      {exportError && (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
+        >
+          <CircleAlert
+            className="mt-0.5 size-4 shrink-0"
+            aria-hidden="true"
+          />
+          <span>{exportError}</span>
         </div>
       )}
 
@@ -773,6 +864,14 @@ export default function EmployeesPage() {
             />
           </DialogContent>
         </Dialog>
+      )}
+
+      {canManageEmployees && isImportOpen && (
+        <EmployeeImportDialog
+          exportFilters={exportFilters}
+          onClose={() => setIsImportOpen(false)}
+          onSuccess={handleImportSuccess}
+        />
       )}
 
       {canManageEmployees && editEmployeeId && (
