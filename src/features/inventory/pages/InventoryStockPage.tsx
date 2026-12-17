@@ -12,6 +12,7 @@ import {
   Package,
   PackageCheck,
   PackageX,
+  Plus,
   RefreshCw,
   Search,
   SlidersHorizontal,
@@ -19,6 +20,7 @@ import {
 } from "lucide-react";
 
 import AdjustStockDialog from "@/features/inventory/components/AdjustStockDialog";
+import CreateStockDialog from "@/features/inventory/components/CreateStockDialog";
 import IssueStockDialog from "@/features/inventory/components/IssueStockDialog";
 import ReceiveStockDialog from "@/features/inventory/components/ReceiveStockDialog";
 import StockCardDialog from "@/features/inventory/components/StockCardDialog";
@@ -65,6 +67,7 @@ export default function InventoryStockPage() {
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<StockStatusFilter>("all");
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [detailsItem, setDetailsItem] =
     useState<InventoryStockBalanceSummary | null>(null);
   const [receiveItem, setReceiveItem] =
@@ -141,6 +144,11 @@ export default function InventoryStockPage() {
     setStatusFilter("all");
   }
 
+  function handleCreateSuccess() {
+    setIsCreateOpen(false);
+    setSuccessMessage("Stock created successfully.");
+  }
+
   function handleReceiveSuccess() {
     setReceiveItem(null);
     setSuccessMessage("Stock received successfully.");
@@ -210,22 +218,35 @@ export default function InventoryStockPage() {
           </p>
         </div>
 
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => void stockQuery.refetch()}
-          disabled={stockQuery.isFetching}
-          className="h-10 px-4"
-        >
-          <RefreshCw
-            className={cn(
-              "size-4",
-              stockQuery.isFetching && "animate-spin",
-            )}
-            aria-hidden="true"
-          />
-          {stockQuery.isFetching ? "Refreshing..." : "Refresh"}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {canReceive && (
+            <Button
+              type="button"
+              onClick={() => setIsCreateOpen(true)}
+              className="h-10 px-4"
+            >
+              <Plus className="size-4" aria-hidden="true" />
+              New stock
+            </Button>
+          )}
+
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => void stockQuery.refetch()}
+            disabled={stockQuery.isFetching}
+            className="h-10 px-4"
+          >
+            <RefreshCw
+              className={cn(
+                "size-4",
+                stockQuery.isFetching && "animate-spin",
+              )}
+              aria-hidden="true"
+            />
+            {stockQuery.isFetching ? "Refreshing..." : "Refresh"}
+          </Button>
+        </div>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -541,6 +562,13 @@ export default function InventoryStockPage() {
           </div>
         )}
       </div>
+
+      {isCreateOpen && (
+        <CreateStockDialog
+          onClose={() => setIsCreateOpen(false)}
+          onSuccess={handleCreateSuccess}
+        />
+      )}
 
       {detailsItem && (
         <StockDetailsDialog

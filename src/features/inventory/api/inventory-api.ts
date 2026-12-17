@@ -348,6 +348,21 @@ export function getInventoryStockTransactions(inventoryItemId: string) {
  * `/api/inventory/stock/{id}/...` endpoints also require a storage location,
  * so the frontend uses the canonical location-stock routes.
  */
+export type CreateInventoryStockRequest = {
+  inventoryItemId: string;
+  storageLocationId: string;
+  quantityOnHand: number;
+  reorderLevel: number;
+  remarks?: string | null;
+};
+
+export function createInventoryStock(request: CreateInventoryStockRequest) {
+  return apiRequest<InventoryStockBalanceSummary>("/api/inventory/stock", {
+    method: "POST",
+    body: request,
+  });
+}
+
 export type ReceiveInventoryStockRequest = {
   inventoryItemId: string;
   storageLocationId: string;

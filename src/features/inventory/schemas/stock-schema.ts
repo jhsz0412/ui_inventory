@@ -14,6 +14,29 @@ const remarks = z
   .trim()
   .max(500, "Remarks cannot exceed 500 characters.");
 
+const inventoryItemId = z
+  .string()
+  .uuid("Select an inventory item.");
+
+const warehouseId = z
+  .string()
+  .uuid("Select a warehouse.");
+
+export const createStockSchema = z.object({
+  inventoryItemId,
+  warehouseId,
+  storageLocationId,
+  quantityOnHand: z
+    .number({ error: "Enter the quantity on hand." })
+    .positive("Quantity on hand must be greater than zero."),
+  reorderLevel: z
+    .number({ error: "Enter the reorder level." })
+    .min(0, "Reorder level cannot be negative."),
+  remarks,
+});
+
+export type CreateStockFormValues = z.infer<typeof createStockSchema>;
+
 /**
  * The backend rejects a receipt without a reference number.
  */

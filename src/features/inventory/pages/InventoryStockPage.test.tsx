@@ -175,6 +175,29 @@ describe("InventoryStockPage permissions", () => {
     ).toBeTruthy();
   });
 
+  it("shows the New stock action only with the receive permission", () => {
+    permissionState.permissions = new Set(["inventory.stock.read"]);
+
+    const { unmount } = render(<InventoryStockPage />);
+
+    expect(
+      screen.queryByRole("button", { name: "New stock" }),
+    ).toBeNull();
+
+    unmount();
+
+    permissionState.permissions = new Set([
+      "inventory.stock.read",
+      "inventory.stock.receive",
+    ]);
+
+    render(<InventoryStockPage />);
+
+    expect(
+      screen.getByRole("button", { name: "New stock" }),
+    ).toBeTruthy();
+  });
+
   it("shows the stock card action only with the stock card permission", () => {
     permissionState.permissions = new Set(["inventory.stock.read"]);
 

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   adjustInventoryStock,
+  createInventoryStock,
   getInventoryLocationStockBalances,
   getInventoryLocationStockSummary,
   getInventoryLocationStockTransactions,
@@ -45,6 +46,28 @@ beforeEach(() => {
 });
 
 describe("inventory stock API contract", () => {
+  it("creates stock with quantity, reorder level, location, and remarks", async () => {
+    await createInventoryStock({
+      inventoryItemId: "item-1",
+      storageLocationId: "loc-1",
+      quantityOnHand: 50,
+      reorderLevel: 10,
+      remarks: "Initial count",
+    });
+
+    expect(lastRequest()).toEqual({
+      url: `${API_BASE_URL}/api/inventory/stock`,
+      method: "POST",
+      body: {
+        inventoryItemId: "item-1",
+        storageLocationId: "loc-1",
+        quantityOnHand: 50,
+        reorderLevel: 10,
+        remarks: "Initial count",
+      },
+    });
+  });
+
   it("receives stock at a location with the required reference", async () => {
     await receiveInventoryStock({
       inventoryItemId: "item-1",
