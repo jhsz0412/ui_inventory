@@ -90,7 +90,7 @@ const workflowLinks = [
     description: "Review prepared deliveries and coordinate dispatch.",
     path: "/fulfillment/dispatch",
     icon: Truck,
-    available: false,
+    available: true,
   },
   {
     label: "Receiving & Exceptions",

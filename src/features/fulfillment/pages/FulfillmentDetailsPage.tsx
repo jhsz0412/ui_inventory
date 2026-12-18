@@ -40,15 +40,13 @@ import {
   formatFulfillmentStatus,
   type FulfillmentDetails,
   type FulfillmentItem,
-  type FulfillmentIssuanceHistory,
 } from "@/features/fulfillment/types/fulfillment";
-import { useAuth } from "@/features/auth/hooks/use-auth";
 import { usePermissions } from "@/features/auth/hooks/use-permissions";
 import { formatQuantity } from "@/features/planning/shared/utils/format";
 import { getApiErrorMessage } from "@/features/planning/shared/utils/errors";
 import { formatDateTime } from "@/features/organization/shared/utils/date";
-import { createDelivery } from "@/features/deliveries/api/delivery-api";
-import { deliveriesQueryKey } from "@/features/deliveries/hooks/use-deliveries";
+import CreateDeliveryDialog from "@/features/deliveries/components/CreateDeliveryDialog";
+import { DELIVERY_PERMISSIONS } from "@/features/deliveries/permissions";
 import { ApiError } from "@/services/api-error";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -487,7 +485,8 @@ export default function FulfillmentDetailsPage() {
                 Confirm receipt
               </Button>
             )}
-            {canIssue && hasIssued && (
+            {canIssue && hasIssued && hasPermission(DELIVERY_PERMISSIONS.read) &&
+              hasPermission(DELIVERY_PERMISSIONS.create) && (
               <Button
                 type="button"
                 variant="outline"
@@ -799,15 +798,12 @@ export default function FulfillmentDetailsPage() {
       )}
 
       {isDeliveryOpen && (
-        <CreateLinkedDeliveryDialog
-          details={details}
+        <CreateDeliveryDialog
+          requisitionId={details.requisitionId}
           onClose={() => setIsDeliveryOpen(false)}
-          onSuccess={async (message) => {
+          onSuccess={(delivery) => {
             setIsDeliveryOpen(false);
-            showSuccess(message);
-            await queryClient.invalidateQueries({
-              queryKey: deliveriesQueryKey,
-            });
+            showSuccess(`Delivery ${delivery.deliveryNumber} prepared.`);
           }}
         />
       )}
@@ -1428,125 +1424,6 @@ function ReceiveDialog({
               />
             )}
             Confirm receipt
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function CreateLinkedDeliveryDialog({
-  details,
-  onClose,
-  onSuccess,
-}: {
-  details: FulfillmentDetails;
-  onClose: () => void;
-  onSuccess: (message: string) => void;
-}) {
-  const { user } = useAuth();
-  const [issuanceId, setIssuanceId] = useState(
-    details.issuances[details.issuances.length - 1]?.issuanceId ?? "",
-  );
-  const [remarks, setRemarks] = useState("");
-
-  const issuance: FulfillmentIssuanceHistory | undefined =
-    details.issuances.find((candidate) => candidate.issuanceId === issuanceId);
-
-  const mutation = useMutation({
-    mutationFn: () => {
-      if (!issuance || !user?.employeeId) {
-        throw new Error("Missing issuance or employee.");
-      }
-
-      return createDelivery({
-        requisitionId: details.requisitionId,
-        issuanceId: issuance.issuanceId,
-        preparedByEmployeeId: user.employeeId,
-        remarks: remarks.trim() || null,
-        items: issuance.lines.map((line) => ({
-          inventoryItemId: line.inventoryItemId,
-          storageLocationId: line.storageLocationId,
-          quantityPrepared: line.quantityIssued,
-        })),
-      });
-    },
-    onSuccess: (delivery) =>
-      onSuccess(
-        `Delivery ${delivery.deliveryNumber} prepared from issuance ${issuance?.issuanceNumber}. Dispatch will not deduct stock again.`,
-      ),
-  });
-
-  return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Create delivery from issuance</DialogTitle>
-          <DialogDescription>
-            The delivery is linked to the selected issuance document. Its
-            quantities are the formally issued quantities, so dispatch does not
-            deduct inventory a second time.
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="space-y-2">
-          <Label htmlFor="delivery-issuance">Issuance document</Label>
-          <select
-            id="delivery-issuance"
-            value={issuanceId}
-            onChange={(event) => setIssuanceId(event.target.value)}
-            className={selectClassName}
-          >
-            {details.issuances.map((candidate) => (
-              <option key={candidate.issuanceId} value={candidate.issuanceId}>
-                {candidate.issuanceNumber} —{" "}
-                {formatDateTime(candidate.issuedAtUtc)}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="space-y-2">
-          <Label htmlFor="delivery-remarks">Remarks (optional)</Label>
-          <Input
-            id="delivery-remarks"
-            value={remarks}
-            onChange={(event) => setRemarks(event.target.value)}
-            placeholder="Delivery remarks"
-          />
-        </div>
-
-        {mutation.isError && (
-          <p className="rounded-md border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-700 dark:text-red-400">
-            {getApiErrorMessage(
-              mutation.error,
-              "Unable to create the delivery.",
-            )}
-          </p>
-        )}
-
-        <DialogFooter>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onClose}
-            className="h-10 px-4"
-          >
-            Cancel
-          </Button>
-          <Button
-            type="button"
-            onClick={() => mutation.mutate()}
-            disabled={!issuanceId || mutation.isPending}
-            className="h-10 px-4"
-          >
-            {mutation.isPending && (
-              <LoaderCircle
-                className="size-4 animate-spin"
-                aria-hidden="true"
-              />
-            )}
-            Create delivery
           </Button>
         </DialogFooter>
       </DialogContent>

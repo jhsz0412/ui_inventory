@@ -6,6 +6,10 @@ import {
   dispatchDelivery,
   getDeliveries,
   getDelivery,
+  getDeliveryOperationalAccess,
+  getEligibleIssuances,
+  getIssuanceAvailability,
+  saveDeliveryPreparation,
   markDeliveryReadyForDispatch,
 } from "@/features/deliveries/api/delivery-api";
 
@@ -59,10 +63,11 @@ describe("delivery API contract", () => {
     });
   });
 
-  it("prepares a delivery with the preparing employee and locations", async () => {
+  it("prepares a delivery with an issuance, request ID and locations", async () => {
     await createDelivery({
       requisitionId: "requisition-1",
-      preparedByEmployeeId: "employee-1",
+      issuanceId: "issuance-1",
+      requestId: "request-1",
       remarks: null,
       items: [
         {
@@ -78,7 +83,8 @@ describe("delivery API contract", () => {
       method: "POST",
       body: {
         requisitionId: "requisition-1",
-        preparedByEmployeeId: "employee-1",
+        issuanceId: "issuance-1",
+        requestId: "request-1",
         remarks: null,
         items: [
           {
@@ -88,6 +94,34 @@ describe("delivery API contract", () => {
           },
         ],
       },
+    });
+  });
+
+  it("loads operational access and eligible issuance quantities", async () => {
+    await getDeliveryOperationalAccess();
+    expect(lastRequest().url).toBe(`${API_BASE_URL}/api/deliveries/operational-access`);
+
+    await getEligibleIssuances();
+    expect(lastRequest().url).toBe(`${API_BASE_URL}/api/deliveries/eligible-issuances`);
+
+    await getIssuanceAvailability("issuance-1");
+    expect(lastRequest().url).toBe(`${API_BASE_URL}/api/deliveries/eligible-issuances/issuance-1`);
+  });
+
+  it("updates preparation with PATCH", async () => {
+    const body = {
+      plannedDispatchDate: "2026-12-20",
+      transportMethod: "Van",
+      remarks: "One box",
+      items: [{ inventoryItemId: "item-1", storageLocationId: "location-1", quantityPrepared: 2 }],
+    };
+
+    await saveDeliveryPreparation("delivery-1", body);
+
+    expect(lastRequest()).toEqual({
+      url: `${API_BASE_URL}/api/deliveries/delivery-1/preparation`,
+      method: "PATCH",
+      body,
     });
   });
 
@@ -101,11 +135,11 @@ describe("delivery API contract", () => {
     });
   });
 
-  it("sends the dispatching employee as a query parameter", async () => {
-    await dispatchDelivery("delivery-1", "employee-9");
+  it("dispatches using the authenticated employee", async () => {
+    await dispatchDelivery("delivery-1");
 
     expect(lastRequest()).toEqual({
-      url: `${API_BASE_URL}/api/deliveries/delivery-1/dispatch?dispatchedByEmployeeId=employee-9`,
+      url: `${API_BASE_URL}/api/deliveries/delivery-1/dispatch`,
       method: "PATCH",
       body: undefined,
     });

@@ -37,6 +37,7 @@ import FulfillmentProcessingPage from "@/features/fulfillment/pages/FulfillmentP
 import DeliveryDispatchPage from "@/features/fulfillment/pages/DeliveryDispatchPage";
 import ReceivingExceptionsPage from "@/features/fulfillment/pages/ReceivingExceptionsPage";
 import FulfillmentDetailsPage from "@/features/fulfillment/pages/FulfillmentDetailsPage";
+import { DELIVERY_PERMISSIONS } from "@/features/deliveries/permissions";
 import { FULFILLMENT_PERMISSIONS } from "@/features/fulfillment/permissions";
 
 export default function AppRouter() {
@@ -231,10 +232,6 @@ export default function AppRouter() {
                 element={<FulfillmentProcessingPage />}
               />
               <Route
-                path="fulfillment/dispatch"
-                element={<DeliveryDispatchPage />}
-              />
-              <Route
                 path="fulfillment/receiving"
                 element={<ReceivingExceptionsPage />}
               />
@@ -246,6 +243,9 @@ export default function AppRouter() {
                 path="requisitions/:requisitionId/fulfillment"
                 element={<FulfillmentDetailsPage />}
               />
+            </Route>
+            <Route element={<PermissionRoute permission={DELIVERY_PERMISSIONS.read} />}>
+              <Route path="fulfillment/dispatch" element={<DeliveryDispatchPage />} />
             </Route>
             <Route path="deliveries" element={<PlaceholderPage />} />
             <Route path="reports" element={<PlaceholderPage />} />

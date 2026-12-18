@@ -2,7 +2,22 @@ import { apiRequest } from "@/services/api-client";
 import type {
   CreateDeliveryRequest,
   Delivery,
+  DeliveryIssuanceAvailability,
+  DeliveryIssuanceOption,
+  DeliveryPreparationRequest,
 } from "@/features/deliveries/types/delivery";
+
+export function getDeliveryOperationalAccess() {
+  return apiRequest<void>("/api/deliveries/operational-access");
+}
+
+export function getEligibleIssuances() {
+  return apiRequest<DeliveryIssuanceOption[]>("/api/deliveries/eligible-issuances");
+}
+
+export function getIssuanceAvailability(id: string) {
+  return apiRequest<DeliveryIssuanceAvailability>(`/api/deliveries/eligible-issuances/${id}`);
+}
 
 export function getDeliveries() {
   return apiRequest<Delivery[]>("/api/deliveries");
@@ -25,15 +40,15 @@ export function markDeliveryReadyForDispatch(id: string) {
   });
 }
 
-/**
- * Dispatching deducts stock at the prepared storage locations and marks the
- * requisition fulfilled. The backend takes the dispatching employee from the
- * `dispatchedByEmployeeId` query parameter, not from the token.
- */
-export function dispatchDelivery(id: string, dispatchedByEmployeeId: string) {
-  const query = new URLSearchParams({ dispatchedByEmployeeId });
+export function saveDeliveryPreparation(id: string, request: DeliveryPreparationRequest) {
+  return apiRequest<Delivery>(`/api/deliveries/${id}/preparation`, {
+    method: "PATCH",
+    body: request,
+  });
+}
 
-  return apiRequest<Delivery>(`/api/deliveries/${id}/dispatch?${query}`, {
+export function dispatchDelivery(id: string) {
+  return apiRequest<Delivery>(`/api/deliveries/${id}/dispatch`, {
     method: "PATCH",
   });
 }

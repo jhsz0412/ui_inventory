@@ -1,347 +1,189 @@
 import { useState } from "react";
-import {
-  CheckCircle2,
-  LoaderCircle,
-  Send,
-  Truck,
-  XCircle,
-} from "lucide-react";
+import { Link } from "react-router-dom";
 
-import DeliveryActionDialog from "@/features/deliveries/components/DeliveryActionDialog";
-import DeliveryStatusBadge from "@/features/deliveries/components/DeliveryStatusBadge";
-import {
-  cancelDelivery,
-  dispatchDelivery,
-  markDeliveryReadyForDispatch,
-} from "@/features/deliveries/api/delivery-api";
-import { useDelivery } from "@/features/deliveries/hooks/use-deliveries";
-import { useDeliveryLookups } from "@/features/deliveries/hooks/use-delivery-lookups";
-import { DELIVERY_PERMISSIONS } from "@/features/deliveries/permissions";
-import { useAuth } from "@/features/auth/hooks/use-auth";
-import { usePermissions } from "@/features/auth/hooks/use-permissions";
-import { formatQuantity } from "@/features/planning/shared/utils/format";
-import { getApiErrorMessage } from "@/features/planning/shared/utils/errors";
-import { formatDateTime } from "@/features/organization/shared/utils/date";
-import { ApiError } from "@/services/api-error";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { usePermissions } from "@/features/auth/hooks/use-permissions";
+import { dispatchDelivery, markDeliveryReadyForDispatch, saveDeliveryPreparation } from "@/features/deliveries/api/delivery-api";
+import DeliveryActionDialog from "@/features/deliveries/components/DeliveryActionDialog";
+import DeliveryPreparationForm from "@/features/deliveries/components/DeliveryPreparationForm";
+import DeliveryStatusBadge from "@/features/deliveries/components/DeliveryStatusBadge";
+import { useDelivery } from "@/features/deliveries/hooks/use-deliveries";
+import { DELIVERY_PERMISSIONS } from "@/features/deliveries/permissions";
+import { FULFILLMENT_PERMISSIONS } from "@/features/fulfillment/permissions";
+import { formatDateTime } from "@/features/organization/shared/utils/date";
+import { getApiErrorMessage } from "@/features/planning/shared/utils/errors";
+import { formatDateOnly, formatQuantity } from "@/features/planning/shared/utils/format";
 
-type DeliveryDetailsDialogProps = {
-  deliveryId: string;
-  onClose: () => void;
-  onChanged: () => void;
-};
+type Props = { deliveryId: string; onClose: () => void };
 
-/**
- * Delivery document and its supported actions.
- *
- * The backend allows: mark ready for dispatch while Preparing, dispatch while
- * ReadyForDispatch (which deducts stock and fulfils the requisition), and cancel
- * while not dispatched. There is no separate fulfillment endpoint in the UI: the
- * dispatch workflow performs it.
- */
-export default function DeliveryDetailsDialog({
-  deliveryId,
-  onClose,
-  onChanged,
-}: DeliveryDetailsDialogProps) {
+export default function DeliveryDetailsDialog({ deliveryId, onClose }: Props) {
   const { hasPermission } = usePermissions();
-  const { user } = useAuth();
-  const lookups = useDeliveryLookups();
-  const deliveryQuery = useDelivery(deliveryId);
-
-  const [action, setAction] = useState<"ready" | "dispatch" | "cancel" | null>(
-    null,
-  );
-  const [successMessage, setSuccessMessage] = useState("");
-
-  const delivery = deliveryQuery.data;
-  const canMarkReady = hasPermission(DELIVERY_PERMISSIONS.update);
+  const query = useDelivery(deliveryId);
+  const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [action, setAction] = useState<"ready" | "dispatch" | null>(null);
+  const [message, setMessage] = useState("");
+  const delivery = query.data;
+  const availability = delivery?.issuanceAvailability;
+  const canUpdate = hasPermission(DELIVERY_PERMISSIONS.update);
   const canDispatch = hasPermission(DELIVERY_PERMISSIONS.dispatch);
-  const canCancel = hasPermission(DELIVERY_PERMISSIONS.cancel);
-
-  const isPreparing = delivery?.status === 1;
-  const isReadyForDispatch = delivery?.status === 2;
-  const employeeId = user?.employeeId ?? "";
-
-  if (deliveryQuery.isPending) {
-    return (
-      <Dialog open onOpenChange={(open) => !open && onClose()}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Delivery</DialogTitle>
-            <DialogDescription>Loading delivery...</DialogDescription>
-          </DialogHeader>
-          <div
-            role="status"
-            className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground"
-          >
-            <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-            Loading delivery...
-          </div>
-        </DialogContent>
-      </Dialog>
-    );
-  }
-
-  if (deliveryQuery.isError || !delivery) {
-    const notFound =
-      deliveryQuery.error instanceof ApiError &&
-      deliveryQuery.error.status === 404;
-
-    return (
-      <Dialog open onOpenChange={(open) => !open && onClose()}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Delivery</DialogTitle>
-            <DialogDescription>
-              {notFound
-                ? "This delivery was not found or is not visible to you."
-                : "The delivery could not be loaded."}
-            </DialogDescription>
-          </DialogHeader>
-          {!notFound && (
-            <p className="text-sm text-destructive">
-              {getApiErrorMessage(
-                deliveryQuery.error,
-                "An unexpected error occurred.",
-              )}
-            </p>
-          )}
-          <DialogFooter>
-            <Button type="button" onClick={onClose} className="h-10 px-4">
-              Close
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    );
-  }
+  const preparing = delivery?.status === 1;
+  const validPreparation = Boolean(delivery?.preparedByEmployeeId && delivery.items.length &&
+    availability?.status === "Issued" && delivery.items.every((item) =>
+      item.quantityPrepared > 0 && availability.items.some((line) =>
+        line.inventoryItemId === item.inventoryItemId && line.storageLocationId === item.storageLocationId &&
+        line.quantityRemaining >= item.quantityPrepared,
+      ),
+    ));
+  const showForm = editing && delivery && preparing && availability?.status === "Issued";
+  const isDispatch = action === "dispatch";
 
   return (
     <>
-      <Dialog
-        open
-        onOpenChange={(open) => {
-          if (!open && action === null) onClose();
-        }}
-      >
-        <DialogContent className="max-w-3xl">
+      <Dialog open disablePointerDismissal={saving} onOpenChange={(open) => { if (!open && !action && !saving) onClose(); }}>
+        <DialogContent showCloseButton={!saving} className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
           <DialogHeader>
-            <DialogTitle>{delivery.deliveryNumber}</DialogTitle>
+            <DialogTitle>{delivery?.deliveryNumber ?? "Delivery details"}</DialogTitle>
             <DialogDescription>
-              Created {formatDateTime(delivery.createdAtUtc)} ·{" "}
-              {delivery.items.length} item
-              {delivery.items.length === 1 ? "" : "s"}
+              {delivery ? `Requisition ${delivery.requisitionNumber ?? delivery.requisitionId}` : "Review delivery preparation and dispatch."}
             </DialogDescription>
           </DialogHeader>
+          {query.isPending && <p role="status">Loading delivery…</p>}
+          {query.isError && <p role="alert">{getApiErrorMessage(query.error, "Unable to load delivery.")}</p>}
+          {message && <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">{message}</p>}
 
-          {successMessage && (
-            <div
-              role="status"
-              className="flex items-start gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-400"
-            >
-              <CheckCircle2
-                className="mt-0.5 size-4 shrink-0"
-                aria-hidden="true"
-              />
-              <span>{successMessage}</span>
-            </div>
-          )}
-
-          <div className="grid gap-3 rounded-lg border border-border p-4 text-sm sm:grid-cols-2">
-            <div>
-              <p className="text-xs text-muted-foreground">Status</p>
-              <div className="mt-1">
+          {delivery && !query.isError && (
+            <>
+              <div className="flex flex-wrap items-center gap-3 text-sm">
                 <DeliveryStatusBadge status={delivery.status} />
+                <span>{delivery.departmentName ?? "Department unavailable"}</span>
+                <span>Issuance {delivery.issuanceNumber ?? delivery.issuanceId ?? "—"}</span>
+                {delivery.fulfillmentId && hasPermission(FULFILLMENT_PERMISSIONS.read) && (
+                  <Link className="text-primary underline" to={`/fulfillment/${delivery.fulfillmentId}`}>
+                    View fulfillment
+                  </Link>
+                )}
               </div>
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground">Requisition ID</p>
-              <p className="mt-1 font-mono text-xs">{delivery.requisitionId}</p>
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground">Prepared at</p>
-              <p className="font-medium">
-                {formatDateTime(delivery.createdAtUtc)}
-              </p>
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground">
-                Ready for dispatch at
-              </p>
-              <p className="font-medium">
-                {delivery.readyForDispatchAtUtc
-                  ? formatDateTime(delivery.readyForDispatchAtUtc)
-                  : "—"}
-              </p>
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground">Dispatched at</p>
-              <p className="font-medium">
-                {delivery.dispatchedAtUtc
-                  ? formatDateTime(delivery.dispatchedAtUtc)
-                  : "—"}
-              </p>
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground">Dispatched by</p>
-              <p className="font-mono text-xs">
-                {delivery.dispatchedByEmployeeId ?? "—"}
-              </p>
-            </div>
-          </div>
 
-          <div className="overflow-x-auto rounded-lg border border-border">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
-                <tr>
-                  <th scope="col" className="px-4 py-3 font-medium">
-                    Item
-                  </th>
-                  <th scope="col" className="px-4 py-3 font-medium">
-                    Storage location
-                  </th>
-                  <th scope="col" className="px-4 py-3 text-right font-medium">
-                    Quantity prepared
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {delivery.items.map((item) => (
-                  <tr key={item.id}>
-                    <td className="px-4 py-3">
-                      {lookups.itemLabel(item.inventoryItemId)}
-                    </td>
-                    <td className="px-4 py-3 text-muted-foreground">
-                      {lookups.locationLabel(item.storageLocationId)}
-                    </td>
-                    <td className="px-4 py-3 text-right tabular-nums">
-                      {formatQuantity(item.quantityPrepared)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              {showForm ? (
+                <DeliveryPreparationForm
+                  availability={availability}
+                  delivery={delivery}
+                  onSave={(preparation) => saveDeliveryPreparation(delivery.id, preparation)}
+                  onSuccess={() => { setEditing(false); setMessage("Delivery preparation saved."); }}
+                  onCancel={() => setEditing(false)}
+                  onSavingChange={setSaving}
+                />
+              ) : (
+                <>
+                  {!delivery.isFulfillmentLinked && (
+                    <p className="rounded-md bg-muted p-3 text-sm">
+                      This delivery was created without a formal issuance and is view-only in this workspace.
+                    </p>
+                  )}
+                  <div className="overflow-x-auto rounded-lg border">
+                    <table className="w-full text-left text-sm">
+                      <thead className="bg-muted/60 text-muted-foreground">
+                        <tr>
+                          {["Item", "Storage location", "Prepared", "Issued", "Unallocated"].map((label) => (
+                            <th key={label} scope="col" className="px-3 py-2 font-medium">{label}</th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y">
+                        {delivery.items.map((item) => {
+                          const line = availability?.items.find((candidate) =>
+                            candidate.inventoryItemId === item.inventoryItemId &&
+                            candidate.storageLocationId === item.storageLocationId,
+                          );
+                          const reserved = delivery.status === 4 ? 0 : item.quantityPrepared;
+                          return (
+                            <tr key={item.id}>
+                              <td className="px-3 py-2">{line?.itemName ?? item.inventoryItemId}</td>
+                              <td className="px-3 py-2">
+                                {line?.storageLocationCode ?? item.storageLocationId}
+                                {line?.warehouseName && <span className="block text-xs text-muted-foreground">{line.warehouseName}</span>}
+                              </td>
+                              <td className="px-3 py-2">{formatQuantity(item.quantityPrepared)} {line?.unitOfMeasure}</td>
+                              <td className="px-3 py-2">{line ? formatQuantity(line.quantityIssued) : "—"}</td>
+                              <td className="px-3 py-2">{line ? formatQuantity(Math.max(0, line.quantityRemaining - reserved)) : "—"}</td>
+                            </tr>
+                          );
+                        })}
+                        {delivery.items.length === 0 && (
+                          <tr><td className="px-3 py-2 text-muted-foreground" colSpan={5}>No prepared items</td></tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
 
-          {delivery.remarks && (
-            <p className="text-sm text-muted-foreground">{delivery.remarks}</p>
-          )}
+                  <dl className="grid gap-3 text-sm sm:grid-cols-2">
+                    {[
+                      ["Planned dispatch", formatDateOnly(delivery.plannedDispatchDate)],
+                      ["Ready for dispatch", delivery.readyForDispatchAtUtc ? formatDateTime(delivery.readyForDispatchAtUtc) : null],
+                      ["Dispatched", delivery.dispatchedAtUtc ? formatDateTime(delivery.dispatchedAtUtc) : null],
+                      ["Transport method", delivery.transportMethod],
+                      ["Vehicle details", delivery.vehicleDetails],
+                      ["Driver or responsible employee", delivery.transportContact],
+                      ["Preparation remarks", delivery.remarks],
+                      ["Dispatch remarks", delivery.dispatchRemarks],
+                    ].map(([label, value]) => (
+                      <div key={label} className="min-w-0">
+                        <dt className="text-muted-foreground">{label}</dt>
+                        <dd className="break-words">{value ?? "—"}</dd>
+                      </div>
+                    ))}
+                  </dl>
 
-          <DialogFooter>
-            {isPreparing && canMarkReady && (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setAction("ready")}
-                className="h-10 px-4"
-              >
-                <Truck className="size-4" aria-hidden="true" />
-                Mark ready for dispatch
-              </Button>
-            )}
+                  {delivery.isFulfillmentLinked && !validPreparation &&
+                    ((preparing && canUpdate) || (delivery.status === 2 && canDispatch)) && (
+                      <p role="status" className="text-sm text-muted-foreground">
+                        Check the linked issuance and prepared quantities before proceeding.
+                      </p>
+                    )}
 
-            {isReadyForDispatch && canDispatch && (
-              <Button
-                type="button"
-                onClick={() => setAction("dispatch")}
-                disabled={!employeeId}
-                className="h-10 px-4"
-              >
-                <Send className="size-4" aria-hidden="true" />
-                Dispatch
-              </Button>
-            )}
-
-            {(isPreparing || isReadyForDispatch) && canCancel && (
-              <Button
-                type="button"
-                variant="destructive"
-                onClick={() => setAction("cancel")}
-                className="h-10 px-4"
-              >
-                <XCircle className="size-4" aria-hidden="true" />
-                Cancel delivery
-              </Button>
-            )}
-
-            <Button type="button" onClick={onClose} className="h-10 px-4">
-              Close
-            </Button>
-          </DialogFooter>
-
-          {isReadyForDispatch && canDispatch && !employeeId && (
-            <p className="text-xs text-muted-foreground">
-              Dispatching needs an authenticated user linked to an employee
-              record.
-            </p>
+                  <DialogFooter>
+                    <Button variant="outline" onClick={onClose}>Close</Button>
+                    {delivery.isFulfillmentLinked && preparing && canUpdate && (
+                      <>
+                        <Button variant="outline" disabled={availability?.status !== "Issued"} onClick={() => setEditing(true)}>
+                          Edit preparation
+                        </Button>
+                        <Button disabled={!validPreparation} onClick={() => setAction("ready")}>
+                          Mark ready for dispatch
+                        </Button>
+                      </>
+                    )}
+                    {delivery.isFulfillmentLinked && delivery.status === 2 && canDispatch && (
+                      <Button disabled={!validPreparation} onClick={() => setAction("dispatch")}>
+                        Dispatch delivery
+                      </Button>
+                    )}
+                  </DialogFooter>
+                </>
+              )}
+            </>
           )}
         </DialogContent>
       </Dialog>
 
-      {action === "ready" && (
+      {delivery && action && (
         <DeliveryActionDialog
-          title="Mark delivery ready for dispatch?"
-          description="Only a delivery being prepared can be marked ready. The backend then accepts a dispatch."
+          title={isDispatch ? "Confirm dispatch" : "Confirm readiness"}
+          description={isDispatch
+            ? "Dispatch is irreversible in the normal workflow. The linked issuance has already deducted stock."
+            : "Confirm that the quantities and preparation details are correct."}
           reference={delivery.deliveryNumber}
-          confirmLabel="Mark ready"
-          pendingLabel="Saving..."
-          successMessage={`Delivery ${delivery.deliveryNumber} is ready for dispatch.`}
-          run={() => markDeliveryReadyForDispatch(delivery.id)}
+          detail={[`${delivery.items.length} prepared lines`, delivery.departmentName, delivery.issuanceNumber,
+            delivery.plannedDispatchDate].filter(Boolean).join(" · ")}
+          confirmLabel={isDispatch ? "Confirm dispatch" : "Confirm readiness"}
+          pendingLabel={isDispatch ? "Dispatching…" : "Marking ready…"}
+          successMessage={isDispatch ? "Delivery dispatched." : "Delivery marked ready for dispatch."}
+          destructive={isDispatch}
+          run={() => isDispatch ? dispatchDelivery(delivery.id) : markDeliveryReadyForDispatch(delivery.id)}
           onClose={() => setAction(null)}
-          onSuccess={(message) => {
-            setAction(null);
-            setSuccessMessage(message);
-            onChanged();
-          }}
-        />
-      )}
-
-      {action === "dispatch" && (
-        <DeliveryActionDialog
-          title="Dispatch this delivery?"
-          description="Dispatching deducts the prepared quantities from their storage locations and marks the requisition fulfilled. This cannot be undone."
-          reference={delivery.deliveryNumber}
-          detail={`Dispatching employee: ${employeeId}`}
-          confirmLabel="Dispatch delivery"
-          pendingLabel="Dispatching..."
-          successMessage={`Delivery ${delivery.deliveryNumber} dispatched. Stock was issued and the requisition was updated.`}
-          invalidateStock
-          run={() => dispatchDelivery(delivery.id, employeeId)}
-          onClose={() => setAction(null)}
-          onSuccess={(message) => {
-            setAction(null);
-            setSuccessMessage(message);
-            onChanged();
-          }}
-        />
-      )}
-
-      {action === "cancel" && (
-        <DeliveryActionDialog
-          title="Cancel this delivery?"
-          description="A cancelled delivery cannot be dispatched. The delivery record stays in the history."
-          reference={delivery.deliveryNumber}
-          confirmLabel="Cancel delivery"
-          pendingLabel="Cancelling..."
-          successMessage={`Delivery ${delivery.deliveryNumber} cancelled.`}
-          destructive
-          showRemarks
-          run={(remarks) => cancelDelivery(delivery.id, remarks)}
-          onClose={() => setAction(null)}
-          onSuccess={(message) => {
-            setAction(null);
-            setSuccessMessage(message);
-            onChanged();
-          }}
+          onSuccess={(success) => { setAction(null); setMessage(success); }}
         />
       )}
     </>

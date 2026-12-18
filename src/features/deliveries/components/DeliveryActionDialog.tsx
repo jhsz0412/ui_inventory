@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { CircleAlert } from "lucide-react";
 
+import { fulfillmentQueryKey } from "@/features/fulfillment/hooks/use-fulfillment";
 import { deliveriesQueryKey } from "@/features/deliveries/hooks/use-deliveries";
 import { requisitionsQueryKey } from "@/features/requisitions/hooks/use-requisitions";
 import { inventoryStockQueryKey } from "@/features/inventory/hooks/use-inventory-stock";
@@ -60,6 +61,7 @@ export default function DeliveryActionDialog({
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: deliveriesQueryKey }),
+        queryClient.invalidateQueries({ queryKey: [...fulfillmentQueryKey, "dashboard"] }),
         queryClient.invalidateQueries({ queryKey: requisitionsQueryKey }),
         ...(invalidateStock
           ? [queryClient.invalidateQueries({ queryKey: inventoryStockQueryKey })]

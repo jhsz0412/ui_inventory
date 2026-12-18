@@ -87,13 +87,25 @@ describe("delivery and fulfillment route protection", () => {
   it.each([
     ["/fulfillment", "Fulfillment queue page"],
     ["/fulfillment/processing", "Fulfillment processing page"],
-    ["/fulfillment/dispatch", "Delivery dispatch page"],
     ["/fulfillment/receiving", "Receiving exceptions page"],
     ["/fulfillment/fulfillment-1", "Fulfillment details page"],
   ])("renders %s with fulfillment.read", (path, heading) => {
     renderAt(path, ["fulfillment.read"]);
 
     expect(screen.getByRole("heading", { name: heading })).toBeTruthy();
+  });
+
+  it("requires Delivery read access for the operational dispatch route", () => {
+    renderAt("/fulfillment/dispatch", ["fulfillment.read"]);
+
+    expect(screen.getByText("You do not have permission to view this page")).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Delivery dispatch page" })).toBeNull();
+  });
+
+  it("opens dispatch with deliveries.read and no separate Fulfillment permission", () => {
+    renderAt("/fulfillment/dispatch", ["deliveries.read"]);
+
+    expect(screen.getByRole("heading", { name: "Delivery dispatch page" })).toBeTruthy();
   });
 
   it("shows Forbidden without fulfillment.read", () => {
