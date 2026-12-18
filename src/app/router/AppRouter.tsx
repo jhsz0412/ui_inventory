@@ -40,6 +40,8 @@ import FulfillmentDetailsPage from "@/features/fulfillment/pages/FulfillmentDeta
 import { DELIVERY_PERMISSIONS } from "@/features/deliveries/permissions";
 import { FULFILLMENT_PERMISSIONS } from "@/features/fulfillment/permissions";
 
+import RequisitionOverviewPage from "@/features/requisitions/pages/RequisitionOverviewPage";
+
 export default function AppRouter() {
   return (
     <BrowserRouter>
@@ -207,6 +209,9 @@ export default function AppRouter() {
             />
 
             <Route path="requisitions" element={<RequisitionsPage />} />
+            <Route element={<PermissionRoute permission="requisitions.read" />}>
+              <Route path="requisitions/overview" element={<RequisitionOverviewPage />} />
+            </Route>
             <Route
               path="requisitions/:requisitionId"
               element={<RequisitionDetailsPage />}
