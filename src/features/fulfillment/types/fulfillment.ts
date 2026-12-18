@@ -230,6 +230,28 @@ export type FulfillmentDashboardDeliveryProgress = {
   createdAtUtc: string;
   readyForDispatchAtUtc: string | null;
   dispatchedAtUtc: string | null;
+  receivingStatus: string | null;
+};
+
+export type FulfillmentDashboardDuration = {
+  averageHours: number | null;
+  sampleCount: number;
+};
+
+export type FulfillmentDashboardTimings = {
+  approvalToAcceptance: FulfillmentDashboardDuration;
+  acceptanceToVerification: FulfillmentDashboardDuration;
+  issuanceToDispatch: FulfillmentDashboardDuration;
+  dispatchToFirstReceiving: FulfillmentDashboardDuration;
+};
+
+export type FulfillmentDashboardActivity = {
+  id: string;
+  activityType: string;
+  requisitionId: string;
+  requisitionNumber: string | null;
+  referenceNumber: string | null;
+  occurredAtUtc: string;
 };
 
 export type FulfillmentDashboardOperations = {
@@ -239,6 +261,58 @@ export type FulfillmentDashboardOperations = {
   preparingDeliveries: number;
   readyForDispatchDeliveries: number;
   dispatchedDeliveries: number;
+  acceptedFulfillmentRecords: number;
+  issuedFulfillmentRecords: number;
+  itemsBeingPrepared: number;
+  itemsAwaitingVerification: number;
+  itemsReadyForIssuance: number;
+  dispatchedAwaitingReceivingDeliveries: number;
+  partiallyReceivedDeliveries: number;
+  openDiscrepancies: number;
+  underReviewDiscrepancies: number;
+  resolvedDiscrepancies: number;
+  completedFulfillments: number;
+  timings: FulfillmentDashboardTimings;
+  recentActivity: FulfillmentDashboardActivity[];
+};
+
+export type FulfillmentDashboardStatusCount = {
+  status: string;
+  count: number;
+};
+
+export type FulfillmentDashboardDiscrepancy = {
+  discrepancyId: string;
+  deliveryId: string;
+  deliveryNumber: string | null;
+  requisitionNumber: string | null;
+  type: string;
+  status: string;
+  discrepancyQuantity: number;
+  description: string;
+  recordedAtUtc: string;
+  resolvedAtUtc: string | null;
+};
+
+export type FulfillmentDashboardRequesting = {
+  requisitionStatuses: FulfillmentDashboardStatusCount[];
+  itemCount: number;
+  itemsFullyIssued: number;
+  itemsPartiallyIssued: number;
+  itemsNotIssued: number;
+  approvedQuantity: number;
+  issuedQuantity: number;
+  receivedQuantity: number;
+  outstandingIssueQuantity: number;
+  outstandingReceiptQuantity: number;
+  dispatchedDeliveries: number;
+  receivedDeliveries: number;
+  partiallyReceivedDeliveries: number;
+  outstandingDeliveries: number;
+  openDiscrepancies: number;
+  underReviewDiscrepancies: number;
+  resolvedDiscrepancies: number;
+  discrepancies: FulfillmentDashboardDiscrepancy[];
 };
 
 export type FulfillmentDashboard = {
@@ -248,6 +322,7 @@ export type FulfillmentDashboard = {
   requisitions: FulfillmentDashboardRequisitionProgress[];
   deliveries: FulfillmentDashboardDeliveryProgress[];
   operations: FulfillmentDashboardOperations | null;
+  requesting: FulfillmentDashboardRequesting | null;
 };
 
 export type AllocateFulfillmentItemRequest = {

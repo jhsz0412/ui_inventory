@@ -9,6 +9,7 @@ import {
   LoaderCircle,
   Package,
   Plus,
+  RefreshCw,
   Warehouse,
 } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -18,6 +19,8 @@ import {
   FulfillmentOperationsPanel,
   RequestingDepartmentPanel,
 } from "@/features/dashboard/components/FulfillmentDashboardSection";
+import { usePermissions } from "@/features/auth/hooks/use-permissions";
+import { FULFILLMENT_PERMISSIONS } from "@/features/fulfillment/permissions";
 import { useFulfillmentDashboard } from "@/features/fulfillment/hooks/use-fulfillment";
 import { getApiErrorMessage } from "@/features/planning/shared/utils/errors";
 import { Button } from "@/components/ui/button";
@@ -117,9 +120,35 @@ function DashboardErrorState({
   );
 }
 
+function DashboardRefreshButton({
+  isFetching,
+  onRefresh,
+}: {
+  isFetching: boolean;
+  onRefresh: () => void;
+}) {
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      onClick={onRefresh}
+      disabled={isFetching}
+      className="h-10 gap-2 px-4"
+    >
+      <RefreshCw
+        className={isFetching ? "size-4 animate-spin" : "size-4"}
+        aria-hidden="true"
+      />
+      {isFetching ? "Refreshing..." : "Refresh"}
+    </Button>
+  );
+}
+
 export default function DashboardPage() {
   const dashboardQuery = useFulfillmentDashboard();
+  const { hasPermission } = usePermissions();
   const dashboard = dashboardQuery.data;
+  const refreshDashboard = () => void dashboardQuery.refetch();
 
   if (dashboardQuery.isPending) {
     return (
@@ -172,6 +201,10 @@ export default function DashboardPage() {
               workspaces are managed by the central processing department.
             </p>
           </div>
+          <DashboardRefreshButton
+            isFetching={dashboardQuery.isFetching}
+            onRefresh={refreshDashboard}
+          />
         </div>
 
         <RequestingDepartmentPanel dashboard={dashboard} />
@@ -203,23 +236,31 @@ export default function DashboardPage() {
           </p>
         </div>
 
-        {isGlobal ? (
-          <Link
-            to="/inventory/items"
-            className="inline-flex h-10 items-center justify-center gap-2 self-start rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 sm:self-auto"
-          >
-            <Plus size={17} />
-            Explore items
-          </Link>
-        ) : (
-          <Link
-            to="/fulfillment"
-            className="inline-flex h-10 items-center justify-center gap-2 self-start rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 sm:self-auto"
-          >
-            <ClipboardList size={17} />
-            Open fulfillment queue
-          </Link>
-        )}
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          {isGlobal ? (
+            <Link
+              to="/inventory/items"
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+            >
+              <Plus size={17} />
+              Explore items
+            </Link>
+          ) : (
+            hasPermission(FULFILLMENT_PERMISSIONS.read) && (
+              <Link
+                to="/fulfillment"
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+              >
+                <ClipboardList size={17} />
+                Open fulfillment queue
+              </Link>
+            )
+          )}
+          <DashboardRefreshButton
+            isFetching={dashboardQuery.isFetching}
+            onRefresh={refreshDashboard}
+          />
+        </div>
       </div>
 
       <div className="mb-8">
