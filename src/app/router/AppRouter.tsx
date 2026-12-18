@@ -208,8 +208,8 @@ export default function AppRouter() {
               element={<PpmpUtilizationPage />}
             />
 
-            <Route path="requisitions" element={<RequisitionsPage />} />
             <Route element={<PermissionRoute permission="requisitions.read" />}>
+              <Route path="requisitions" element={<RequisitionsPage />} />
               <Route path="requisitions/overview" element={<RequisitionOverviewPage />} />
             </Route>
             <Route

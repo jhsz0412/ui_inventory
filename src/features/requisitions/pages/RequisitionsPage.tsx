@@ -10,7 +10,10 @@ import { Link, useNavigate } from "react-router-dom";
 
 import CreateRequisitionForm from "@/features/requisitions/components/CreateRequisitionForm";
 import RequisitionStatusBadge from "@/features/requisitions/components/RequisitionStatusBadge";
-import { useRequisitions } from "@/features/requisitions/hooks/use-requisitions";
+import FulfillmentStatusBadge from "@/features/fulfillment/components/FulfillmentStatusBadge";
+import { useRequisitionList } from "@/features/requisitions/hooks/use-requisition-list";
+import RequisitionListFilters from "@/features/requisitions/components/RequisitionListFilters";
+import { defaultRequisitionListFilters } from "@/features/requisitions/types/requisition-list";
 import { REQUISITION_PERMISSIONS } from "@/features/requisitions/permissions";
 import { usePermissions } from "@/features/auth/hooks/use-permissions";
 import { getApiErrorMessage } from "@/features/planning/shared/utils/errors";
@@ -31,9 +34,13 @@ export default function RequisitionsPage() {
   const canCreate = hasPermission(REQUISITION_PERMISSIONS.create);
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
-  const requisitionsQuery = useRequisitions();
+  const [filters, setFilters] = useState(defaultRequisitionListFilters);
+  const [filterVersion, setFilterVersion] = useState(0);
+  const requisitionsQuery = useRequisitionList(filters);
 
-  const requisitions = requisitionsQuery.data ?? [];
+  const requisitions = requisitionsQuery.data?.items ?? [];
+  const totalCount = requisitionsQuery.data?.totalCount ?? 0;
+  const totalPages = Math.max(1, Math.ceil(totalCount / filters.pageSize));
 
   const loadErrorMessage = requisitionsQuery.isError
     ? getApiErrorMessage(
@@ -46,12 +53,12 @@ export default function RequisitionsPage() {
     <section className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-sm font-medium text-primary">OPERATIONS</p>
+          <p className="text-sm font-medium text-primary">REQUISITIONS</p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight">
-            Requisitions
+            Department Requisitions
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Request inventory items from the department's approved PPMP.
+            Manage all requisitions in your department. Authorized global users see all departments.
           </p>
         </div>
 
@@ -86,14 +93,26 @@ export default function RequisitionsPage() {
         </div>
       </div>
 
+      <RequisitionListFilters
+        key={filterVersion}
+        filters={filters}
+        creators={requisitionsQuery.data?.creators ?? []}
+        fiscalYears={requisitionsQuery.data?.fiscalYears ?? []}
+        onApply={setFilters}
+        onClear={() => {
+          setFilters(defaultRequisitionListFilters);
+          setFilterVersion(previous => previous + 1);
+        }}
+      />
+
       <div className="rounded-xl border border-border bg-card">
         <div className="border-b border-border p-4">
           <h2 className="font-semibold">Requisition records</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             {requisitionsQuery.isPending
               ? "Loading requisitions..."
-              : `${requisitions.length} requisition${
-                  requisitions.length === 1 ? "" : "s"
+              : `${totalCount} matching requisition${
+                  totalCount === 1 ? "" : "s"
                 }`}
           </p>
         </div>
@@ -107,7 +126,7 @@ export default function RequisitionsPage() {
             Loading requisitions...
           </div>
         ) : requisitionsQuery.isError ? (
-          <div className="p-8 text-center">
+          <div role="alert" className="p-8 text-center">
             <p className="font-medium">Unable to load requisitions</p>
             <p className="mt-2 text-sm text-muted-foreground">
               {loadErrorMessage}
@@ -126,10 +145,9 @@ export default function RequisitionsPage() {
             <span className="flex size-11 items-center justify-center rounded-full bg-muted text-muted-foreground">
               <ClipboardList className="size-5" aria-hidden="true" />
             </span>
-            <p className="mt-3 font-medium">No requisitions yet</p>
+            <p className="mt-3 font-medium">No matching requisitions</p>
             <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-              Create a requisition for an open fiscal year, then add items from
-              the department's approved PPMP.
+              Adjust or clear the filters, or create a requisition for your department.
             </p>
             {canCreate && (
               <Button
@@ -150,7 +168,7 @@ export default function RequisitionsPage() {
                     Requisition no.
                   </th>
                   <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
-                    Requested by
+                    Creator
                   </th>
                   <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
                     Department
@@ -161,6 +179,8 @@ export default function RequisitionsPage() {
                   <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
                     Status
                   </th>
+                  <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">Approval</th>
+                  <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">Fulfillment progress</th>
                   <th scope="col" className="px-4 py-3 font-medium">
                     Purpose
                   </th>
@@ -184,28 +204,31 @@ export default function RequisitionsPage() {
                     </td>
                     <td className="whitespace-nowrap px-4 py-3">
                       <span className="block">
-                        {requisition.requestedBy?.fullName ?? "—"}
+                        {requisition.creatorName ?? "—"}
                       </span>
-                      {requisition.requestedBy?.employeeNumber && (
-                        <span className="mt-0.5 block text-xs text-muted-foreground">
-                          {requisition.requestedBy.employeeNumber}
-                        </span>
-                      )}
+                      {requisition.recipientName && <span className="mt-0.5 block text-xs text-muted-foreground">Recipient: {requisition.recipientName}</span>}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
-                      {requisition.department?.name ?? "—"}
+                      {requisition.departmentName ?? "—"}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
-                      {requisition.fiscalYear?.code ?? "—"}
+                      {requisition.fiscalYearCode ?? "—"}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3">
                       <RequisitionStatusBadge status={requisition.status} />
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3">
+                      <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium">{requisition.approvalStatus === "NotStarted" ? "Not started" : requisition.approvalStatus === "InProgress" ? "In progress" : requisition.approvalStatus}</span>
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-xs text-muted-foreground">
+                      {requisition.fulfillmentStatus ? <FulfillmentStatusBadge status={requisition.fulfillmentStatus} /> : <span className="block">Not started</span>}
+                      <span className="mt-1 block">Issued {requisition.issuedQuantity} / {requisition.requestedQuantity}; received {requisition.receivedQuantity}</span>
                     </td>
                     <td className="max-w-sm px-4 py-3 text-muted-foreground">
                       {requisition.purpose}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
-                      {requisition.items.length}
+                      {requisition.itemCount}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
                       {formatDateTime(requisition.requestedAtUtc)}
@@ -234,6 +257,16 @@ export default function RequisitionsPage() {
           </div>
         )}
       </div>
+
+      {!requisitionsQuery.isPending && !requisitionsQuery.isError && (
+        <nav aria-label="Requisition pagination" className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-muted-foreground">Page {filters.page} of {totalPages} · {totalCount} results</p>
+          <div className="flex gap-2">
+            <Button variant="outline" disabled={filters.page <= 1 || requisitionsQuery.isFetching} onClick={() => setFilters(previous => ({ ...previous, page: previous.page - 1 }))}>Previous</Button>
+            <Button variant="outline" disabled={filters.page >= totalPages || requisitionsQuery.isFetching} onClick={() => setFilters(previous => ({ ...previous, page: previous.page + 1 }))}>Next</Button>
+          </div>
+        </nav>
+      )}
 
       {isCreateOpen && (
         <Dialog
