@@ -1,9 +1,13 @@
 import { apiRequest } from "@/services/api-client";
 import type {
+  AllocateFulfillmentItemRequest,
+  CreateFulfillmentPackageRequest,
   FulfillmentAvailability,
   FulfillmentDashboard,
   FulfillmentDetails,
   FulfillmentEvent,
+  FulfillmentPackingDocument,
+  FulfillmentPickingDocument,
   FulfillmentQueueItem,
   FulfillmentStorageLocation,
   FulfillmentWarehouse,
@@ -43,6 +47,17 @@ export function acceptFulfillment(requisitionId: string) {
   );
 }
 
+export function allocateFulfillmentItem(
+  fulfillmentId: string,
+  requisitionItemId: string,
+  request: AllocateFulfillmentItemRequest,
+) {
+  return apiRequest<FulfillmentDetails>(
+    `${base}/${fulfillmentId}/items/${requisitionItemId}/allocation`,
+    { method: "PUT", body: request },
+  );
+}
+
 export function prepareFulfillmentItem(
   fulfillmentId: string,
   requisitionItemId: string,
@@ -51,6 +66,28 @@ export function prepareFulfillmentItem(
   return apiRequest<FulfillmentDetails>(
     `${base}/${fulfillmentId}/items/${requisitionItemId}/preparation`,
     { method: "PUT", body: request },
+  );
+}
+
+export function createFulfillmentPackage(
+  fulfillmentId: string,
+  request: CreateFulfillmentPackageRequest,
+) {
+  return apiRequest<FulfillmentDetails>(
+    `${base}/${fulfillmentId}/packages`,
+    { method: "POST", body: request },
+  );
+}
+
+export function getFulfillmentPickingDocument(fulfillmentId: string) {
+  return apiRequest<FulfillmentPickingDocument>(
+    `${base}/${fulfillmentId}/documents/picking`,
+  );
+}
+
+export function getFulfillmentPackingDocument(fulfillmentId: string) {
+  return apiRequest<FulfillmentPackingDocument>(
+    `${base}/${fulfillmentId}/documents/packing`,
   );
 }
 

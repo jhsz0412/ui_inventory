@@ -48,12 +48,17 @@ export type FulfillmentItem = {
   itemName: string | null;
   unitOfMeasure: string | null;
   approvedQuantity: number;
+  allocatedQuantity: number;
   preparedQuantity: number;
+  packedQuantity: number;
   issuedQuantity: number;
   receivedQuantity: number;
   outstandingQuantity: number;
+  remainingToAllocateQuantity: number;
   remainingToPrepareQuantity: number;
+  remainingToPackQuantity: number;
   preparedNotIssuedQuantity: number;
+  packedNotIssuedQuantity: number;
   outstandingToReceiveQuantity: number;
   availableQuantity: number;
   warehouseId: string | null;
@@ -62,6 +67,46 @@ export type FulfillmentItem = {
   storageLocationId: string | null;
   storageLocationCode: string | null;
   storageLocationName: string | null;
+};
+
+export type FulfillmentPickingRecord = {
+  pickingRecordId: string;
+  requisitionItemId: string;
+  inventoryItemId: string;
+  stockNumber: string | null;
+  itemName: string | null;
+  unitOfMeasure: string | null;
+  warehouseId: string;
+  warehouseCode: string | null;
+  warehouseName: string | null;
+  storageLocationId: string;
+  storageLocationCode: string | null;
+  storageLocationName: string | null;
+  quantityPicked: number;
+  pickedByEmployeeId: string;
+  pickedByEmployeeName: string | null;
+  remarks: string | null;
+  pickedAtUtc: string;
+};
+
+export type FulfillmentPackageItem = {
+  packageItemId: string;
+  requisitionItemId: string;
+  inventoryItemId: string;
+  stockNumber: string | null;
+  itemName: string | null;
+  unitOfMeasure: string | null;
+  quantityPacked: number;
+};
+
+export type FulfillmentPackage = {
+  packageId: string;
+  packageNumber: string;
+  packedByEmployeeId: string;
+  packedByEmployeeName: string | null;
+  remarks: string | null;
+  packedAtUtc: string;
+  items: FulfillmentPackageItem[];
 };
 
 export type FulfillmentEvent = {
@@ -120,6 +165,8 @@ export type FulfillmentDetails = {
   holdReason: string | null;
   approval: FulfillmentApproval;
   items: FulfillmentItem[];
+  pickingRecords: FulfillmentPickingRecord[];
+  packages: FulfillmentPackage[];
   events: FulfillmentEvent[];
   issuances: FulfillmentIssuanceHistory[];
 };
@@ -201,6 +248,81 @@ export type FulfillmentDashboard = {
   requisitions: FulfillmentDashboardRequisitionProgress[];
   deliveries: FulfillmentDashboardDeliveryProgress[];
   operations: FulfillmentDashboardOperations | null;
+};
+
+export type AllocateFulfillmentItemRequest = {
+  quantity: number;
+  remarks?: string | null;
+};
+
+export type CreateFulfillmentPackageRequest = {
+  requestId: string;
+  packageNumber?: string | null;
+  remarks?: string | null;
+  items: { requisitionItemId: string; quantityPacked: number }[];
+};
+
+export type FulfillmentPickingDocument = {
+  fulfillmentId: string;
+  requisitionId: string;
+  requisitionNumber: string;
+  requestingDepartmentId: string;
+  requestingDepartmentCode: string | null;
+  requestingDepartmentName: string | null;
+  processingDepartmentId: string;
+  processingDepartmentCode: string | null;
+  processingDepartmentName: string | null;
+  generatedAtUtc: string;
+  lines: {
+    pickingRecordId: string;
+    requisitionItemId: string;
+    inventoryItemId: string;
+    stockNumber: string | null;
+    itemName: string | null;
+    unitOfMeasure: string | null;
+    warehouseId: string;
+    warehouseCode: string | null;
+    warehouseName: string | null;
+    storageLocationId: string;
+    storageLocationCode: string | null;
+    storageLocationName: string | null;
+    quantityPicked: number;
+    pickedByEmployeeId: string;
+    pickedByEmployeeName: string | null;
+    remarks: string | null;
+    pickedAtUtc: string;
+  }[];
+};
+
+export type FulfillmentPackingDocument = {
+  fulfillmentId: string;
+  requisitionId: string;
+  requisitionNumber: string;
+  requestingDepartmentId: string;
+  requestingDepartmentCode: string | null;
+  requestingDepartmentName: string | null;
+  processingDepartmentId: string;
+  processingDepartmentCode: string | null;
+  processingDepartmentName: string | null;
+  generatedAtUtc: string;
+  packageCount: number;
+  totalQuantityPacked: number;
+  packages: {
+    packageId: string;
+    packageNumber: string;
+    packedByEmployeeId: string;
+    packedByEmployeeName: string | null;
+    remarks: string | null;
+    packedAtUtc: string;
+    items: {
+      requisitionItemId: string;
+      inventoryItemId: string;
+      stockNumber: string | null;
+      itemName: string | null;
+      unitOfMeasure: string | null;
+      quantityPacked: number;
+    }[];
+  }[];
 };
 
 export type PrepareFulfillmentItemRequest = {

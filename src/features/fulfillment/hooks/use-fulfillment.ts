@@ -5,6 +5,8 @@ import {
   getFulfillmentAvailability,
   getFulfillmentByRequisition,
   getFulfillmentDashboard,
+  getFulfillmentPackingDocument,
+  getFulfillmentPickingDocument,
   getFulfillmentQueue,
   getFulfillmentStorageLocations,
   getFulfillmentWarehouses,
@@ -84,6 +86,40 @@ export function useFulfillmentAvailability(
     ],
     queryFn: () => getFulfillmentAvailability(inventoryItemId as string),
     enabled: Boolean(inventoryItemId) && enabled,
+    staleTime: 0,
+  });
+}
+
+export function useFulfillmentPickingDocument(
+  fulfillmentId: string | null,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: [
+      ...fulfillmentQueryKey,
+      "document",
+      "picking",
+      fulfillmentId ?? "none",
+    ],
+    queryFn: () => getFulfillmentPickingDocument(fulfillmentId as string),
+    enabled: Boolean(fulfillmentId) && enabled,
+    staleTime: 0,
+  });
+}
+
+export function useFulfillmentPackingDocument(
+  fulfillmentId: string | null,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: [
+      ...fulfillmentQueryKey,
+      "document",
+      "packing",
+      fulfillmentId ?? "none",
+    ],
+    queryFn: () => getFulfillmentPackingDocument(fulfillmentId as string),
+    enabled: Boolean(fulfillmentId) && enabled,
     staleTime: 0,
   });
 }
