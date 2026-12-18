@@ -21,7 +21,6 @@ import {
   holdFulfillment,
   issueFulfillment,
   prepareFulfillmentItem,
-  receiveFulfillment,
   resumeFulfillment,
   verifyFulfillment,
 } from "@/features/fulfillment/api/fulfillment-api";
@@ -37,7 +36,6 @@ import {
 import { FULFILLMENT_PERMISSIONS } from "@/features/fulfillment/permissions";
 import {
   formatEventType,
-  formatFulfillmentStatus,
   type FulfillmentDetails,
   type FulfillmentItem,
 } from "@/features/fulfillment/types/fulfillment";
@@ -97,7 +95,6 @@ export default function FulfillmentDetailsPage() {
   const [prepareItem, setPrepareItem] = useState<FulfillmentItem | null>(null);
   const [isVerifyOpen, setIsVerifyOpen] = useState(false);
   const [isIssueOpen, setIsIssueOpen] = useState(false);
-  const [isReceiveOpen, setIsReceiveOpen] = useState(false);
   const [isHoldOpen, setIsHoldOpen] = useState(false);
   const [isDeliveryOpen, setIsDeliveryOpen] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
@@ -278,15 +275,7 @@ export default function FulfillmentDetailsPage() {
   const hasUnissued = details.items.some(
     (item) => item.preparedNotIssuedQuantity > 0,
   );
-  const hasOutstandingToReceive = details.items.some(
-    (item) => item.outstandingToReceiveQuantity > 0,
-  );
   const hasIssued = details.items.some((item) => item.issuedQuantity > 0);
-  const canReceiveNow =
-    canReceive &&
-    details.fulfillmentStatus !== "Completed" &&
-    details.fulfillmentStatus !== "Cancelled" &&
-    hasOutstandingToReceive;
   const canSeeAll =
     details.fulfillmentStatus !== "Cancelled" &&
     details.fulfillmentStatus !== "Completed";
@@ -475,14 +464,13 @@ export default function FulfillmentDetailsPage() {
                 Issue inventory
               </Button>
             )}
-            {canReceiveNow && (
+            {canReceive && hasIssued && (
               <Button
-                type="button"
-                onClick={() => setIsReceiveOpen(true)}
+                render={<Link to={`/fulfillment/receiving?q=${encodeURIComponent(details.requisitionNumber)}`} />}
                 className="h-9 px-3"
               >
                 <PackageCheck className="size-4" aria-hidden="true" />
-                Confirm receipt
+                Open receiving
               </Button>
             )}
             {canIssue && hasIssued && hasPermission(DELIVERY_PERMISSIONS.read) &&
@@ -761,18 +749,6 @@ export default function FulfillmentDetailsPage() {
           onClose={() => setIsIssueOpen(false)}
           onSuccess={async (message) => {
             setIsIssueOpen(false);
-            showSuccess(message);
-            await refresh();
-          }}
-        />
-      )}
-
-      {isReceiveOpen && (
-        <ReceiveDialog
-          details={details}
-          onClose={() => setIsReceiveOpen(false)}
-          onSuccess={async (message) => {
-            setIsReceiveOpen(false);
             showSuccess(message);
             await refresh();
           }}
@@ -1264,166 +1240,6 @@ function IssueDialog({
               />
             )}
             Confirm formal issuance
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function ReceiveDialog({
-  details,
-  onClose,
-  onSuccess,
-}: {
-  details: FulfillmentDetails;
-  onClose: () => void;
-  onSuccess: (message: string) => void;
-}) {
-  const receivableItems = details.items.filter(
-    (item) => item.outstandingToReceiveQuantity > 0,
-  );
-  const [quantities, setQuantities] = useState<Record<string, string>>(() =>
-    Object.fromEntries(
-      receivableItems.map((item) => [
-        item.requisitionItemId,
-        String(item.outstandingToReceiveQuantity),
-      ]),
-    ),
-  );
-  const [notes, setNotes] = useState<Record<string, string>>({});
-  const [remarks, setRemarks] = useState("");
-  const [requestId] = useState(newRequestId);
-
-  const lines = receivableItems
-    .map((item) => ({
-      item,
-      quantity: Number(quantities[item.requisitionItemId] ?? "0"),
-    }))
-    .filter((line) => line.quantity > 0);
-
-  const invalid =
-    lines.length === 0 ||
-    lines.some(
-      (line) =>
-        Number.isNaN(line.quantity) ||
-        line.quantity > line.item.outstandingToReceiveQuantity,
-    );
-
-  const mutation = useMutation({
-    mutationFn: () =>
-      receiveFulfillment(details.fulfillmentId, {
-        requestId,
-        remarks: remarks.trim() || null,
-        items: lines.map((line) => ({
-          requisitionItemId: line.item.requisitionItemId,
-          quantityReceived: line.quantity,
-          discrepancyNotes: notes[line.item.requisitionItemId]?.trim() || null,
-        })),
-      }),
-    onSuccess: (updated) => {
-      onSuccess(
-        updated.fulfillmentStatus === "Completed"
-          ? "Receipt confirmed. Fulfillment is complete."
-          : `Receipt confirmed. Status: ${formatFulfillmentStatus(
-              updated.fulfillmentStatus,
-            )}. Remaining quantities stay outstanding.`,
-      );
-    },
-  });
-
-  return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-xl">
-        <DialogHeader>
-          <DialogTitle>Confirm received quantities</DialogTitle>
-          <DialogDescription>
-            Enter the quantities actually received by the requesting department.
-            Received quantities cannot exceed the issued quantities.
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="space-y-3">
-          {receivableItems.map((item) => (
-            <div
-              key={item.fulfillmentItemId}
-              className="space-y-2 rounded-md border border-border p-3"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                <span className="font-medium">
-                  {item.itemName ?? "Inventory item"}
-                </span>
-                <span className="text-xs text-muted-foreground">
-                  Issued {formatQuantity(item.issuedQuantity)} · Received{" "}
-                  {formatQuantity(item.receivedQuantity)}
-                </span>
-              </div>
-              <Input
-                type="number"
-                min="0"
-                step="0.0001"
-                max={item.outstandingToReceiveQuantity}
-                value={quantities[item.requisitionItemId] ?? ""}
-                onChange={(event) =>
-                  setQuantities((previous) => ({
-                    ...previous,
-                    [item.requisitionItemId]: event.target.value,
-                  }))
-                }
-                aria-label={`Quantity received for ${item.itemName ?? "item"}`}
-              />
-              <Input
-                value={notes[item.requisitionItemId] ?? ""}
-                onChange={(event) =>
-                  setNotes((previous) => ({
-                    ...previous,
-                    [item.requisitionItemId]: event.target.value,
-                  }))
-                }
-                placeholder="Discrepancy notes (optional)"
-              />
-            </div>
-          ))}
-        </div>
-
-        <div className="space-y-2">
-          <Label htmlFor="receive-remarks">Remarks (optional)</Label>
-          <Input
-            id="receive-remarks"
-            value={remarks}
-            onChange={(event) => setRemarks(event.target.value)}
-            placeholder="Receiving remarks"
-          />
-        </div>
-
-        {mutation.isError && (
-          <p className="rounded-md border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-700 dark:text-red-400">
-            {getApiErrorMessage(mutation.error, "Unable to confirm receipt.")}
-          </p>
-        )}
-
-        <DialogFooter>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onClose}
-            className="h-10 px-4"
-          >
-            Cancel
-          </Button>
-          <Button
-            type="button"
-            onClick={() => mutation.mutate()}
-            disabled={invalid || mutation.isPending}
-            className="h-10 px-4"
-          >
-            {mutation.isPending && (
-              <LoaderCircle
-                className="size-4 animate-spin"
-                aria-hidden="true"
-              />
-            )}
-            Confirm receipt
           </Button>
         </DialogFooter>
       </DialogContent>

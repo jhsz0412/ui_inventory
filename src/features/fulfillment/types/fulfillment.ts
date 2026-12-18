@@ -338,16 +338,6 @@ export type IssueFulfillmentRequest = {
   items: { requisitionItemId: string; quantityIssued: number }[];
 };
 
-export type ReceiveFulfillmentRequest = {
-  requestId: string;
-  remarks?: string | null;
-  items: {
-    requisitionItemId: string;
-    quantityReceived: number;
-    discrepancyNotes?: string | null;
-  }[];
-};
-
 export const FULFILLMENT_STATUS_LABELS: Record<string, string> = {
   Pending: "Pending acceptance",
   Accepted: "Accepted",

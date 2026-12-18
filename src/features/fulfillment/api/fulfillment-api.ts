@@ -13,7 +13,6 @@ import type {
   FulfillmentWarehouse,
   IssueFulfillmentRequest,
   PrepareFulfillmentItemRequest,
-  ReceiveFulfillmentRequest,
 } from "@/features/fulfillment/types/fulfillment";
 
 const base = "/api/fulfillment";
@@ -103,16 +102,6 @@ export function issueFulfillment(
   request: IssueFulfillmentRequest,
 ) {
   return apiRequest<FulfillmentDetails>(`${base}/${fulfillmentId}/issue`, {
-    method: "POST",
-    body: request,
-  });
-}
-
-export function receiveFulfillment(
-  fulfillmentId: string,
-  request: ReceiveFulfillmentRequest,
-) {
-  return apiRequest<FulfillmentDetails>(`${base}/${fulfillmentId}/receive`, {
     method: "POST",
     body: request,
   });

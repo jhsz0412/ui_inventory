@@ -97,7 +97,7 @@ const workflowLinks = [
     description: "Confirm receipts and review delivery exceptions.",
     path: "/fulfillment/receiving",
     icon: PackageOpen,
-    available: false,
+    available: true,
   },
 ] as const;
 
