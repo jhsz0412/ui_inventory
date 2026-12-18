@@ -1,17 +1,26 @@
-
 import {
   Activity,
   ArrowLeftRight,
   ArrowUpRight,
   BarChart3,
   Boxes,
+  CircleAlert,
   ClipboardList,
+  LoaderCircle,
   Package,
   Plus,
   Warehouse,
-} from "lucide-react"
-import { Link } from "react-router-dom"
-import ApiHealthCard from "@/features/dashboard/components/ApiHealthCard"
+} from "lucide-react";
+import { Link } from "react-router-dom";
+
+import ApiHealthCard from "@/features/dashboard/components/ApiHealthCard";
+import {
+  FulfillmentOperationsPanel,
+  RequestingDepartmentPanel,
+} from "@/features/dashboard/components/FulfillmentDashboardSection";
+import { useFulfillmentDashboard } from "@/features/fulfillment/hooks/use-fulfillment";
+import { getApiErrorMessage } from "@/features/planning/shared/utils/errors";
+import { Button } from "@/components/ui/button";
 
 const metrics = [
   {
@@ -34,7 +43,7 @@ const metrics = [
     icon: ClipboardList,
     description: "Requests in progress",
   },
-]
+];
 
 const quickLinks = [
   {
@@ -61,35 +70,165 @@ const quickLinks = [
     icon: BarChart3,
     path: "/reports",
   },
-]
+];
+
+function DashboardLoadingState() {
+  return (
+    <section
+      aria-busy="true"
+      className="flex min-h-64 flex-col items-center justify-center rounded-xl border border-border bg-card p-10 text-center"
+    >
+      <LoaderCircle
+        className="size-6 animate-spin text-muted-foreground"
+        aria-hidden="true"
+      />
+      <p className="mt-3 text-sm text-muted-foreground">
+        Loading dashboard...
+      </p>
+    </section>
+  );
+}
+
+function DashboardErrorState({
+  message,
+  onRetry,
+}: {
+  message: string;
+  onRetry: () => void;
+}) {
+  return (
+    <section className="rounded-xl border border-border bg-card px-6 py-12 text-center">
+      <span className="mx-auto flex size-12 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+        <CircleAlert className="size-5" aria-hidden="true" />
+      </span>
+      <h2 className="mt-4 text-lg font-semibold">Unable to load dashboard</h2>
+      <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
+        {message}
+      </p>
+      <Button
+        type="button"
+        variant="outline"
+        onClick={onRetry}
+        className="mt-4 h-10 px-4"
+      >
+        Try again
+      </Button>
+    </section>
+  );
+}
 
 export default function DashboardPage() {
+  const dashboardQuery = useFulfillmentDashboard();
+  const dashboard = dashboardQuery.data;
+
+  if (dashboardQuery.isPending) {
+    return (
+      <>
+        <div className="mb-8">
+          <p className="mb-2 text-sm font-medium text-primary">OVERVIEW</p>
+          <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
+            Dashboard
+          </h2>
+        </div>
+        <DashboardLoadingState />
+      </>
+    );
+  }
+
+  if (dashboardQuery.isError || !dashboard) {
+    return (
+      <>
+        <div className="mb-8">
+          <p className="mb-2 text-sm font-medium text-primary">OVERVIEW</p>
+          <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
+            Dashboard
+          </h2>
+        </div>
+        <DashboardErrorState
+          message={getApiErrorMessage(
+            dashboardQuery.error,
+            "The dashboard is temporarily unavailable.",
+          )}
+          onRetry={() => void dashboardQuery.refetch()}
+        />
+      </>
+    );
+  }
+
+  if (dashboard.accessScope === "RequestingDepartment") {
+    return (
+      <>
+        <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+          <div>
+            <p className="mb-2 text-sm font-medium text-primary">
+              REQUESTING DEPARTMENT
+            </p>
+            <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
+              Department dashboard
+            </h2>
+            <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
+              Read-only fulfillment progress for approved requisitions and
+              deliveries owned by your department. Operational delivery
+              workspaces are managed by the central processing department.
+            </p>
+          </div>
+        </div>
+
+        <RequestingDepartmentPanel dashboard={dashboard} />
+
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
+          <p>Inventory Management System</p>
+          <p>Read-only department view</p>
+        </div>
+      </>
+    );
+  }
+
+  const isGlobal = dashboard.accessScope === "Global";
+
   return (
     <>
       <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <p className="mb-2 text-sm font-medium text-primary">OVERVIEW</p>
+          <p className="mb-2 text-sm font-medium text-primary">
+            {isGlobal ? "OVERVIEW" : "OPERATIONS"}
+          </p>
           <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
-            Inventory dashboard
+            {isGlobal ? "Inventory dashboard" : "Processing dashboard"}
           </h2>
           <p className="mt-2 max-w-xl text-sm text-muted-foreground">
-            Monitor your inventory, stock movements, and operational requests
-            in one place.
+            {isGlobal
+              ? "Monitor inventory, stock movements, and global fulfillment operations in one place."
+              : "Monitor approved requisitions and delivery operations managed by the processing department."}
           </p>
         </div>
 
-        <Link
-          to="/inventory/items"
-          className="inline-flex h-10 items-center justify-center gap-2 self-start rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 sm:self-auto"
-        >
-          <Plus size={17} />
-          Explore items
-        </Link>
+        {isGlobal ? (
+          <Link
+            to="/inventory/items"
+            className="inline-flex h-10 items-center justify-center gap-2 self-start rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 sm:self-auto"
+          >
+            <Plus size={17} />
+            Explore items
+          </Link>
+        ) : (
+          <Link
+            to="/fulfillment"
+            className="inline-flex h-10 items-center justify-center gap-2 self-start rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 sm:self-auto"
+          >
+            <ClipboardList size={17} />
+            Open fulfillment queue
+          </Link>
+        )}
+      </div>
+
+      <div className="mb-8">
+        <FulfillmentOperationsPanel dashboard={dashboard} />
       </div>
 
       <div className="mb-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {metrics.map((metric) => {
-          const Icon = metric.icon
+          const Icon = metric.icon;
 
           return (
             <section
@@ -110,7 +249,7 @@ export default function DashboardPage() {
                 {metric.description}
               </p>
             </section>
-          )
+          );
         })}
       </div>
 
@@ -163,7 +302,7 @@ export default function DashboardPage() {
 
           <div className="space-y-1 p-3">
             {quickLinks.map((item) => {
-              const Icon = item.icon
+              const Icon = item.icon;
 
               return (
                 <Link
@@ -189,7 +328,7 @@ export default function DashboardPage() {
                     className="text-muted-foreground"
                   />
                 </Link>
-              )
+              );
             })}
           </div>
         </section>
@@ -231,5 +370,5 @@ export default function DashboardPage() {
         </p>
       </div>
     </>
-  )
+  );
 }

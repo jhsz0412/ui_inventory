@@ -4,12 +4,22 @@ import {
   getFulfillment,
   getFulfillmentAvailability,
   getFulfillmentByRequisition,
+  getFulfillmentDashboard,
   getFulfillmentQueue,
   getFulfillmentStorageLocations,
   getFulfillmentWarehouses,
 } from "@/features/fulfillment/api/fulfillment-api";
 
 export const fulfillmentQueryKey = ["fulfillment"] as const;
+
+export function useFulfillmentDashboard(enabled = true) {
+  return useQuery({
+    queryKey: [...fulfillmentQueryKey, "dashboard"],
+    queryFn: getFulfillmentDashboard,
+    enabled,
+    staleTime: 0,
+  });
+}
 
 export function useFulfillmentQueue(enabled = true) {
   return useQuery({

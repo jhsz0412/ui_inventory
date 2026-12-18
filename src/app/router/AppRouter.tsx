@@ -33,6 +33,9 @@ import ApprovalWorkflowsPage from "@/features/approvals/pages/ApprovalWorkflowsP
 import ApprovalInboxPage from "@/features/approvals/pages/ApprovalInboxPage";
 import ApprovalDetailsPage from "@/features/approvals/pages/ApprovalDetailsPage";
 import FulfillmentQueuePage from "@/features/fulfillment/pages/FulfillmentQueuePage";
+import FulfillmentProcessingPage from "@/features/fulfillment/pages/FulfillmentProcessingPage";
+import DeliveryDispatchPage from "@/features/fulfillment/pages/DeliveryDispatchPage";
+import ReceivingExceptionsPage from "@/features/fulfillment/pages/ReceivingExceptionsPage";
 import FulfillmentDetailsPage from "@/features/fulfillment/pages/FulfillmentDetailsPage";
 import { FULFILLMENT_PERMISSIONS } from "@/features/fulfillment/permissions";
 
@@ -223,6 +226,18 @@ export default function AppRouter() {
               }
             >
               <Route path="fulfillment" element={<FulfillmentQueuePage />} />
+              <Route
+                path="fulfillment/processing"
+                element={<FulfillmentProcessingPage />}
+              />
+              <Route
+                path="fulfillment/dispatch"
+                element={<DeliveryDispatchPage />}
+              />
+              <Route
+                path="fulfillment/receiving"
+                element={<ReceivingExceptionsPage />}
+              />
               <Route
                 path="fulfillment/:fulfillmentId"
                 element={<FulfillmentDetailsPage />}

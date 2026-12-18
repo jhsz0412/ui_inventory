@@ -1,6 +1,7 @@
 import { apiRequest } from "@/services/api-client";
 import type {
   FulfillmentAvailability,
+  FulfillmentDashboard,
   FulfillmentDetails,
   FulfillmentEvent,
   FulfillmentQueueItem,
@@ -12,6 +13,10 @@ import type {
 } from "@/features/fulfillment/types/fulfillment";
 
 const base = "/api/fulfillment";
+
+export function getFulfillmentDashboard() {
+  return apiRequest<FulfillmentDashboard>(`${base}/dashboard`);
+}
 
 export function getFulfillmentQueue() {
   return apiRequest<FulfillmentQueueItem[]>(`${base}/queue`);

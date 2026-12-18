@@ -12,8 +12,24 @@ vi.mock("@/components/layout/AppLayout", async () => {
   return { default: () => <Outlet /> };
 });
 
-vi.mock("@/features/deliveries/pages/DeliveriesPage", () => ({
-  default: () => <h1>Deliveries page</h1>,
+vi.mock("@/features/fulfillment/pages/FulfillmentQueuePage", () => ({
+  default: () => <h1>Fulfillment queue page</h1>,
+}));
+
+vi.mock("@/features/fulfillment/pages/FulfillmentProcessingPage", () => ({
+  default: () => <h1>Fulfillment processing page</h1>,
+}));
+
+vi.mock("@/features/fulfillment/pages/DeliveryDispatchPage", () => ({
+  default: () => <h1>Delivery dispatch page</h1>,
+}));
+
+vi.mock("@/features/fulfillment/pages/ReceivingExceptionsPage", () => ({
+  default: () => <h1>Receiving exceptions page</h1>,
+}));
+
+vi.mock("@/features/fulfillment/pages/FulfillmentDetailsPage", () => ({
+  default: () => <h1>Fulfillment details page</h1>,
 }));
 
 vi.mock("@/components/shared/PlaceholderPage", () => ({
@@ -67,23 +83,38 @@ beforeEach(() => {
   window.history.pushState({}, "", "/");
 });
 
-describe("delivery route protection", () => {
-  it("shows Forbidden without deliveries.read", () => {
-    renderAt("/deliveries", ["requisitions.read"]);
+describe("delivery and fulfillment route protection", () => {
+  it.each([
+    ["/fulfillment", "Fulfillment queue page"],
+    ["/fulfillment/processing", "Fulfillment processing page"],
+    ["/fulfillment/dispatch", "Delivery dispatch page"],
+    ["/fulfillment/receiving", "Receiving exceptions page"],
+    ["/fulfillment/fulfillment-1", "Fulfillment details page"],
+  ])("renders %s with fulfillment.read", (path, heading) => {
+    renderAt(path, ["fulfillment.read"]);
+
+    expect(screen.getByRole("heading", { name: heading })).toBeTruthy();
+  });
+
+  it("shows Forbidden without fulfillment.read", () => {
+    renderAt("/fulfillment", ["requisitions.read"]);
 
     expect(
       screen.getByText("You do not have permission to view this page"),
     ).toBeTruthy();
     expect(
-      screen.queryByRole("heading", { name: "Deliveries page" }),
+      screen.queryByRole("heading", { name: "Fulfillment queue page" }),
     ).toBeNull();
   });
 
-  it("does not treat a read permission as a delivery write", () => {
-    renderAt("/deliveries", ["deliveries.read"]);
+  it("protects the operational placeholder routes with fulfillment.read", () => {
+    renderAt("/fulfillment/processing", ["deliveries.read"]);
 
     expect(
-      screen.getByRole("heading", { name: "Deliveries page" }),
+      screen.getByText("You do not have permission to view this page"),
     ).toBeTruthy();
+    expect(
+      screen.queryByRole("heading", { name: "Fulfillment processing page" }),
+    ).toBeNull();
   });
 });

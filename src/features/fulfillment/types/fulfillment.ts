@@ -151,6 +151,58 @@ export type FulfillmentAvailability = {
   }[];
 };
 
+export type FulfillmentDashboardAccessScope =
+  | "Global"
+  | "ProcessingDepartment"
+  | "RequestingDepartment"
+  | string;
+
+export type FulfillmentDashboardSummary = {
+  openRequisitions: number;
+  completedRequisitions: number;
+  openDeliveries: number;
+  dispatchedDeliveries: number;
+};
+
+export type FulfillmentDashboardRequisitionProgress = {
+  requisitionId: string;
+  requisitionNumber: string;
+  fulfillmentStatus: string;
+  finalApprovedAtUtc: string | null;
+  itemCount: number;
+  approvedQuantity: number;
+  issuedQuantity: number;
+  receivedQuantity: number;
+};
+
+export type FulfillmentDashboardDeliveryProgress = {
+  deliveryId: string;
+  requisitionId: string;
+  deliveryNumber: string;
+  status: string;
+  createdAtUtc: string;
+  readyForDispatchAtUtc: string | null;
+  dispatchedAtUtc: string | null;
+};
+
+export type FulfillmentDashboardOperations = {
+  pendingAcceptance: number;
+  inProgress: number;
+  onHold: number;
+  preparingDeliveries: number;
+  readyForDispatchDeliveries: number;
+  dispatchedDeliveries: number;
+};
+
+export type FulfillmentDashboard = {
+  accessScope: FulfillmentDashboardAccessScope;
+  departmentId: string | null;
+  summary: FulfillmentDashboardSummary;
+  requisitions: FulfillmentDashboardRequisitionProgress[];
+  deliveries: FulfillmentDashboardDeliveryProgress[];
+  operations: FulfillmentDashboardOperations | null;
+};
+
 export type PrepareFulfillmentItemRequest = {
   warehouseId: string;
   storageLocationId: string;
