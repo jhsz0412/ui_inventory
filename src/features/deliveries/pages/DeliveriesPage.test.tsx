@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -105,13 +105,14 @@ describe("Delivery Dispatch workspace", () => {
     expect(await screen.findByText("You do not have permission to view this page")).toBeTruthy();
     expect(api.getDeliveries).not.toHaveBeenCalled();
     expect(api.getEligibleIssuances).not.toHaveBeenCalled();
-    expect(screen.queryByRole("button", { name: "Prepare delivery" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Ready to deliver" })).toBeNull();
   });
 
   it("searches by requesting department and filters delivery status", async () => {
     renderDispatch();
     expect(await screen.findByRole("cell", { name: "DEL-001" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Prepare delivery" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Ready to deliver" })).toBeNull();
+    expect(api.getEligibleIssuances).not.toHaveBeenCalled();
 
     const search = screen.getByRole("searchbox", { name: "Search deliveries" });
     fireEvent.change(search, { target: { value: "operations" } });
@@ -121,15 +122,22 @@ describe("Delivery Dispatch workspace", () => {
     expect(screen.getByText("No deliveries match these filters.")).toBeTruthy();
   });
 
-  it("validates remaining quantities and retries a partial delivery with the same request ID", async () => {
+  it("opens the selected issuance directly and retries a partial delivery with the same request ID", async () => {
     permissions.add("deliveries.create");
+    api.getEligibleIssuances.mockResolvedValue([
+      { ...availability.reference, issuanceId: "issuance-older", issuanceNumber: "ISS-OLDER" },
+      availability.reference,
+    ]);
     api.createDelivery.mockRejectedValueOnce(new ApiError("Connection interrupted", 503)).mockResolvedValueOnce(preparing);
     renderDispatch();
-    fireEvent.click(await screen.findByRole("button", { name: "Prepare delivery" }));
-    await screen.findByRole("option", { name: /ISS-001/ });
-    fireEvent.change(screen.getByLabelText("Issuance document"), { target: { value: "issuance-1" } });
+    const queue = await screen.findByRole("table", { name: "Ready to deliver" });
+    expect(within(queue).getByRole("rowheader", { name: "ISS-OLDER" })).toBeTruthy();
+    fireEvent.click(within(queue).getByRole("button", { name: "Prepare delivery for ISS-001" }));
+    const dialog = await screen.findByRole("dialog", { name: "Prepare delivery" });
 
-    const input = await screen.findByLabelText("Quantity for Paper at A01");
+    const input = await within(dialog).findByLabelText("Quantity for Paper at A01");
+    expect(within(dialog).queryByLabelText("Issuance document")).toBeNull();
+    expect(api.getIssuanceAvailability).toHaveBeenCalledExactlyOnceWith("issuance-1");
     fireEvent.change(input, { target: { value: "4" } });
     fireEvent.click(screen.getByRole("button", { name: "Create delivery" }));
     expect(await screen.findByRole("alert")).toBeTruthy();
@@ -150,6 +158,33 @@ describe("Delivery Dispatch workspace", () => {
       items: [{ inventoryItemId: "item-1", storageLocationId: "location-1", quantityPrepared: 2 }],
     }));
     expect(api.createDelivery.mock.calls[1][0]).not.toHaveProperty("preparedByEmployeeId");
+    const details = await screen.findByRole("dialog", { name: "Delivery details" });
+    fireEvent.click(within(details).getByRole("button", { name: "Close dialog" }));
+    expect(await screen.findByRole("button", { name: "Prepare delivery for ISS-001" })).toBeTruthy();
+  });
+
+  it("refreshes both tables after assigning the last available quantity", async () => {
+    permissions.add("deliveries.create");
+    api.getDeliveries.mockResolvedValue([]);
+    api.createDelivery.mockImplementation(async () => {
+      const saved = { ...preparing, items: preparing.items.map((item) => ({ ...item, quantityPrepared: 3 })) };
+      api.getEligibleIssuances.mockResolvedValue([]);
+      api.getDeliveries.mockResolvedValue([saved]);
+      api.getDelivery.mockResolvedValue(saved);
+      return saved;
+    });
+    renderDispatch();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Prepare delivery for ISS-001" }));
+    fireEvent.change(await screen.findByLabelText("Quantity for Paper at A01"), { target: { value: "3" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create delivery" }));
+
+    expect(await screen.findByText("No issued quantities are waiting to be added to a delivery.")).toBeTruthy();
+    const details = await screen.findByRole("dialog", { name: "Delivery details" });
+    fireEvent.click(within(details).getByRole("button", { name: "Close dialog" }));
+    const deliveries = await screen.findByRole("table", { name: "Deliveries" });
+    expect(screen.queryByRole("button", { name: "Prepare delivery for ISS-001" })).toBeNull();
+    expect(within(deliveries).getByRole("cell", { name: "DEL-001" })).toBeTruthy();
   });
 
   it("saves edits to a Preparing delivery and shows the refreshed details", async () => {

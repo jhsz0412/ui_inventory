@@ -47,12 +47,13 @@ export function useDelivery(id: string, enabled = true) {
   });
 }
 
-export function useEligibleIssuances() {
+export function useEligibleIssuances(enabled = true) {
   const { user } = useAuth();
 
   return useQuery({
     queryKey: [...deliveriesQueryKey, user?.id, "eligible-issuances"],
     queryFn: getEligibleIssuances,
+    enabled,
     staleTime: 0,
   });
 }

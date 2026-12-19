@@ -9,8 +9,9 @@ import { usePermissions } from "@/features/auth/hooks/use-permissions";
 import CreateDeliveryDialog from "@/features/deliveries/components/CreateDeliveryDialog";
 import DeliveryDetailsDialog from "@/features/deliveries/components/DeliveryDetailsDialog";
 import DeliveryStatusBadge from "@/features/deliveries/components/DeliveryStatusBadge";
-import { useDeliveries, useDeliveryOperationalAccess } from "@/features/deliveries/hooks/use-deliveries";
+import { useDeliveries, useDeliveryOperationalAccess, useEligibleIssuances } from "@/features/deliveries/hooks/use-deliveries";
 import { DELIVERY_PERMISSIONS } from "@/features/deliveries/permissions";
+import type { DeliveryIssuanceOption } from "@/features/deliveries/types/delivery";
 import { formatDateTime } from "@/features/organization/shared/utils/date";
 import { getApiErrorMessage } from "@/features/planning/shared/utils/errors";
 import { formatDateOnly } from "@/features/planning/shared/utils/format";
@@ -43,19 +44,27 @@ export default function DeliveriesPage() {
 
 function DeliveryWorkspace() {
   const { hasPermission } = usePermissions();
+  const canPrepare = hasPermission(DELIVERY_PERMISSIONS.create);
   const deliveriesQuery = useDeliveries();
+  const issuancesQuery = useEligibleIssuances(canPrepare);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
-  const [createOpen, setCreateOpen] = useState(false);
+  const [selectedIssuance, setSelectedIssuance] = useState<DeliveryIssuanceOption | null>(null);
   const [openDeliveryId, setOpenDeliveryId] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const deliveries = deliveriesQuery.data ?? [];
+  const issuances = issuancesQuery.data ?? [];
   const term = search.trim().toLowerCase();
   const filtered = deliveries.filter((delivery) =>
     (!status || String(delivery.status) === status) && (!term ||
       [delivery.deliveryNumber, delivery.requisitionNumber, delivery.departmentName, delivery.issuanceNumber]
         .some((value) => value?.toLowerCase().includes(term))),
   );
+
+  function refresh() {
+    void deliveriesQuery.refetch();
+    if (canPrepare) void issuancesQuery.refetch();
+  }
 
   return (
     <section className="space-y-5">
@@ -64,14 +73,9 @@ function DeliveryWorkspace() {
           <h1 className="text-2xl font-bold tracking-tight">Delivery Dispatch</h1>
           <p className="mt-1 text-sm text-muted-foreground">Prepare deliveries from issued stock and record dispatch.</p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" disabled={deliveriesQuery.isFetching} onClick={() => void deliveriesQuery.refetch()}>
-            <RefreshCw className="size-4" aria-hidden="true" /> Refresh
-          </Button>
-          {hasPermission(DELIVERY_PERMISSIONS.create) && (
-            <Button onClick={() => setCreateOpen(true)}>Prepare delivery</Button>
-          )}
-        </div>
+        <Button variant="outline" disabled={deliveriesQuery.isFetching || issuancesQuery.isFetching} onClick={refresh}>
+          <RefreshCw className="size-4" aria-hidden="true" /> Refresh
+        </Button>
       </header>
 
       {message && <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">{message}</p>}
@@ -89,7 +93,50 @@ function DeliveryWorkspace() {
         ))}
       </div>
 
+      {canPrepare && (
+        <Card className="gap-0 py-0">
+          <h2 id="deliverable-issuances-heading" className="px-4 py-3 font-semibold">Ready to deliver</h2>
+          {issuancesQuery.isPending ? (
+            <p role="status" className="px-4 pb-4 text-sm text-muted-foreground">Loading issuances…</p>
+          ) : issuancesQuery.isError ? (
+            <p role="alert" className="px-4 pb-4 text-sm text-destructive">
+              {getApiErrorMessage(issuancesQuery.error, "Unable to load issuances ready for delivery.")}
+            </p>
+          ) : !issuances.length ? (
+            <p className="px-4 pb-4 text-sm text-muted-foreground">No issued quantities are waiting to be added to a delivery.</p>
+          ) : (
+            <div className="overflow-x-auto border-t border-border">
+              <table aria-labelledby="deliverable-issuances-heading" className="w-full text-left text-sm">
+                <thead className="bg-muted/60 text-muted-foreground">
+                  <tr>
+                    {["Issuance", "Requisition", "Requesting department", "Actions"].map((label) => (
+                      <th key={label} scope="col" className="whitespace-nowrap px-4 py-3 font-medium">{label}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {issuances.map((issuance) => (
+                    <tr key={issuance.issuanceId} className="hover:bg-muted/30">
+                      <th scope="row" className="whitespace-nowrap px-4 py-3 font-medium">{issuance.issuanceNumber}</th>
+                      <td className="whitespace-nowrap px-4 py-3">{issuance.requisitionNumber ?? issuance.requisitionId}</td>
+                      <td className="px-4 py-3">{issuance.departmentName ?? "—"}</td>
+                      <td className="px-4 py-3">
+                        <Button size="sm" aria-label={`Prepare delivery for ${issuance.issuanceNumber}`}
+                          onClick={() => setSelectedIssuance(issuance)}>
+                          Prepare delivery
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+      )}
+
       <Card className="gap-0 py-0">
+        <h2 id="deliveries-heading" className="px-4 pt-3 font-semibold">Deliveries</h2>
         <div className="flex flex-wrap gap-3 border-b border-border p-4">
           <Input
             type="search"
@@ -123,7 +170,7 @@ function DeliveryWorkspace() {
           </p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+            <table aria-labelledby="deliveries-heading" className="w-full text-left text-sm">
               <thead className="bg-muted/60 text-muted-foreground">
                 <tr>
                   {["Delivery", "Requisition", "Requesting department", "Issuance", "Lines",
@@ -159,9 +206,10 @@ function DeliveryWorkspace() {
         )}
       </Card>
 
-      {createOpen && (
-        <CreateDeliveryDialog onClose={() => setCreateOpen(false)} onSuccess={(delivery) => {
-          setCreateOpen(false);
+      {selectedIssuance && (
+        <CreateDeliveryDialog key={selectedIssuance.issuanceId} issuance={selectedIssuance}
+          onClose={() => setSelectedIssuance(null)} onSuccess={(delivery) => {
+          setSelectedIssuance(null);
           setMessage(`Delivery ${delivery.deliveryNumber} prepared.`);
           setOpenDeliveryId(delivery.id);
         }} />
