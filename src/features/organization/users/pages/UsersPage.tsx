@@ -23,6 +23,8 @@ import ManageUserRolesDialog, {
 import UserDetailsDialog from "@/features/organization/users/components/UserDetailsDialog";
 import UserForm from "@/features/organization/users/components/UserForm";
 import UserStatusDialog from "@/features/organization/users/components/UserStatusDialog";
+import EmployeeImage from "@/features/organization/employees/components/EmployeeImage";
+import { getEmployeeInitials } from "@/features/organization/employees/utils/employee-utils";
 import { useUsers } from "@/features/organization/users/hooks/use-users";
 import { useEmployees } from "@/features/organization/employees/hooks/use-employees";
 import { usePermissions } from "@/features/auth/hooks/use-permissions";
@@ -531,10 +533,27 @@ export default function UsersPage() {
                             className="flex items-center gap-2 text-left text-primary hover:underline"
                             title="View employee record"
                           >
-                            <BriefcaseBusiness
-                              className="size-4 shrink-0"
-                              aria-hidden="true"
-                            />
+                            {employee.hasProfilePicture ? (
+                              <EmployeeImage
+                                employeeId={employee.id}
+                                kind="profile-picture"
+                                updatedAt={
+                                  employee.profilePictureUpdatedAtUtc
+                                }
+                                alt={`${employee.firstName} ${employee.lastName} profile picture`}
+                                className="size-6 shrink-0 rounded-full object-cover"
+                                fallback={
+                                  <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-[10px] font-semibold text-muted-foreground">
+                                    {getEmployeeInitials(employee)}
+                                  </span>
+                                }
+                              />
+                            ) : (
+                              <BriefcaseBusiness
+                                className="size-4 shrink-0"
+                                aria-hidden="true"
+                              />
+                            )}
                             <span className="whitespace-nowrap">
                               {employee.employeeNumber} — {employee.lastName},{" "}
                               {employee.firstName}

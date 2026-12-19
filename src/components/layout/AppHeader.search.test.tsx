@@ -28,6 +28,12 @@ vi.mock("@/features/auth/hooks/use-auth", () => ({
   }),
 }));
 
+vi.mock("@/features/organization/employees/hooks/use-employees", () => ({
+  useCurrentEmployee: () => ({
+    data: undefined,
+  }),
+}));
+
 vi.mock("@/features/organization/users/components/ChangePasswordForm", () => ({
   default: () => null,
 }));

@@ -3,9 +3,12 @@ import {
   CalendarDays,
   LoaderCircle,
   Mail,
+  PenLine,
   Phone,
   UserRound,
 } from "lucide-react";
+
+import EmployeeImage from "@/features/organization/employees/components/EmployeeImage";
 
 import StatusBadge from "@/features/organization/shared/components/StatusBadge";
 import {
@@ -87,6 +90,7 @@ export default function EmployeeDetailsDialog({
   const positionsQuery = usePositions();
 
   const employee = employeeQuery.data;
+  const displayName = employee ? getEmployeeDisplayName(employee) : "";
   const accountAccess = linkedUser
     ? getAccountAccessInfo(linkedUser.isActive, employee?.isActive)
     : null;
@@ -169,13 +173,28 @@ export default function EmployeeDetailsDialog({
         ) : employee ? (
           <>
             <div className="flex items-start gap-4 rounded-xl border border-border bg-muted/30 p-4">
-              <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
-                {getEmployeeInitials(employee)}
-              </span>
+              {employee.hasProfilePicture ? (
+                <EmployeeImage
+                  employeeId={employee.id}
+                  kind="profile-picture"
+                  updatedAt={employee.profilePictureUpdatedAtUtc}
+                  alt={`${displayName} profile picture`}
+                  className="size-12 shrink-0 rounded-full object-cover"
+                  fallback={
+                    <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
+                      {getEmployeeInitials(employee)}
+                    </span>
+                  }
+                />
+              ) : (
+                <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
+                  {getEmployeeInitials(employee)}
+                </span>
+              )}
 
               <div className="min-w-0">
                 <p className="truncate text-base font-semibold">
-                  {getEmployeeDisplayName(employee)}
+                  {displayName}
                 </p>
                 <p className="mt-0.5 text-sm text-muted-foreground">
                   {employee.employeeNumber}
@@ -233,6 +252,41 @@ export default function EmployeeDetailsDialog({
                 </span>
               </DetailItem>
             </dl>
+
+            <section className="rounded-xl border border-border">
+              <header className="flex items-center justify-between gap-2 border-b border-border bg-muted/40 px-4 py-2.5">
+                <h3 className="flex items-center gap-2 text-sm font-semibold">
+                  <PenLine
+                    className="size-4 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                  Signature
+                </h3>
+              </header>
+
+              <div className="p-4">
+                {employee.hasSignatureImage ? (
+                  <div className="flex min-h-28 items-center justify-center rounded-lg border border-border bg-background p-3">
+                    <EmployeeImage
+                      employeeId={employee.id}
+                      kind="signature-image"
+                      updatedAt={employee.signatureImageUpdatedAtUtc}
+                      alt={`${displayName} signature`}
+                      className="max-h-28 max-w-full object-contain"
+                      fallback={
+                        <span className="text-sm text-muted-foreground">
+                          Signature image not available.
+                        </span>
+                      }
+                    />
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    No signature image on file.
+                  </p>
+                )}
+              </div>
+            </section>
 
             <section className="rounded-xl border border-border">
               <header className="flex items-center justify-between gap-2 border-b border-border bg-muted/40 px-4 py-2.5">

@@ -8,6 +8,8 @@ import {
   getMenuPageTitle,
 } from "@/features/menu/utils/menu-utils";
 import { useAuth } from "@/features/auth/hooks/use-auth";
+import EmployeeImage from "@/features/organization/employees/components/EmployeeImage";
+import { useCurrentEmployee } from "@/features/organization/employees/hooks/use-employees";
 import ChangePasswordForm from "@/features/organization/users/components/ChangePasswordForm";
 import {
   Dialog,
@@ -25,6 +27,8 @@ export default function AppHeader({ onMenuClick }: AppHeaderProps) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const { user, logout } = useAuth();
+  const employeeQuery = useCurrentEmployee(user?.employeeId ?? null);
+  const employee = employeeQuery.data;
 
   const { data: menuItems = [] } = useMenuItems();
 
@@ -109,6 +113,26 @@ export default function AppHeader({ onMenuClick }: AppHeaderProps) {
       .map((part) => part.charAt(0).toUpperCase())
       .join("") || "AD";
 
+  const avatarFallback = (
+    <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold">
+      {initials}
+    </span>
+  );
+  const profileAvatar =
+    employee?.hasProfilePicture ? (
+      <EmployeeImage
+        employeeId={employee.id}
+        kind="profile-picture"
+        currentEmployee
+        updatedAt={employee.profilePictureUpdatedAtUtc}
+        alt={`${displayName} profile picture`}
+        className="size-9 shrink-0 rounded-full object-cover"
+        fallback={avatarFallback}
+      />
+    ) : (
+      avatarFallback
+    );
+
   return (
     <header className="sticky top-0 z-30 flex h-19 items-center justify-between gap-4 border-b border-border bg-card/95 px-4 backdrop-blur sm:px-7 lg:px-9">
       <div className="flex min-w-0 items-center gap-3">
@@ -163,9 +187,7 @@ export default function AppHeader({ onMenuClick }: AppHeaderProps) {
             onClick={() => setIsProfileOpen((open) => !open)}
             className="flex items-center gap-2 rounded-lg p-1.5 text-left hover:bg-muted"
           >
-            <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold">
-              {initials}
-            </div>
+            {profileAvatar}
 
             <div className="hidden sm:block">
               <p className="text-sm font-medium">{displayName}</p>
@@ -195,11 +217,14 @@ export default function AppHeader({ onMenuClick }: AppHeaderProps) {
                 role="menu"
                 className="absolute right-0 top-full z-50 mt-2 w-56 rounded-lg border border-border bg-card p-2 shadow-lg"
               >
-                <div className="border-b border-border px-3 py-2">
-                  <p className="truncate text-sm font-medium">{displayName}</p>
-                  <p className="truncate text-xs text-muted-foreground">
-                    {user?.email || "Workspace"}
-                  </p>
+                <div className="flex items-center gap-3 border-b border-border px-3 py-2">
+                  {profileAvatar}
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium">{displayName}</p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {user?.email || "Workspace"}
+                    </p>
+                  </div>
                 </div>
 
                 <button

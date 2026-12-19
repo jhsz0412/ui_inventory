@@ -23,7 +23,9 @@ function DialogContent({
       <DialogPrimitive.Popup
         className={cn(
           "fixed left-1/2 top-1/2 z-50 grid max-h-[90vh] w-[calc(100vw-2rem)] max-w-3xl -translate-x-1/2 -translate-y-1/2 gap-5 rounded-xl border border-border bg-card p-5 text-card-foreground shadow-xl outline-none sm:p-6",
-          scrollable ? "overflow-y-auto" : "overflow-hidden",
+          scrollable
+            ? "overflow-y-auto overflow-x-hidden"
+            : "overflow-hidden",
           typeof className === "string" ? className : undefined,
         )}
         {...props}

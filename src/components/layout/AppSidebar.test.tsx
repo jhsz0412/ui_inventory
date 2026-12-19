@@ -42,16 +42,18 @@ function menuItem(
 
 function renderSidebar({
   initialCollapsed = false,
+  initialPath = "/",
   open = false,
 }: {
   initialCollapsed?: boolean
+  initialPath?: string
   open?: boolean
 } = {}) {
   function SidebarHarness() {
     const [collapsed, setCollapsed] = useState(initialCollapsed)
 
     return (
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[initialPath]}>
         <AppSidebar
           open={open}
           collapsed={collapsed}
@@ -86,6 +88,33 @@ function inventoryMenuItems(): MenuItem[] {
       route: "/inventory/categories",
       parentMenuItemId: "inventory",
       sortOrder: 2,
+    }),
+  ]
+}
+
+function requisitionsMenuItems(): MenuItem[] {
+  return [
+    menuItem({ id: "requisitions", label: "Requisitions", sortOrder: 1 }),
+    menuItem({
+      id: "requisition-overview",
+      label: "Requisition Overview",
+      route: "/requisitions/overview",
+      parentMenuItemId: "requisitions",
+      sortOrder: 0,
+    }),
+    menuItem({
+      id: "requisition-list",
+      label: "Department Requisitions",
+      route: "/requisitions",
+      parentMenuItemId: "requisitions",
+      sortOrder: 10,
+    }),
+    menuItem({
+      id: "requisition-tracking",
+      label: "Requisition Tracking",
+      route: "/requisitions/tracking",
+      parentMenuItemId: "requisitions",
+      sortOrder: 20,
     }),
   ]
 }
@@ -237,6 +266,80 @@ describe("AppSidebar dynamic navigation", () => {
       mainNavigation().getByRole("link", { name: "Dashboard" }),
     ).toBeTruthy()
     expect(screen.getByText("Central Warehouse Inventory")).toBeTruthy()
+  })
+
+  it("highlights only the most specific menu route for sibling pages", () => {
+    menuQueryState.data = requisitionsMenuItems()
+
+    renderSidebar({ initialPath: "/requisitions/overview" })
+
+    const navigation = mainNavigation()
+    fireEvent.click(
+      navigation.getByRole("button", { name: "Requisitions" }),
+    )
+
+    const overviewLink = navigation.getByRole("link", {
+      name: "Requisition Overview",
+    })
+    const departmentLink = navigation.getByRole("link", {
+      name: "Department Requisitions",
+    })
+
+    expect(overviewLink.getAttribute("aria-current")).toBe("page")
+    expect(overviewLink.className).toContain("bg-primary")
+    expect(departmentLink.getAttribute("aria-current")).toBeNull()
+    expect(departmentLink.className).not.toContain("bg-primary")
+  })
+
+  it("keeps the parent section active on nested detail routes without marking sibling menu routes", () => {
+    menuQueryState.data = requisitionsMenuItems()
+
+    renderSidebar({ initialPath: "/requisitions/tracking/req-1" })
+
+    const navigation = mainNavigation()
+    fireEvent.click(
+      navigation.getByRole("button", { name: "Requisitions" }),
+    )
+
+    const trackingLink = navigation.getByRole("link", {
+      name: "Requisition Tracking",
+    })
+    const departmentLink = navigation.getByRole("link", {
+      name: "Department Requisitions",
+    })
+
+    expect(trackingLink.getAttribute("aria-current")).toBe("page")
+    expect(trackingLink.className).toContain("bg-primary")
+    expect(departmentLink.getAttribute("aria-current")).toBeNull()
+    expect(departmentLink.className).not.toContain("bg-primary")
+    expect(
+      navigation
+        .getByRole("button", { name: "Requisitions" })
+        .className,
+    ).toContain("bg-primary")
+  })
+
+  it("keeps Department Requisitions active on its exact route", () => {
+    menuQueryState.data = requisitionsMenuItems()
+
+    renderSidebar({ initialPath: "/requisitions" })
+
+    const navigation = mainNavigation()
+    fireEvent.click(
+      navigation.getByRole("button", { name: "Requisitions" }),
+    )
+
+    const departmentLink = navigation.getByRole("link", {
+      name: "Department Requisitions",
+    })
+    const overviewLink = navigation.getByRole("link", {
+      name: "Requisition Overview",
+    })
+
+    expect(departmentLink.getAttribute("aria-current")).toBe("page")
+    expect(departmentLink.className).toContain("bg-primary")
+    expect(overviewLink.getAttribute("aria-current")).toBeNull()
+    expect(overviewLink.className).not.toContain("bg-primary")
   })
 
   it("respects sort order for top-level menus", () => {

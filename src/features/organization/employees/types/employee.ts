@@ -10,4 +10,8 @@ export type Employee = {
   positionId: string | null;
   isActive: boolean;
   createdAtUtc: string;
+  hasProfilePicture: boolean;
+  profilePictureUpdatedAtUtc: string | null;
+  hasSignatureImage: boolean;
+  signatureImageUpdatedAtUtc: string | null;
 };

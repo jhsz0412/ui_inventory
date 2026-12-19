@@ -22,6 +22,7 @@ import {
 import EditEmployeeDialog from "@/features/organization/employees/components/EditEmployeeDialog";
 import EmployeeDetailsDialog from "@/features/organization/employees/components/EmployeeDetailsDialog";
 import EmployeeForm from "@/features/organization/employees/components/EmployeeForm";
+import EmployeeImage from "@/features/organization/employees/components/EmployeeImage";
 import EmployeeImportDialog from "@/features/organization/employees/components/EmployeeImportDialog";
 import EmployeeStatusDialog from "@/features/organization/employees/components/EmployeeStatusDialog";
 import {
@@ -709,9 +710,24 @@ export default function EmployeesPage() {
 
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-3">
-                          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-muted-foreground">
-                            {getEmployeeInitials(employee)}
-                          </span>
+                          {employee.hasProfilePicture ? (
+                            <EmployeeImage
+                              employeeId={employee.id}
+                              kind="profile-picture"
+                              updatedAt={employee.profilePictureUpdatedAtUtc}
+                              alt={`${displayName} profile picture`}
+                              className="size-9 shrink-0 rounded-full object-cover"
+                              fallback={
+                                <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-muted-foreground">
+                                  {getEmployeeInitials(employee)}
+                                </span>
+                              }
+                            />
+                          ) : (
+                            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-muted-foreground">
+                              {getEmployeeInitials(employee)}
+                            </span>
+                          )}
                           <span className="whitespace-nowrap font-medium">
                             {displayName}
                           </span>

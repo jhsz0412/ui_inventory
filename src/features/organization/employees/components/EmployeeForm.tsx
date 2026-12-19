@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useForm, useWatch, type SubmitHandler } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -8,6 +8,7 @@ import {
   updateEmployee,
   type UpdateEmployeeRequest,
 } from "@/features/organization/employees/api/employee-api";
+import EmployeeImagePicker from "@/features/organization/employees/components/EmployeeImagePicker";
 import { useDepartments } from "@/features/organization/departments/hooks/use-departments";
 import { employeesQueryKey } from "@/features/organization/employees/hooks/use-employees";
 import { usePositions } from "@/features/organization/positions/hooks/use-positions";
@@ -30,7 +31,7 @@ type EmployeeFormProps = {
 };
 
 const selectClassName =
-  "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20";
+  "h-10 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20";
 
 const errorClassName = "text-sm text-destructive";
 
@@ -65,6 +66,14 @@ export default function EmployeeForm({
   const departmentsQuery = useDepartments();
   const positionsQuery = usePositions();
   const isEditing = Boolean(employee);
+  const [profilePictureFile, setProfilePictureFile] = useState<File | null>(
+    null,
+  );
+  const [signatureImageFile, setSignatureImageFile] = useState<File | null>(
+    null,
+  );
+  const [removeProfilePicture, setRemoveProfilePicture] = useState(false);
+  const [removeSignatureImage, setRemoveSignatureImage] = useState(false);
 
   const {
     register,
@@ -98,13 +107,24 @@ export default function EmployeeForm({
       };
 
       if (employee) {
-        return updateEmployee(employee.id, request);
+        return updateEmployee(employee.id, request, {
+          profilePicture: profilePictureFile,
+          signatureImage: signatureImageFile,
+          removeProfilePicture,
+          removeSignatureImage,
+        });
       }
 
-      return createEmployee({
-        ...request,
-        employeeNumber: values.employeeNumber.trim(),
-      });
+      return createEmployee(
+        {
+          ...request,
+          employeeNumber: values.employeeNumber.trim(),
+        },
+        {
+          profilePicture: profilePictureFile,
+          signatureImage: signatureImageFile,
+        },
+      );
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({
@@ -201,13 +221,17 @@ export default function EmployeeForm({
   const idPrefix = isEditing ? "edit-employee" : "create-employee";
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" noValidate>
+    <form
+      onSubmit={handleSubmit(onSubmit)}
+      className="min-w-0 space-y-6"
+      noValidate
+    >
       <fieldset className="space-y-4">
         <legend className="text-sm font-semibold text-foreground">
           Personal information
         </legend>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid min-w-0 gap-4 sm:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor={`${idPrefix}-number`}>
               Employee number{" "}
@@ -319,10 +343,47 @@ export default function EmployeeForm({
 
       <fieldset className="space-y-4">
         <legend className="text-sm font-semibold text-foreground">
+          Profile picture and signature
+        </legend>
+
+        <div className="grid min-w-0 gap-5 sm:grid-cols-2">
+          <EmployeeImagePicker
+            idPrefix={idPrefix}
+            label="Profile picture"
+            description="Shown as the employee avatar."
+            kind="profile-picture"
+            employeeId={employee?.id}
+            hasExistingImage={employee?.hasProfilePicture}
+            existingImageUpdatedAt={employee?.profilePictureUpdatedAtUtc}
+            selectedFile={profilePictureFile}
+            removeExisting={removeProfilePicture}
+            onSelectFile={setProfilePictureFile}
+            onRemoveExistingChange={setRemoveProfilePicture}
+          />
+
+          <EmployeeImagePicker
+            idPrefix={idPrefix}
+            label="Signature"
+            description="Used to identify the employee on documents."
+            kind="signature-image"
+            variant="signature"
+            employeeId={employee?.id}
+            hasExistingImage={employee?.hasSignatureImage}
+            existingImageUpdatedAt={employee?.signatureImageUpdatedAtUtc}
+            selectedFile={signatureImageFile}
+            removeExisting={removeSignatureImage}
+            onSelectFile={setSignatureImageFile}
+            onRemoveExistingChange={setRemoveSignatureImage}
+          />
+        </div>
+      </fieldset>
+
+      <fieldset className="space-y-4">
+        <legend className="text-sm font-semibold text-foreground">
           Employment information
         </legend>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid min-w-0 gap-4 sm:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor={`${idPrefix}-department`}>
               Department{" "}
@@ -471,7 +532,7 @@ export default function EmployeeForm({
           Contact information
         </legend>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid min-w-0 gap-4 sm:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor={`${idPrefix}-work-email`}>
               Work email{" "}

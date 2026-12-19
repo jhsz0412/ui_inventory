@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { Tooltip } from "@base-ui/react/tooltip";
 import { ChevronDown, Menu, X } from "lucide-react";
-import { NavLink, useLocation } from "react-router-dom";
+import { Link, NavLink, useLocation } from "react-router-dom";
 
 import { useMenuItems } from "@/features/menu/hooks/use-menu-items";
 import {
@@ -19,21 +19,6 @@ type AppSidebarProps = {
   onClose: () => void;
   onToggleCollapsed: () => void;
 };
-
-function isRouteActive(route: string | null, pathname: string): boolean {
-  if (!route) {
-    return false;
-  }
-
-  const normalizedRoute = normalizeMenuRoute(route);
-  const normalizedPathname = normalizeMenuRoute(pathname);
-
-  return (
-    normalizedPathname === normalizedRoute ||
-    (normalizedRoute !== "/" &&
-      normalizedPathname.startsWith(`${normalizedRoute}/`))
-  );
-}
 
 function getMenuErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
@@ -90,6 +75,40 @@ export default function AppSidebar({
 
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
   const isCollapsed = collapsed && !open;
+  const normalizedPathname = normalizeMenuRoute(pathname);
+
+  const activeMenuRoute = useMemo(() => {
+    const menuRoutes = new Set<string>();
+
+    function collectRoutes(nodes: MenuItemNode[]) {
+      for (const node of nodes) {
+        if (node.route) {
+          menuRoutes.add(normalizeMenuRoute(node.route));
+        }
+
+        collectRoutes(node.children);
+      }
+    }
+
+    collectRoutes(menuTree);
+
+    return (
+      [...menuRoutes]
+        .filter(
+          (route) =>
+            normalizedPathname === route ||
+            (route !== "/" && normalizedPathname.startsWith(`${route}/`)),
+        )
+        .sort((left, right) => right.length - left.length)[0] ?? null
+    );
+  }, [menuTree, normalizedPathname]);
+
+  function isMenuItemActive(node: MenuItemNode): boolean {
+    return (
+      node.route !== null &&
+      normalizeMenuRoute(node.route) === activeMenuRoute
+    );
+  }
 
   function toggleExpanded(id: string) {
     setExpandedIds((previous) => {
@@ -115,9 +134,7 @@ export default function AppSidebar({
   }
 
   function isBranchActive(node: MenuItemNode): boolean {
-    return (
-      isRouteActive(node.route, pathname) || node.children.some(isBranchActive)
-    );
+    return isMenuItemActive(node) || node.children.some(isBranchActive);
   }
 
   const collapsedItemClassName = (active: boolean) =>
@@ -136,14 +153,12 @@ export default function AppSidebar({
         <Tooltip.Root key={item.id}>
           <Tooltip.Trigger
             render={
-              <NavLink
+              <Link
                 to={item.route}
-                end={item.route === "/"}
                 onClick={onClose}
                 aria-label={item.label}
-                className={({ isActive }) =>
-                  collapsedItemClassName(branchActive || isActive)
-                }
+                aria-current={isMenuItemActive(item) ? "page" : undefined}
+                className={collapsedItemClassName(branchActive)}
               />
             }
           >
@@ -190,15 +205,15 @@ export default function AppSidebar({
       <div key={item.id} style={{ paddingLeft: depth > 0 ? 12 : 0 }}>
         <div className="flex items-center gap-1">
           {item.route ? (
-            <NavLink
+            <Link
               to={item.route}
-              end={item.route === "/"}
               onClick={onClose}
-              className={({ isActive }) => linkClassName(isActive)}
+              aria-current={isMenuItemActive(item) ? "page" : undefined}
+              className={linkClassName(branchActive)}
             >
               <Icon size={18} strokeWidth={1.8} />
               <span className="min-w-0 flex-1 truncate">{item.label}</span>
-            </NavLink>
+            </Link>
           ) : hasChildren ? (
             <button
               type="button"

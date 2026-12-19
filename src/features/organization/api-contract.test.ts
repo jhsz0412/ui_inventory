@@ -12,6 +12,7 @@ import {
 } from "@/features/organization/departments/api/department-api"
 import {
   createEmployee,
+  updateEmployee,
   updateEmployeeStatus,
 } from "@/features/organization/employees/api/employee-api"
 import {
@@ -173,20 +174,23 @@ describe("organization API contract", () => {
       contactNumber: null,
     })
 
-    expect(lastRequest()).toEqual({
-      url: `${API_BASE_URL}/api/employees`,
-      method: "POST",
-      body: {
-        employeeNumber: "EMP-001",
-        firstName: "Ada",
-        lastName: "Lovelace",
-        departmentId: "dept-1",
-        positionId: null,
-        middleName: null,
-        workEmail: null,
-        contactNumber: null,
-      },
-    })
+    const employeeCall = fetchMock.mock.calls.at(-1) as
+      | [RequestInfo | URL, RequestInit]
+      | undefined
+
+    expect(employeeCall).toBeDefined()
+    expect(String(employeeCall?.[0])).toBe(`${API_BASE_URL}/api/employees`)
+    expect(employeeCall?.[1].method).toBe("POST")
+    expect(employeeCall?.[1].body).toBeInstanceOf(FormData)
+
+    const employeeFormData = employeeCall?.[1].body as FormData
+    expect(employeeFormData.get("employeeNumber")).toBe("EMP-001")
+    expect(employeeFormData.get("firstName")).toBe("Ada")
+    expect(employeeFormData.get("lastName")).toBe("Lovelace")
+    expect(employeeFormData.get("departmentId")).toBe("dept-1")
+    expect(employeeFormData.get("positionId")).toBeNull()
+    expect(employeeFormData.get("profilePicture")).toBeNull()
+    expect(employeeFormData.get("signatureImage")).toBeNull()
 
     await updateEmployeeStatus("employee-1", true)
 
@@ -266,6 +270,54 @@ describe("organization API contract", () => {
 
     expect(uploadedFile).toBeInstanceOf(File)
     expect((uploadedFile as File).name).toBe("employees.xlsx")
+  })
+
+  it("sends employee images and removal flags as multipart form data", async () => {
+    const profilePicture = new File(["png"], "profile.png", {
+      type: "image/png",
+    })
+    const signatureImage = new File(["jpeg"], "signature.jpg", {
+      type: "image/jpeg",
+    })
+
+    await updateEmployee(
+      "employee-1",
+      {
+        firstName: "Ada",
+        lastName: "Lovelace",
+        departmentId: "dept-1",
+        positionId: null,
+        middleName: null,
+        workEmail: null,
+        contactNumber: null,
+      },
+      {
+        profilePicture,
+        signatureImage,
+        removeProfilePicture: true,
+        removeSignatureImage: true,
+      },
+    )
+
+    const call = fetchMock.mock.calls.at(-1) as
+      | [RequestInfo | URL, RequestInit]
+      | undefined
+
+    expect(call).toBeDefined()
+    expect(String(call?.[0])).toBe(`${API_BASE_URL}/api/employees/employee-1`)
+    expect(call?.[1].method).toBe("PUT")
+    expect(call?.[1].body).toBeInstanceOf(FormData)
+
+    const formData = call?.[1].body as FormData
+    expect(formData.get("employeeNumber")).toBeNull()
+    expect(formData.get("profilePicture")).toBeInstanceOf(File)
+    expect((formData.get("profilePicture") as File).name).toBe("profile.png")
+    expect(formData.get("signatureImage")).toBeInstanceOf(File)
+    expect((formData.get("signatureImage") as File).name).toBe(
+      "signature.jpg",
+    )
+    expect(formData.get("removeProfilePicture")).toBe("true")
+    expect(formData.get("removeSignatureImage")).toBe("true")
   })
 
   it("passes employee table filters to the export contract", async () => {

@@ -11,7 +11,11 @@ import {
 } from "@/features/organization/users/api/user-api";
 import { useDepartments } from "@/features/organization/departments/hooks/use-departments";
 import { useEmployees } from "@/features/organization/employees/hooks/use-employees";
-import { getEmployeeDisplayName } from "@/features/organization/employees/utils/employee-utils";
+import EmployeeImage from "@/features/organization/employees/components/EmployeeImage";
+import {
+  getEmployeeDisplayName,
+  getEmployeeInitials,
+} from "@/features/organization/employees/utils/employee-utils";
 import {
   usersQueryKey,
   useUsers,
@@ -345,41 +349,64 @@ export default function UserForm({
 
             {selectedEmployee && (
               <div className="mt-2 rounded-lg border border-border bg-muted/30 p-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-sm font-medium">
-                    {getEmployeeDisplayName(selectedEmployee)}
-                  </p>
-                  <StatusBadge isActive={selectedEmployee.isActive} />
-                </div>
-                <dl className="mt-2 grid gap-x-4 gap-y-1 text-xs text-muted-foreground sm:grid-cols-2">
-                  <div>
-                    <dt className="sr-only">Employee number</dt>
-                    <dd>{selectedEmployee.employeeNumber}</dd>
-                  </div>
-                  <div>
-                    <dt className="sr-only">Department</dt>
-                    <dd>
-                      {selectedDepartment?.name ??
-                        (departmentsQuery.isError
-                          ? "Department unavailable"
-                          : "No department loaded")}
-                    </dd>
-                  </div>
-                  {selectedEmployee.workEmail && (
-                    <div className="sm:col-span-2">
-                      <dt className="sr-only">Work email</dt>
-                      <dd className="break-all">
-                        {selectedEmployee.workEmail}
-                      </dd>
-                    </div>
+                <div className="flex items-start gap-3">
+                  {selectedEmployee.hasProfilePicture ? (
+                    <EmployeeImage
+                      employeeId={selectedEmployee.id}
+                      kind="profile-picture"
+                      updatedAt={selectedEmployee.profilePictureUpdatedAtUtc}
+                      alt={`${getEmployeeDisplayName(selectedEmployee)} profile picture`}
+                      className="size-10 shrink-0 rounded-full object-cover"
+                      fallback={
+                        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
+                          {getEmployeeInitials(selectedEmployee)}
+                        </span>
+                      }
+                    />
+                  ) : (
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
+                      {getEmployeeInitials(selectedEmployee)}
+                    </span>
                   )}
-                </dl>
-                {!selectedEmployee.isActive && (
-                  <p className="mt-2 rounded-md border border-amber-500/30 bg-amber-500/10 p-2 text-xs text-amber-800 dark:text-amber-300">
-                    This employee is inactive. The account can be saved, but
-                    sign-in remains blocked until the employee is reactivated.
-                  </p>
-                )}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-sm font-medium">
+                        {getEmployeeDisplayName(selectedEmployee)}
+                      </p>
+                      <StatusBadge isActive={selectedEmployee.isActive} />
+                    </div>
+                    <dl className="mt-2 grid gap-x-4 gap-y-1 text-xs text-muted-foreground sm:grid-cols-2">
+                      <div>
+                        <dt className="sr-only">Employee number</dt>
+                        <dd>{selectedEmployee.employeeNumber}</dd>
+                      </div>
+                      <div>
+                        <dt className="sr-only">Department</dt>
+                        <dd>
+                          {selectedDepartment?.name ??
+                            (departmentsQuery.isError
+                              ? "Department unavailable"
+                              : "No department loaded")}
+                        </dd>
+                      </div>
+                      {selectedEmployee.workEmail && (
+                        <div className="sm:col-span-2">
+                          <dt className="sr-only">Work email</dt>
+                          <dd className="break-all">
+                            {selectedEmployee.workEmail}
+                          </dd>
+                        </div>
+                      )}
+                    </dl>
+                    {!selectedEmployee.isActive && (
+                      <p className="mt-2 rounded-md border border-amber-500/30 bg-amber-500/10 p-2 text-xs text-amber-800 dark:text-amber-300">
+                        This employee is inactive. The account can be saved, but
+                        sign-in remains blocked until the employee is
+                        reactivated.
+                      </p>
+                    )}
+                  </div>
+                </div>
               </div>
             )}
           </div>

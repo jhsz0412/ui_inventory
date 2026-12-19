@@ -8,6 +8,8 @@ import {
 
 import { useUser } from "@/features/organization/users/hooks/use-users";
 import { useEmployees } from "@/features/organization/employees/hooks/use-employees";
+import EmployeeImage from "@/features/organization/employees/components/EmployeeImage";
+import { getEmployeeInitials } from "@/features/organization/employees/utils/employee-utils";
 import type { User as UserType } from "@/features/organization/users/types/user";
 import StatusBadge from "@/features/organization/shared/components/StatusBadge";
 import { AccountAccessBadge } from "@/features/organization/shared/components/AccountStatusBadge";
@@ -134,9 +136,24 @@ export default function UserDetailsDialog({
         ) : user ? (
           <>
             <div className="flex items-start gap-4 rounded-xl border border-border bg-muted/30 p-4">
-              <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-                <UserIcon className="size-5" aria-hidden="true" />
-              </span>
+              {employee?.hasProfilePicture ? (
+                <EmployeeImage
+                  employeeId={employee.id}
+                  kind="profile-picture"
+                  updatedAt={employee.profilePictureUpdatedAtUtc}
+                  alt={`${employee.firstName} ${employee.lastName} profile picture`}
+                  className="size-12 shrink-0 rounded-full object-cover"
+                  fallback={
+                    <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
+                      {getEmployeeInitials(employee)}
+                    </span>
+                  }
+                />
+              ) : (
+                <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                  <UserIcon className="size-5" aria-hidden="true" />
+                </span>
+              )}
 
               <div className="min-w-0">
                 <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
