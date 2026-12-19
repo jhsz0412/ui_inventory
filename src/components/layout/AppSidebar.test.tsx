@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { fireEvent, render, screen, within } from "@testing-library/react"
 import { MemoryRouter } from "react-router-dom"
@@ -39,16 +40,54 @@ function menuItem(
   }
 }
 
-function renderSidebar() {
-  return render(
-    <MemoryRouter>
-      <AppSidebar open={false} onClose={vi.fn()} />
-    </MemoryRouter>,
-  )
+function renderSidebar({
+  initialCollapsed = false,
+  open = false,
+}: {
+  initialCollapsed?: boolean
+  open?: boolean
+} = {}) {
+  function SidebarHarness() {
+    const [collapsed, setCollapsed] = useState(initialCollapsed)
+
+    return (
+      <MemoryRouter>
+        <AppSidebar
+          open={open}
+          collapsed={collapsed}
+          onClose={vi.fn()}
+          onToggleCollapsed={() => setCollapsed((value) => !value)}
+        />
+      </MemoryRouter>
+    )
+  }
+
+  return render(<SidebarHarness />)
 }
 
 function mainNavigation() {
   return within(screen.getByRole("navigation", { name: "Main navigation" }))
+}
+
+function inventoryMenuItems(): MenuItem[] {
+  return [
+    menuItem({ id: "dashboard", label: "Dashboard", route: "/", sortOrder: 0 }),
+    menuItem({ id: "inventory", label: "Inventory", sortOrder: 1 }),
+    menuItem({
+      id: "items",
+      label: "Items",
+      route: "/inventory/items",
+      parentMenuItemId: "inventory",
+      sortOrder: 1,
+    }),
+    menuItem({
+      id: "categories",
+      label: "Categories",
+      route: "/inventory/categories",
+      parentMenuItemId: "inventory",
+      sortOrder: 2,
+    }),
+  ]
 }
 
 beforeEach(() => {
@@ -104,6 +143,100 @@ describe("AppSidebar dynamic navigation", () => {
         .getAllByRole("link")
         .map((link) => link.textContent),
     ).toEqual(["Categories", "Items"])
+  })
+
+  it("collapses to a compact rail with only parent menu icons", () => {
+    menuQueryState.data = inventoryMenuItems()
+
+    renderSidebar()
+
+    fireEvent.click(mainNavigation().getByRole("button", { name: "Inventory" }))
+    expect(mainNavigation().getByRole("link", { name: "Items" })).toBeTruthy()
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Collapse sidebar" }),
+    )
+
+    expect(
+      screen.getByRole("button", { name: "Expand sidebar" }),
+    ).toBeTruthy()
+    expect(
+      screen.queryByRole("button", { name: "Collapse sidebar" }),
+    ).toBeNull()
+
+    const collapsedNavigation = mainNavigation()
+    expect(
+      collapsedNavigation.getByRole("button", { name: "Inventory" }),
+    ).toBeTruthy()
+    expect(
+      collapsedNavigation.getByRole("link", { name: "Dashboard" }),
+    ).toBeTruthy()
+    expect(
+      collapsedNavigation.queryByRole("link", { name: "Items" }),
+    ).toBeNull()
+    expect(collapsedNavigation.queryByText("Inventory")).toBeNull()
+
+    fireEvent.click(screen.getByRole("button", { name: "Expand sidebar" }))
+
+    expect(
+      screen.queryByRole("button", { name: "Expand sidebar" }),
+    ).toBeNull()
+    expect(
+      screen.getByRole("button", { name: "Collapse sidebar" }),
+    ).toBeTruthy()
+    expect(mainNavigation().getByRole("link", { name: "Items" })).toBeTruthy()
+  })
+
+  it("opens the group and expands the sidebar when a collapsed parent icon is clicked", () => {
+    menuQueryState.data = inventoryMenuItems()
+
+    renderSidebar({ initialCollapsed: true })
+
+    expect(
+      screen.getByRole("button", { name: "Expand sidebar" }),
+    ).toBeTruthy()
+
+    fireEvent.click(
+      mainNavigation().getByRole("button", { name: "Inventory" }),
+    )
+
+    expect(
+      screen.queryByRole("button", { name: "Expand sidebar" }),
+    ).toBeNull()
+    expect(
+      screen.getByRole("button", { name: "Collapse sidebar" }),
+    ).toBeTruthy()
+    expect(mainNavigation().getByRole("link", { name: "Items" })).toBeTruthy()
+  })
+
+  it("shows a parent title tooltip when hovering a collapsed rail icon", async () => {
+    menuQueryState.data = inventoryMenuItems()
+
+    renderSidebar({ initialCollapsed: true })
+
+    const inventoryButton = mainNavigation().getByRole("button", {
+      name: "Inventory",
+    })
+    fireEvent.pointerEnter(inventoryButton, { pointerType: "mouse" })
+    fireEvent.mouseEnter(inventoryButton)
+
+    const tooltip = await screen.findByRole("tooltip")
+    expect(tooltip.textContent).toBe("Inventory")
+  })
+
+  it("keeps the full navigation visible in the mobile drawer while collapsed", () => {
+    menuQueryState.data = inventoryMenuItems()
+
+    renderSidebar({ initialCollapsed: true, open: true })
+
+    expect(
+      screen.queryByRole("button", { name: "Expand sidebar" }),
+    ).toBeNull()
+    expect(mainNavigation().getByText("Inventory")).toBeTruthy()
+    expect(
+      mainNavigation().getByRole("link", { name: "Dashboard" }),
+    ).toBeTruthy()
+    expect(screen.getByText("Central Warehouse Inventory")).toBeTruthy()
   })
 
   it("respects sort order for top-level menus", () => {

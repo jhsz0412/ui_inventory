@@ -5,12 +5,22 @@ import AppSidebar from "@/components/layout/AppSidebar";
 
 export default function AppLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <AppSidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+      <AppSidebar
+        open={sidebarOpen}
+        collapsed={sidebarCollapsed}
+        onClose={() => setSidebarOpen(false)}
+        onToggleCollapsed={() => setSidebarCollapsed((collapsed) => !collapsed)}
+      />
 
-      <div className="min-h-screen lg:pl-64">
+      <div
+        className={`min-h-screen transition-[padding-left] duration-200 ${
+          sidebarCollapsed ? "lg:pl-20" : "lg:pl-64"
+        }`}
+      >
         <AppHeader onMenuClick={() => setSidebarOpen(true)} />
 
         <main className="mx-auto max-w-[1600px] p-4 sm:p-7 lg:p-9">

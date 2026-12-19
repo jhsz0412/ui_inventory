@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { ChevronDown, X } from "lucide-react";
+import { Tooltip } from "@base-ui/react/tooltip";
+import { ChevronDown, Menu, X } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 
 import { useMenuItems } from "@/features/menu/hooks/use-menu-items";
@@ -14,7 +15,9 @@ import { ApiError } from "@/services/api-error";
 
 type AppSidebarProps = {
   open: boolean;
+  collapsed: boolean;
   onClose: () => void;
+  onToggleCollapsed: () => void;
 };
 
 function isRouteActive(route: string | null, pathname: string): boolean {
@@ -52,7 +55,27 @@ function getMenuErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "Unable to load menu items.";
 }
 
-export default function AppSidebar({ open, onClose }: AppSidebarProps) {
+function CollapsedMenuTooltip({ label }: { label: string }) {
+  return (
+    <Tooltip.Portal>
+      <Tooltip.Positioner side="right" sideOffset={10} className="z-[60]">
+        <Tooltip.Popup
+          role="tooltip"
+          className="rounded-md border border-border bg-card px-2.5 py-1.5 text-xs font-medium whitespace-nowrap text-foreground shadow-md"
+        >
+          {label}
+        </Tooltip.Popup>
+      </Tooltip.Positioner>
+    </Tooltip.Portal>
+  );
+}
+
+export default function AppSidebar({
+  open,
+  collapsed,
+  onClose,
+  onToggleCollapsed,
+}: AppSidebarProps) {
   const { pathname } = useLocation();
 
   const {
@@ -66,6 +89,7 @@ export default function AppSidebar({ open, onClose }: AppSidebarProps) {
   const menuTree = useMemo(() => buildMenuTree(items), [items]);
 
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
+  const isCollapsed = collapsed && !open;
 
   function toggleExpanded(id: string) {
     setExpandedIds((previous) => {
@@ -81,9 +105,66 @@ export default function AppSidebar({ open, onClose }: AppSidebarProps) {
     });
   }
 
+  function handleCollapsedParentClick(item: MenuItemNode) {
+    setExpandedIds((previous) => {
+      const next = new Set(previous);
+      next.add(item.id);
+      return next;
+    });
+    onToggleCollapsed();
+  }
+
   function isBranchActive(node: MenuItemNode): boolean {
     return (
       isRouteActive(node.route, pathname) || node.children.some(isBranchActive)
+    );
+  }
+
+  const collapsedItemClassName = (active: boolean) =>
+    `flex size-12 items-center justify-center rounded-lg transition-colors ${
+      active
+        ? "bg-primary text-primary-foreground"
+        : "text-muted-foreground hover:bg-muted hover:text-foreground"
+    }`;
+
+  function renderCollapsedMenuItem(item: MenuItemNode): ReactNode {
+    const Icon = resolveMenuIcon(item.icon);
+    const branchActive = isBranchActive(item);
+
+    if (item.route) {
+      return (
+        <Tooltip.Root key={item.id}>
+          <Tooltip.Trigger
+            render={
+              <NavLink
+                to={item.route}
+                end={item.route === "/"}
+                onClick={onClose}
+                aria-label={item.label}
+                className={({ isActive }) =>
+                  collapsedItemClassName(branchActive || isActive)
+                }
+              />
+            }
+          >
+            <Icon size={20} strokeWidth={1.8} aria-hidden="true" />
+          </Tooltip.Trigger>
+          <CollapsedMenuTooltip label={item.label} />
+        </Tooltip.Root>
+      );
+    }
+
+    return (
+      <Tooltip.Root key={item.id}>
+        <Tooltip.Trigger
+          onClick={() => handleCollapsedParentClick(item)}
+          aria-label={item.label}
+          className={collapsedItemClassName(branchActive)}
+        >
+          <Icon size={20} strokeWidth={1.8} aria-hidden="true" />
+        </Tooltip.Trigger>
+        <CollapsedMenuTooltip label={item.label} />
+      </Tooltip.Root>
     );
   }
 
@@ -185,52 +266,108 @@ export default function AppSidebar({ open, onClose }: AppSidebarProps) {
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-border bg-card transition-transform duration-200 lg:translate-x-0 ${
-          open ? "translate-x-0" : "-translate-x-full"
-        }`}
+        id="app-sidebar"
+        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-border bg-card transition-[width,transform] duration-200 lg:translate-x-0 ${
+          isCollapsed ? "lg:w-20" : ""
+        } ${open ? "translate-x-0" : "-translate-x-full"}`}
       >
-        <div className="flex h-19 items-center justify-between border-b border-border px-5">
-          <NavLink to="/" onClick={onClose} className="flex items-center gap-3">
+        <div
+          className={`flex h-19 shrink-0 items-center border-b border-border ${
+            isCollapsed
+              ? "flex-col justify-center gap-1 px-2"
+              : "justify-between gap-2 px-4"
+          }`}
+        >
+          <NavLink
+            to="/"
+            onClick={onClose}
+            aria-label="GSD Inventory Management System home"
+            className={`flex min-w-0 items-center ${
+              isCollapsed ? "justify-center" : "gap-3"
+            }`}
+          >
             <img
               src="/gsd-img.png"
               alt="GSD Inventory Management System logo"
               className="size-10 shrink-0 rounded-full object-cover"
             />
 
-            <span>
-              <span className="block text-sm font-bold tracking-tight">
-                GSD
+            {!isCollapsed && (
+              <span className="min-w-0">
+                <span className="block text-sm font-bold tracking-tight">
+                  GSD
+                </span>
+                <span className="block truncate text-xs text-muted-foreground">
+                  Central Warehouse Inventory
+                </span>
               </span>
-              <span className="block text-xs text-muted-foreground">
-                Central Warehouse Inventory
-              </span>
-            </span>
+            )}
           </NavLink>
 
-          <button
-            type="button"
-            aria-label="Close navigation"
-            onClick={onClose}
-            className="rounded-lg p-2 text-muted-foreground hover:bg-muted lg:hidden"
-          >
-            <X size={18} />
-          </button>
+          {isCollapsed ? (
+            <button
+              type="button"
+              aria-label="Expand sidebar"
+              aria-controls="app-sidebar"
+              aria-expanded={false}
+              onClick={onToggleCollapsed}
+              className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+              <Menu size={16} aria-hidden="true" />
+            </button>
+          ) : (
+            <div className="flex shrink-0 items-center gap-1">
+              <button
+                type="button"
+                aria-label="Collapse sidebar"
+                aria-controls="app-sidebar"
+                aria-expanded={true}
+                onClick={onToggleCollapsed}
+                className="hidden rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground lg:inline-flex"
+              >
+                <Menu size={18} aria-hidden="true" />
+              </button>
+
+              <button
+                type="button"
+                aria-label="Close navigation"
+                onClick={onClose}
+                className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground lg:hidden"
+              >
+                <X size={18} aria-hidden="true" />
+              </button>
+            </div>
+          )}
         </div>
 
         <nav
           aria-label="Main navigation"
-          className="flex-1 space-y-1 overflow-y-auto px-3 py-6"
+          className={`flex-1 overflow-y-auto py-6 ${
+            isCollapsed ? "px-2" : "px-3"
+          }`}
         >
           {isPending && (
-            <p className="px-3 py-2 text-sm text-muted-foreground">
-              Loading menu...
+            <p
+              className={
+                isCollapsed
+                  ? "px-2 py-2 text-center text-sm text-muted-foreground"
+                  : "px-3 py-2 text-sm text-muted-foreground"
+              }
+            >
+              {isCollapsed ? "..." : "Loading menu..."}
             </p>
           )}
 
           {isError && (
-            <div className="space-y-2 px-3 py-2">
+            <div
+              className={
+                isCollapsed
+                  ? "space-y-2 px-2 py-2 text-center"
+                  : "space-y-2 px-3 py-2"
+              }
+            >
               <p role="alert" className="text-sm text-destructive">
-                {getMenuErrorMessage(error)}
+                {isCollapsed ? "!" : getMenuErrorMessage(error)}
               </p>
 
               <button
@@ -244,21 +381,43 @@ export default function AppSidebar({ open, onClose }: AppSidebarProps) {
           )}
 
           {!isPending && !isError && menuTree.length === 0 && (
-            <p className="px-3 py-2 text-sm text-muted-foreground">
-              No active menu items are available.
+            <p
+              className={
+                isCollapsed
+                  ? "px-2 py-2 text-center text-sm text-muted-foreground"
+                  : "px-3 py-2 text-sm text-muted-foreground"
+              }
+            >
+              {isCollapsed
+                ? "No menus"
+                : "No active menu items are available."}
             </p>
           )}
 
           {!isPending && !isError && menuTree.length > 0 && (
-            <div className="space-y-1">
-              {menuTree.map((item) => renderMenuItem(item))}
-            </div>
+            <Tooltip.Provider delay={0}>
+              <div
+                className={
+                  isCollapsed
+                    ? "flex flex-col items-center gap-2"
+                    : "space-y-1"
+                }
+              >
+                {menuTree.map((item) =>
+                  isCollapsed
+                    ? renderCollapsedMenuItem(item)
+                    : renderMenuItem(item),
+                )}
+              </div>
+            </Tooltip.Provider>
           )}
         </nav>
 
-        <div className="border-t border-border px-5 py-4">
-          <p className="text-xs text-muted-foreground">Inventory workspace</p>
-        </div>
+        {!isCollapsed && (
+          <div className="border-t border-border px-5 py-4">
+            <p className="text-xs text-muted-foreground">Inventory workspace</p>
+          </div>
+        )}
       </aside>
     </>
   );
