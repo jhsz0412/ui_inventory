@@ -31,7 +31,7 @@ export default function ReceivingExceptionsPage() {
   if (query.isPending || (query.isFetching && query.isStale && query.isFetchedAfterMount === false))
     return <p role="status">Loading receiving workspace…</p>;
   if (query.error instanceof ApiError && query.error.status === 403)
-    return <ForbiddenState description="Receiving & Exceptions requires Processing Department or authorized global access." />;
+    return <ForbiddenState description="Receiving & Exceptions is for the Processing Department and system administrators with receiving workspace access." />;
   if (query.isError)
     return (
       <div className="space-y-3">

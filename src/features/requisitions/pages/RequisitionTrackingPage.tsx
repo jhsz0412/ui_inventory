@@ -18,8 +18,7 @@ export default function RequisitionTrackingPage() {
   const pages = Math.max(1, Math.ceil((data?.totalCount ?? 0) / filters.pageSize));
   return <section className="space-y-6">
     <header className="flex flex-wrap items-center justify-between gap-4">
-      <div><h1 className="text-2xl font-semibold">Requisition Tracking</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Read-only progress for requisitions in your authorized scope.</p></div>
+      <h1 className="text-2xl font-semibold">Requisition Tracking</h1>
       <div className="flex flex-wrap items-center gap-4 text-sm">
         <Button variant="outline" disabled={query.isFetching} onClick={() => void query.refetch()}>{query.isFetching ? "Refreshing..." : "Refresh"}</Button>
       </div>

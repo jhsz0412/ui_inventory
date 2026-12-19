@@ -27,7 +27,7 @@ export default function DeliveriesPage() {
 
   if (access.isFetching || access.isPending) return <p role="status">Checking delivery access…</p>;
   if (access.error instanceof ApiError && access.error.status === 403) {
-    return <ForbiddenState description="Delivery Dispatch is available to the designated Processing Department and users with authorized global access." />;
+    return <ForbiddenState description="Delivery Dispatch is for the Processing Department and system administrators with delivery access." />;
   }
   if (access.isError) {
     return (

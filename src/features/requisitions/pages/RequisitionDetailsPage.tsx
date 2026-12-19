@@ -16,7 +16,6 @@ import AddRequisitionItemDialog from "@/features/requisitions/components/AddRequ
 import EditRequisitionItemDialog from "@/features/requisitions/components/EditRequisitionItemDialog";
 import RequisitionActionDialog from "@/features/requisitions/components/RequisitionActionDialog";
 import RequisitionApprovalProgress from "@/features/requisitions/components/RequisitionApprovalProgress";
-import RequisitionIssuancesPanel from "@/features/requisitions/components/RequisitionIssuancesPanel";
 import RequisitionStatusBadge from "@/features/requisitions/components/RequisitionStatusBadge";
 import {
   cancelRequisition,
@@ -25,7 +24,6 @@ import {
 } from "@/features/requisitions/api/requisition-api";
 import { useRequisition } from "@/features/requisitions/hooks/use-requisitions";
 import { REQUISITION_PERMISSIONS } from "@/features/requisitions/permissions";
-import { FULFILLMENT_PERMISSIONS } from "@/features/fulfillment/permissions";
 import type { RequisitionItem } from "@/features/requisitions/types/requisition";
 import { usePermissions } from "@/features/auth/hooks/use-permissions";
 import {
@@ -199,16 +197,14 @@ export default function RequisitionDetailsPage() {
             </Button>
           )}
 
-          {hasPermission(FULFILLMENT_PERMISSIONS.read) &&
-            ["Approved", "FulfillmentInProgress", "Fulfilled"].includes(
-              requisition.status,
-            ) && (
+          {hasPermission(REQUISITION_PERMISSIONS.read) &&
+            ["Approved", "FulfillmentInProgress", "Fulfilled"].includes(requisition.status) && (
               <Link
-                to={`/requisitions/${requisition.id}/fulfillment`}
+                to={`/requisitions/tracking/${requisition.id}`}
                 className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-background px-4 text-sm font-medium transition-colors hover:bg-muted"
               >
                 <ClipboardList className="size-4" aria-hidden="true" />
-                Fulfillment progress
+                Track requisition
               </Link>
             )}
 
@@ -421,8 +417,6 @@ export default function RequisitionDetailsPage() {
           </div>
         )}
       </div>
-
-      <RequisitionIssuancesPanel requisition={requisition} />
 
       <RequisitionApprovalProgress requisition={requisition} />
 

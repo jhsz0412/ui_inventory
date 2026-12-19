@@ -222,11 +222,8 @@ export default function AppRouter() {
               <Route path="requisitions/tracking/:requisitionId" element={<RequisitionTrackingDetailsPage />} />
               <Route path="requisitions/history" element={<RequisitionHistoryPage />} />
               <Route path="requisitions/history/:requisitionId" element={<RequisitionHistoryPage />} />
+              <Route path="requisitions/:requisitionId" element={<RequisitionDetailsPage />} />
             </Route>
-            <Route
-              path="requisitions/:requisitionId"
-              element={<RequisitionDetailsPage />}
-            />
 
             <Route
               path="approvals/workflows"

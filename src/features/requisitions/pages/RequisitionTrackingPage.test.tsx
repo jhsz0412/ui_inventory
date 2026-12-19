@@ -15,6 +15,9 @@ vi.mock("@/features/requisitions/hooks/use-requisition-tracking", () => ({
   useRequisitionTracking: (filters: TrackingFilters) => { state.filters = filters; return state.list; },
   useRequisitionTrackingDetail: (id: string | undefined) => { state.detailId = id; return state.detail; },
 }));
+vi.mock("@/features/requisitions/components/RequisitionDeliveryReceipts", () => ({
+  default: ({ requisitionId }: { requisitionId: string }) => <p>Deliveries for {requisitionId}</p>,
+}));
 
 function row(): RequisitionTrackingItem {
   return {
@@ -114,8 +117,9 @@ describe("read-only requisition tracking", () => {
     const milestones = within(screen.getByRole("list")).getAllByRole("listitem");
     expect(milestones[0].textContent).toContain("Created");
     expect(milestones[1].textContent).toContain("Received");
-    expect(screen.getByText("Lifecycle: Exception")).toBeTruthy();
-    expect(screen.getByText(/Final approval:/)).toBeTruthy();
+    expect(screen.getByText("Exception")).toBeTruthy();
+    expect(screen.getByText("Approval: Approved")).toBeTruthy();
+    expect(screen.getByText("Deliveries for req-1")).toBeTruthy();
     expectNoOperations();
   });
 

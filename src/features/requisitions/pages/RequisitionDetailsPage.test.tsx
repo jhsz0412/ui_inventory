@@ -98,8 +98,7 @@ vi.mock("@/features/approvals/hooks/use-approvals", () => ({
   }),
 }));
 
-// The panel and the approval panel have their own tests; this file focuses on
-// the page-level action and permission guards.
+// Keep the legacy panel detectable if it is added back to the requisition page.
 vi.mock(
   "@/features/requisitions/components/RequisitionIssuancesPanel",
   () => ({ default: () => <div>Issuances panel</div> }),
@@ -132,6 +131,18 @@ beforeEach(() => {
 });
 
 describe("RequisitionDetailsPage PPMP integration", () => {
+  it("links approved requisitions to tracking without showing the warehouse panel", () => {
+    permissionState.permissions = new Set(["requisitions.read", "fulfillment.read", "requisitions.issue"]);
+    requisitionState.requisition = { ...requisitionState.requisition, status: "Approved" };
+
+    renderPage();
+
+    expect(screen.getByRole("link", { name: "Track requisition" }).getAttribute("href"))
+      .toBe(`/requisitions/tracking/${requisitionState.requisition.id}`);
+    expect(screen.queryByText("Issuances panel")).toBeNull();
+    expect(screen.queryByRole("link", { name: "Fulfillment progress" })).toBeNull();
+  });
+
   it("renders department, fiscal year, and item data returned by the backend", () => {
     permissionState.permissions = new Set(["requisitions.read"]);
 
