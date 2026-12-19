@@ -9,24 +9,22 @@ import "./requisition-slip.css";
 
 const dateFormat = new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", dateStyle: "medium" });
 
-function Signatures({ columns }: { columns: (SlipSigner | null)[][] }) {
+function Signatures({ signers }: { signers: (SlipSigner | null)[] }) {
   return <table className="ris-signatures">
     <thead><tr><th aria-label="Signatory details" />{["Requested by", "Approved by", "Issued by", "Received by"].map(label =>
       <th key={label} scope="col">{label}:</th>)}</tr></thead>
     <tbody>{(["Signature", "Printed Name", "Designation", "Date"] as const).map(field =>
-      <tr key={field}><th scope="row">{field}</th>{columns.map((people, col) =>
-        <td key={col}>{people.map((person, index) => {
-          if (!person) return null;
+      <tr key={field}><th scope="row">{field}</th>{signers.map((person, col) => {
           let value;
-          if (field === "Signature") value = person.signature && <img alt={`Signature of ${person.name ?? "signatory"}`} src={person.signature} />;
-          if (field === "Printed Name") value = person.name;
-          if (field === "Designation") value = person.designation;
-          if (field === "Date" && person.date) {
+          if (field === "Signature") value = person?.signature && <img alt={`Signature of ${person.name ?? "signatory"}`} src={person.signature} />;
+          if (field === "Printed Name") value = person?.name;
+          if (field === "Designation") value = person?.designation;
+          if (field === "Date" && person?.date) {
             const utc = /(?:Z|[+-]\d{2}:\d{2})$/i.test(person.date) ? person.date : person.date + "Z";
             value = dateFormat.format(new Date(utc));
           }
-          return <div key={index}>{value}</div>;
-        })}</td>)}</tr>)}</tbody>
+          return <td key={col}>{value}</td>;
+        })}</tr>)}</tbody>
   </table>;
 }
 
@@ -75,7 +73,8 @@ export default function RequisitionSlipPage() {
           <td>{item.available === true && "✓"}</td><td>{item.available === false && "✓"}</td><td>{formatQuantity(item.issued)}</td>
           <td>{formatQuantity(item.balance)}</td><td>{item.remarks}</td></tr>)}</tbody></table>
       <div className="ris-purpose"><strong>Purpose:</strong> {slip.purpose}</div>
-      <Signatures columns={[[slip.requestedBy], [slip.approvedBy], [slip.issuedBy], slip.receivedBy]} />
+      {/* The API orders receipt signers oldest first. The RIS has one receiver column. */}
+      <Signatures signers={[slip.requestedBy, slip.approvedBy, slip.issuedBy, slip.receivedBy.at(-1) ?? null]} />
     </article>}
   </main>;
 }

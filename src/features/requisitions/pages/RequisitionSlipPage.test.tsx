@@ -30,3 +30,30 @@ it("prints the selected slip and keeps empty signatories blank", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Print slip" }));
   await waitFor(() => expect(print).toHaveBeenCalledOnce());
 });
+
+it.each(["Jane Aquino", "A different receiver"])(
+  "prints one receiver with the latest receipt even when the earlier receiver was %s",
+  async (earlierReceiver) => {
+    vi.mocked(getRequisitionSlip).mockResolvedValue({
+      requisitionNumber: "CS-26-12-001", office: "Quezon City University", purpose: "Office supplies",
+      items: [], requestedBy: null, approvedBy: null, issuedBy: null,
+      receivedBy: [
+        { name: earlierReceiver, designation: "Earlier designation", date: "2026-12-18T08:00:00Z", signature: "/earlier.png" },
+        { name: "Jane Aquino", designation: "Receiving Officer", date: "2026-12-19T14:45:00Z", signature: "/latest.png" },
+      ],
+    });
+    render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={["/requisitions/r22/slip"]}>
+      <Routes><Route path="/requisitions/:requisitionId/slip" element={<RequisitionSlipPage />} /></Routes>
+    </MemoryRouter></QueryClientProvider>);
+
+    await screen.findByRole("columnheader", { name: "Received by:" });
+    const receiverCell = (field: string) =>
+      within(screen.getByRole("rowheader", { name: field }).closest("tr")!).getAllByRole("cell")[3];
+    const signature = within(receiverCell("Signature")).getAllByRole("img");
+    expect(signature).toHaveLength(1);
+    expect(signature[0].getAttribute("src")).toBe("/latest.png");
+    expect(receiverCell("Printed Name").textContent).toBe("Jane Aquino");
+    expect(receiverCell("Designation").textContent).toBe("Receiving Officer");
+    expect(receiverCell("Date").textContent).toMatch(/^Dec 19, 2026$/);
+  },
+);
