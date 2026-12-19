@@ -18,7 +18,7 @@ import {
   createApprovalWorkflow,
   updateApprovalWorkflow,
 } from "@/features/approvals/api/approval-api";
-import { approvalWorkflowsQueryKey } from "@/features/approvals/hooks/use-approvals";
+import { approvalWorkflowsQueryKey, useApprovalWorkflowApprovers } from "@/features/approvals/hooks/use-approvals";
 import {
   approvalWorkflowSchema,
   type ApprovalWorkflowFormValues,
@@ -26,22 +26,21 @@ import {
 import type {
   ApprovalType,
   ApprovalWorkflow,
+  ApprovalWorkflowDepartmentOption,
 } from "@/features/approvals/types/approval";
 import {
   APPROVAL_TYPE_OPTIONS,
   getApprovalsErrorMessage,
   getApprovalTypeLabel,
   getApprovalTypePluralNoun,
-  getEmployeeOptionLabel,
 } from "@/features/approvals/utils/approval-utils";
-import { useDepartments } from "@/features/organization/departments/hooks/use-departments";
-import { useEmployees } from "@/features/organization/employees/hooks/use-employees";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 type WorkflowFormProps = {
+  departments: ApprovalWorkflowDepartmentOption[];
   workflow?: ApprovalWorkflow;
   defaultDepartmentId?: string;
   /** Approval type preselected when the page is filtered to one process. */
@@ -64,6 +63,7 @@ function FieldError({ message }: { message?: string }) {
 }
 
 export default function WorkflowForm({
+  departments,
   workflow,
   defaultDepartmentId,
   defaultApprovalType,
@@ -72,8 +72,7 @@ export default function WorkflowForm({
 }: WorkflowFormProps) {
   const queryClient = useQueryClient();
   const isEditing = Boolean(workflow);
-  const departmentsQuery = useDepartments();
-  const employeesQuery = useEmployees();
+  const employeesQuery = useApprovalWorkflowApprovers();
 
   // Approval type is immutable after creation, so the select only renders as
   // an editable control while creating a workflow.
@@ -116,21 +115,12 @@ export default function WorkflowForm({
   const watchedSteps = useWatch({ control, name: "steps" });
   const steps = watchedSteps ?? [];
   const selectedEmployeeIds = steps.map((step) => step.approverEmployeeId);
-  const departments = (departmentsQuery.data ?? []).filter(
+  const departmentOptions = departments.filter(
     (department) =>
-      department.isActive || department.id === workflow?.departmentId,
+      (department.isActive && department.canManage) || department.id === workflow?.departmentId,
   );
 
-  const employeeOptions = (employeesQuery.data ?? [])
-    .filter(
-      (employee) =>
-        employee.isActive || selectedEmployeeIds.includes(employee.id),
-    )
-    .sort(
-      (left, right) =>
-        left.lastName.localeCompare(right.lastName) ||
-        left.firstName.localeCompare(right.firstName),
-    );
+  const employeeOptions = employeesQuery.data ?? [];
 
   const saveMutation = useMutation({
     mutationFn: (values: ApprovalWorkflowFormValues) => {
@@ -231,12 +221,12 @@ export default function WorkflowForm({
             aria-required="true"
             aria-invalid={Boolean(errors.departmentId)}
             className={selectClassName}
-            disabled={isEditing || departmentsQuery.isPending}
+            disabled={isEditing || isBusy}
           >
             <option value="">Select an active department</option>
-            {departments.map((department) => (
+            {departmentOptions.map((department) => (
               <option key={department.id} value={department.id}>
-                {department.code} — {department.name}
+                {department.code ? `${department.code} — ` : ""}{department.name}
               </option>
             ))}
           </select>
@@ -357,6 +347,13 @@ export default function WorkflowForm({
                       }
                     >
                       <option value="">Select an employee</option>
+                      {selectedEmployeeIds[index] &&
+                        !employeeOptions.some(employee => employee.id === selectedEmployeeIds[index]) && (
+                          <option value={selectedEmployeeIds[index]} disabled>
+                            {workflow?.steps.find(step => step.approverEmployeeId === selectedEmployeeIds[index])
+                              ?.approverEmployeeName ?? "Previously assigned approver"}
+                          </option>
+                        )}
                       {employeeOptions.map((employee) => (
                         <option
                           key={employee.id}
@@ -367,8 +364,7 @@ export default function WorkflowForm({
                               selectedId === employee.id,
                           )}
                         >
-                          {getEmployeeOptionLabel(employee)}
-                          {!employee.isActive ? " (Inactive)" : ""}
+                          {employee.name} ({employee.employeeNumber})
                         </option>
                       ))}
                     </select>
@@ -450,8 +446,7 @@ export default function WorkflowForm({
           disabled={
             isBusy ||
             employeesQuery.isPending ||
-            employeesQuery.isError ||
-            departmentsQuery.isError
+            employeesQuery.isError
           }
           className="h-10 px-4"
         >

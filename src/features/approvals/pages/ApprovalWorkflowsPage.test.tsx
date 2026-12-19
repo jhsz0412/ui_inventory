@@ -1,0 +1,62 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { beforeEach, expect, it, vi } from "vitest";
+import ApprovalWorkflowsPage from "./ApprovalWorkflowsPage";
+
+const api = vi.hoisted(() => ({
+  getApprovalWorkflowDepartments: vi.fn(),
+  getApprovalWorkflowApprovers: vi.fn(),
+  getApprovalWorkflowsByDepartment: vi.fn(),
+  createApprovalWorkflow: vi.fn(),
+}));
+vi.mock("@/features/approvals/api/approval-api", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/features/approvals/api/approval-api")>(),
+  ...api,
+}));
+vi.mock("@/features/auth/hooks/use-auth", () => ({ useAuth: () => ({ user: { id: "workflow-manager" } }) }));
+vi.mock("@/features/auth/hooks/use-permissions", () => ({
+  usePermissions: () => ({ hasPermission: (permission: string) => permission.startsWith("approvals.workflows.") }),
+}));
+
+const finance = { id: "finance", name: "Finance", code: "FIN", isActive: true, canManage: true };
+const engineering = { id: "engineering", name: "Engineering", code: "ENG", isActive: true, canManage: true };
+
+function renderPage() {
+  render(<QueryClientProvider client={new QueryClient()}><ApprovalWorkflowsPage /></QueryClientProvider>);
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  api.getApprovalWorkflowsByDepartment.mockResolvedValue([]);
+});
+
+it("creates a workflow for another department using the approval-specific selectors", async () => {
+  api.getApprovalWorkflowDepartments.mockResolvedValue([engineering, finance]);
+  api.getApprovalWorkflowApprovers.mockResolvedValue([{ id: "approver-1", name: "Ana Cruz", employeeNumber: "EMP-01" }]);
+  api.createApprovalWorkflow.mockResolvedValue({ departmentId: finance.id, approvalType: 1 });
+  renderPage();
+
+  fireEvent.click((await screen.findAllByRole("button", { name: "Create workflow" }))[0]);
+  const dialog = await screen.findByRole("dialog");
+  await within(dialog).findByRole("option", { name: "Ana Cruz (EMP-01)" });
+  fireEvent.change(within(dialog).getByLabelText(/^Department/), { target: { value: finance.id } });
+  fireEvent.change(within(dialog).getByLabelText(/^Workflow name/), { target: { value: "Finance approval" } });
+  fireEvent.change(within(dialog).getByLabelText("Approver for step 1"), { target: { value: "approver-1" } });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Create workflow" }));
+
+  await waitFor(() => expect(api.createApprovalWorkflow).toHaveBeenCalledWith({
+    departmentId: finance.id, approvalType: 1, name: "Finance approval",
+    steps: [{ approverEmployeeId: "approver-1", sequenceOrder: 1 }],
+  }));
+  await waitFor(() => expect(api.getApprovalWorkflowsByDepartment).toHaveBeenCalledWith(finance.id, undefined));
+});
+
+it("hides management controls for a department the API marks read-only", async () => {
+  api.getApprovalWorkflowDepartments.mockResolvedValue([engineering, { ...finance, canManage: false }]);
+  renderPage();
+
+  await screen.findByRole("option", { name: /Finance/ });
+  fireEvent.change(screen.getByLabelText("Select department"), { target: { value: finance.id } });
+  await waitFor(() => expect(api.getApprovalWorkflowsByDepartment).toHaveBeenCalledWith(finance.id, undefined));
+  expect(screen.queryByRole("button", { name: "Create workflow" })).toBeNull();
+});

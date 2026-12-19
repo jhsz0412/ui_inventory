@@ -225,10 +225,9 @@ export default function AppRouter() {
               <Route path="requisitions/:requisitionId" element={<RequisitionDetailsPage />} />
             </Route>
 
-            <Route
-              path="approvals/workflows"
-              element={<ApprovalWorkflowsPage />}
-            />
+            <Route element={<PermissionRoute permission="approvals.workflows.read" />}>
+              <Route path="approvals/workflows" element={<ApprovalWorkflowsPage />} />
+            </Route>
             <Route path="approvals/inbox" element={<ApprovalInboxPage />} />
             <Route
               path="approvals/inbox/:requisitionId"

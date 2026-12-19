@@ -5,6 +5,8 @@ import type {
   ApprovalDecisionResponse,
   ApprovalType,
   ApprovalWorkflow,
+  ApprovalWorkflowApproverOption,
+  ApprovalWorkflowDepartmentOption,
   CreateApprovalWorkflowRequest,
   PendingApprovalPage,
   PpmpApproval,
@@ -53,6 +55,14 @@ export function getApprovalWorkflowsByDepartment(
 
 export function getApprovalWorkflow(id: string) {
   return apiRequest<ApprovalWorkflow>(`/api/approvals/workflows/${id}`);
+}
+
+export function getApprovalWorkflowDepartments() {
+  return apiRequest<ApprovalWorkflowDepartmentOption[]>("/api/approvals/workflows/departments");
+}
+
+export function getApprovalWorkflowApprovers() {
+  return apiRequest<ApprovalWorkflowApproverOption[]>("/api/approvals/workflows/approvers");
 }
 
 export function createApprovalWorkflow(

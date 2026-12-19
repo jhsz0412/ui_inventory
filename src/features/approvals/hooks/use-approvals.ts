@@ -3,7 +3,9 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
   getApprovalInbox,
   getApprovalWorkflow,
+  getApprovalWorkflowApprovers,
   getApprovalWorkflowAudit,
+  getApprovalWorkflowDepartments,
   getApprovalWorkflowsByDepartment,
   getPpmpApproval,
   getRequisitionApproval,
@@ -11,6 +13,7 @@ import {
   type ApprovalInboxParams,
 } from "@/features/approvals/api/approval-api";
 import type { ApprovalType } from "@/features/approvals/types/approval";
+import { useAuth } from "@/features/auth/hooks/use-auth";
 
 export const approvalsQueryKey = ["approvals"] as const;
 export const approvalWorkflowsQueryKey = [
@@ -49,6 +52,23 @@ export function useApprovalWorkflowsByDepartment(
       ),
     enabled: Boolean(departmentId) && enabled,
     staleTime: 0,
+  });
+}
+
+export function useApprovalWorkflowDepartments(enabled = true) {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: [...approvalWorkflowsQueryKey, "department-options", user?.id],
+    queryFn: getApprovalWorkflowDepartments,
+    enabled,
+  });
+}
+
+export function useApprovalWorkflowApprovers() {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: [...approvalWorkflowsQueryKey, "approver-options", user?.id],
+    queryFn: getApprovalWorkflowApprovers,
   });
 }
 

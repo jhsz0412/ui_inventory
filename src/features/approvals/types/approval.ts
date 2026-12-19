@@ -15,6 +15,20 @@ export type ApprovalAuditAction = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
  */
 export type ApprovalType = 1 | 2;
 
+export type ApprovalWorkflowDepartmentOption = {
+  id: string;
+  name: string;
+  code: string | null;
+  isActive: boolean;
+  canManage: boolean;
+};
+
+export type ApprovalWorkflowApproverOption = {
+  id: string;
+  name: string;
+  employeeNumber: string;
+};
+
 export type ApprovalWorkflowStep = {
   id: string;
   approverEmployeeId: string;

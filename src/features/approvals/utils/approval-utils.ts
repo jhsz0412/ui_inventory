@@ -1,6 +1,4 @@
 import { ApiError } from "@/services/api-error";
-import type { Employee } from "@/features/organization/employees/types/employee";
-import { getEmployeeListName } from "@/features/organization/employees/utils/employee-utils";
 import type {
   ApprovalAuditAction,
   ApprovalStepStatus,
@@ -115,9 +113,6 @@ export function getApprovalStatusLabel(status: string) {
   }
 }
 
-export function getEmployeeOptionLabel(employee: Employee) {
-  return `${getEmployeeListName(employee)} (${employee.employeeNumber})`;
-}
 
 export function getApprovalsErrorMessage(
   error: unknown,

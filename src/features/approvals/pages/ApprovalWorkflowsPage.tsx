@@ -15,7 +15,7 @@ import {
 import WorkflowDetailsDialog from "@/features/approvals/components/WorkflowDetailsDialog";
 import WorkflowForm from "@/features/approvals/components/WorkflowForm";
 import WorkflowStatusDialog from "@/features/approvals/components/WorkflowStatusDialog";
-import { useApprovalWorkflowsByDepartment } from "@/features/approvals/hooks/use-approvals";
+import { useApprovalWorkflowDepartments, useApprovalWorkflowsByDepartment } from "@/features/approvals/hooks/use-approvals";
 import { APPROVAL_PERMISSIONS } from "@/features/approvals/permissions";
 import type {
   ApprovalType,
@@ -27,8 +27,6 @@ import {
   getApprovalTypeLabel,
 } from "@/features/approvals/utils/approval-utils";
 import { usePermissions } from "@/features/auth/hooks/use-permissions";
-import { useCurrentDepartmentId } from "@/features/auth/hooks/use-current-department";
-import { useDepartments } from "@/features/organization/departments/hooks/use-departments";
 import StatCard from "@/features/organization/shared/components/StatCard";
 import StatusBadge from "@/features/organization/shared/components/StatusBadge";
 import { formatDateTime } from "@/features/organization/shared/utils/date";
@@ -48,7 +46,6 @@ const selectClassName =
 export default function ApprovalWorkflowsPage() {
   const { hasPermission } = usePermissions();
   const canRead = hasPermission(APPROVAL_PERMISSIONS.workflowsRead);
-  const canManage = hasPermission(APPROVAL_PERMISSIONS.workflowsManage);
 
   const [selectedDepartmentId, setSelectedDepartmentId] = useState("");
   const [selectedApprovalType, setSelectedApprovalType] = useState<
@@ -63,22 +60,13 @@ export default function ApprovalWorkflowsPage() {
     useState<ApprovalWorkflow | null>(null);
   const [successMessage, setSuccessMessage] = useState("");
 
-  const departmentsQuery = useDepartments();
-  const departments = useMemo(
-    () =>
-      [...(departmentsQuery.data ?? [])].sort((left, right) =>
-        left.name.localeCompare(right.name),
-      ),
-    [departmentsQuery.data],
-  );
-
-  // Prefer the signed-in employee's department, so workflow management
-  // defaults to the caller's own department (the backend denies cross
-  // department workflow management).
-  const callerDepartmentId = useCurrentDepartmentId();
-
-  const effectiveDepartmentId =
-    selectedDepartmentId || callerDepartmentId || departments[0]?.id || "";
+  const departmentsQuery = useApprovalWorkflowDepartments(canRead);
+  const departments = departmentsQuery.data ?? [];
+  const selectedDepartment = departments.find((department) => department.id === selectedDepartmentId)
+    ?? departments.find((department) => department.isActive && department.canManage)
+    ?? departments[0];
+  const effectiveDepartmentId = selectedDepartment?.id ?? "";
+  const canManage = selectedDepartment?.canManage === true;
 
   const workflowsQuery = useApprovalWorkflowsByDepartment(
     effectiveDepartmentId || null,
@@ -103,9 +91,6 @@ export default function ApprovalWorkflowsPage() {
     return () => window.clearTimeout(timeoutId);
   }, [successMessage]);
 
-  const selectedDepartment = departments.find(
-    (department) => department.id === effectiveDepartmentId,
-  );
   const editWorkflow = workflows.find(
     (workflow) => workflow.id === editWorkflowId,
   );
@@ -118,6 +103,7 @@ export default function ApprovalWorkflowsPage() {
 
   function handleCreateSuccess(workflow: ApprovalWorkflow) {
     setIsCreateOpen(false);
+    setSelectedDepartmentId(workflow.departmentId);
 
     // Creation activates the workflow, so the message says so explicitly.
     setSuccessMessage(
@@ -198,7 +184,7 @@ export default function ApprovalWorkflowsPage() {
             <Button
               type="button"
               onClick={() => setIsCreateOpen(true)}
-              disabled={!effectiveDepartmentId}
+              disabled={!selectedDepartment?.isActive}
               className="h-10 px-4"
             >
               <Plus className="size-4" aria-hidden="true" />
@@ -278,7 +264,7 @@ export default function ApprovalWorkflowsPage() {
                 )}
                 {departments.map((department) => (
                   <option key={department.id} value={department.id}>
-                    {department.code} — {department.name}
+                    {department.code ? `${department.code} — ` : ""}{department.name}
                     {!department.isActive ? " (Inactive)" : ""}
                   </option>
                 ))}
@@ -422,6 +408,7 @@ export default function ApprovalWorkflowsPage() {
               <Button
                 type="button"
                 onClick={() => setIsCreateOpen(true)}
+                disabled={!selectedDepartment?.isActive}
                 className="mt-4 h-10 px-4"
               >
                 <Plus className="size-4" aria-hidden="true" />
@@ -569,6 +556,7 @@ export default function ApprovalWorkflowsPage() {
             </DialogHeader>
 
             <WorkflowForm
+              departments={departments}
               defaultDepartmentId={effectiveDepartmentId}
               defaultApprovalType={
                 selectedApprovalType === "all"
@@ -599,6 +587,7 @@ export default function ApprovalWorkflowsPage() {
             </DialogHeader>
 
             <WorkflowForm
+              departments={departments}
               workflow={editWorkflow}
               onCancel={() => setEditWorkflowId(null)}
               onSuccess={handleEditSuccess}
