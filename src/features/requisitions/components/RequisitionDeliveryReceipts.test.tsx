@@ -52,7 +52,7 @@ it("records the entered quantity and refreshes the delivery when the remaining i
   expect(screen.queryByRole("button", { name: "Confirm receipt" })).toBeNull();
 });
 
-it("lets a department colleague see the delivery without the receipt form", async () => {
+it("shows a read-only delivery when the API marks it unavailable for confirmation", async () => {
   api.getRequisitionDeliveries.mockResolvedValue([{ ...delivery, canConfirm: false }]);
   renderReceipts();
 
