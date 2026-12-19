@@ -1,421 +1,292 @@
-import { useMemo, useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { CircleAlert, LoaderCircle } from "lucide-react";
+import { LoaderCircle } from "lucide-react";
 
-import { addRequisitionItem } from "@/features/requisitions/api/requisition-api";
+import { addRequisitionItems, getRequisition, type AddRequisitionItemRequest } from "@/features/requisitions/api/requisition-api";
 import { requisitionsQueryKey } from "@/features/requisitions/hooks/use-requisitions";
 import type { Requisition } from "@/features/requisitions/types/requisition";
-import {
-  ppmpsQueryKey,
-  usePpmps,
-  usePpmpUtilization,
-} from "@/features/planning/hooks/use-ppmps";
-import {
-  formatAmount,
-  formatQuantity,
-  getUsagePercent,
-} from "@/features/planning/shared/utils/format";
+import { ppmpsQueryKey, usePpmps, usePpmpUtilization } from "@/features/planning/hooks/use-ppmps";
+import { formatAmount, formatQuantity } from "@/features/planning/shared/utils/format";
 import { getApiErrorMessage } from "@/features/planning/shared/utils/errors";
-import { ApiError } from "@/services/api-error";
+import type { PpmpItemUtilization } from "@/features/planning/types/ppmp";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { ApiError } from "@/services/api-error";
 
-type AddRequisitionItemDialogProps = {
+type Props = {
   requisition: Requisition;
   onClose: () => void;
-  onSuccess: () => void;
+  onSuccess: (addedCount: number) => void;
 };
 
-const selectClassName =
-  "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50";
+type ItemDraft = {
+  item: PpmpItemUtilization;
+  quantity: string;
+  notes: string;
+};
 
-function AllocationStat({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="font-medium tabular-nums">{value}</p>
-    </div>
-  );
+const quantityPattern = /^(?:\d{1,14}(?:\.\d{0,4})?|\.\d{1,4})$/;
+
+function isOnRequisition(requisition: Requisition, item: PpmpItemUtilization) {
+  return requisition.items.some((line) =>
+    line.inventoryItemId === item.inventoryItemId || line.ppmpItemId === item.ppmpItemId);
 }
 
-export default function AddRequisitionItemDialog({
-  requisition,
-  onClose,
-  onSuccess,
-}: AddRequisitionItemDialogProps) {
+function defaultDraft(item: PpmpItemUtilization): ItemDraft {
+  return { item, quantity: String(Math.min(1, item.remainingQuantity)), notes: "" };
+}
+
+function matchesSavedLine(request: AddRequisitionItemRequest, requisition: Requisition) {
+  return requisition.items.some((line) =>
+    line.ppmpItemId === request.ppmpItemId && line.inventoryItemId === request.inventoryItemId &&
+    line.quantityRequested === request.quantityRequested && line.notes === request.notes);
+}
+
+export default function AddRequisitionItemDialog({ requisition, onClose, onSuccess }: Props) {
   const queryClient = useQueryClient();
   const approvedPpmpsQuery = usePpmps({
     fiscalYearId: requisition.fiscalYearId,
     departmentId: requisition.departmentId,
     status: "Approved",
   });
-
   const approvedPpmp = approvedPpmpsQuery.data?.[0];
-  const utilizationQuery = usePpmpUtilization(
-    approvedPpmp?.id ?? null,
-    Boolean(approvedPpmp),
-  );
+  const utilizationQuery = usePpmpUtilization(approvedPpmp?.id ?? null, Boolean(approvedPpmp));
 
-  const [selectedPpmpItemId, setSelectedPpmpItemId] = useState("");
-  const [quantity, setQuantity] = useState("1");
-  const [notes, setNotes] = useState("");
-  const [validationError, setValidationError] = useState("");
+  const [search, setSearch] = useState("");
+  const [drafts, setDrafts] = useState<Record<string, ItemDraft>>({});
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [submitError, setSubmitError] = useState("");
+  const selectAllRef = useRef<HTMLInputElement>(null);
 
-  const eligibleItems = useMemo(
-    () =>
-      (utilizationQuery.data?.items ?? []).filter(
-        // Cost is optional: a PPMP item with a zero budget still has
-        // remaining quantity and must stay selectable. The budget
-        // comparison in handleSubmit still guards non-zero costs.
-        (item) => item.remainingQuantity > 0,
-      ),
-    [utilizationQuery.data],
-  );
+  const utilizationItems = utilizationQuery.data?.items ?? [];
+  const currentItems = new Map(utilizationItems.map((item) => [item.ppmpItemId, item]));
+  const selected = Object.values(drafts);
+  const availableItems = [
+    ...utilizationItems.filter((item) => drafts[item.ppmpItemId] ||
+      (item.remainingQuantity > 0 && !isOnRequisition(requisition, item))),
+    ...selected.map(({ item }) => item).filter((item) => !currentItems.has(item.ppmpItemId)),
+  ];
+  const term = search.trim().toLowerCase();
+  const visibleItems = availableItems.filter((item) =>
+    drafts[item.ppmpItemId] || !term || [item.itemCode, item.itemName].some((value) => value?.toLowerCase().includes(term) ?? false));
+  const allVisibleSelected = visibleItems.length > 0 &&
+    visibleItems.every((item) => Boolean(drafts[item.ppmpItemId]));
+  const someVisibleSelected = visibleItems.some((item) => Boolean(drafts[item.ppmpItemId]));
 
-  const selectedItem = eligibleItems.find(
-    (item) => item.ppmpItemId === selectedPpmpItemId,
-  );
-
-  const requestedQuantity = Number(quantity);
-  const requestedBudget =
-    selectedItem && Number.isFinite(requestedQuantity)
-      ? requestedQuantity * selectedItem.estimatedUnitCost
-      : 0;
+  useEffect(() => {
+    if (selectAllRef.current)
+      selectAllRef.current.indeterminate = someVisibleSelected && !allVisibleSelected;
+  }, [someVisibleSelected, allVisibleSelected]);
 
   const addMutation = useMutation({
-    mutationFn: () => {
-      if (!selectedItem) {
-        throw new Error("Select an approved PPMP item.");
+    retry: false,
+    mutationFn: async (requests: AddRequisitionItemRequest[]) => {
+      try {
+        return await addRequisitionItems(requisition.id, { items: requests });
+      } catch (error) {
+        // The server saves the whole batch in one transaction. If the response
+        // was lost after commit, confirm by reading the requisition before
+        // reporting a failure.
+        try {
+          const latest = await getRequisition(requisition.id);
+          if (requests.every((request) => matchesSavedLine(request, latest)))
+            return latest;
+        } catch {
+          // Keep the original error when the requisition cannot be reloaded.
+        }
+        throw error;
       }
-
-      return addRequisitionItem(requisition.id, {
-        ppmpItemId: selectedItem.ppmpItemId,
-        inventoryItemId: selectedItem.inventoryItemId,
-        quantityRequested: requestedQuantity,
-        notes: notes.trim() || null,
-      });
     },
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: requisitionsQueryKey }),
-        // Adding a requisition item reserves PPMP quantity and budget, so
-        // cached utilization and PPMP details are no longer accurate.
-        queryClient.invalidateQueries({ queryKey: ppmpsQueryKey }),
-      ]);
-      onSuccess();
+    onSuccess: async (latest, requests) => {
+      const detailKey = [...requisitionsQueryKey, requisition.id];
+      await queryClient.cancelQueries({ queryKey: detailKey, exact: true });
+      await queryClient.invalidateQueries({ queryKey: requisitionsQueryKey, refetchType: "none" });
+      queryClient.setQueryData(detailKey, latest);
+      await queryClient.invalidateQueries({ queryKey: ppmpsQueryKey });
+      onSuccess(requests.length);
+    },
+    onError: (error) => {
+      setSubmitError(getApiErrorMessage(error, "Could not add the selected items. Nothing was saved."));
     },
   });
-
-  function handleSubmit() {
-    setValidationError("");
-
-    if (!selectedItem) {
-      setValidationError("Select a PPMP item to add to the requisition.");
-      return;
-    }
-
-    if (!Number.isFinite(requestedQuantity) || requestedQuantity <= 0) {
-      setValidationError("Requested quantity must be greater than zero.");
-      return;
-    }
-
-    if (requestedQuantity > selectedItem.remainingQuantity) {
-      setValidationError(
-        `Requested quantity exceeds the remaining PPMP quantity of ${formatQuantity(
-          selectedItem.remainingQuantity,
-        )}.`,
-      );
-      return;
-    }
-
-    if (requestedBudget > selectedItem.remainingBudget) {
-      setValidationError(
-        `Requested budget exceeds the remaining PPMP budget of ${formatAmount(
-          selectedItem.remainingBudget,
-        )}.`,
-      );
-      return;
-    }
-
-    addMutation.mutate();
-  }
-
   const isBusy = addMutation.isPending;
 
+  function clearError(id: string) {
+    setErrors((previous) => Object.fromEntries(Object.entries(previous).filter(([key]) => key !== id)));
+    setSubmitError("");
+  }
+
+  function toggleItem(item: PpmpItemUtilization, checked: boolean) {
+    const id = item.ppmpItemId;
+    setDrafts((previous) => checked
+      ? { ...previous, [id]: defaultDraft(item) }
+      : Object.fromEntries(Object.entries(previous).filter(([key]) => key !== id)));
+    clearError(id);
+  }
+
+  function toggleVisibleItems(checked: boolean) {
+    setDrafts((previous) => {
+      if (!checked) {
+        const visibleSelectedIds = new Set(visibleItems
+          .filter((item) => Boolean(previous[item.ppmpItemId]))
+          .map((item) => item.ppmpItemId));
+        return Object.fromEntries(Object.entries(previous)
+          .filter(([id]) => !visibleSelectedIds.has(id)));
+      }
+
+      const next = { ...previous };
+      for (const item of visibleItems) {
+        if (!next[item.ppmpItemId])
+          next[item.ppmpItemId] = defaultDraft(item);
+      }
+      return next;
+    });
+    setErrors({});
+    setSubmitError("");
+  }
+
+  function editDraft(id: string, field: "quantity" | "notes", value: string) {
+    setDrafts((previous) => ({ ...previous, [id]: { ...previous[id], [field]: value } }));
+    clearError(id);
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (isBusy || selected.length === 0) return;
+
+    const problems: Record<string, string> = {};
+    const requests: AddRequisitionItemRequest[] = [];
+    const inventoryIds = new Set<string>();
+    for (const draft of selected) {
+      const id = draft.item.ppmpItemId;
+      const item = currentItems.get(id);
+      const quantity = Number(draft.quantity);
+      if (isOnRequisition(requisition, draft.item)) {
+        problems[id] = "This item is already on the requisition. Edit the existing line to change its quantity.";
+      } else if (!item || item.remainingQuantity <= 0) {
+        problems[id] = "This item has no remaining allocation. Uncheck it to continue.";
+      } else if (!quantityPattern.test(draft.quantity.trim()) || !Number.isFinite(quantity) || quantity <= 0) {
+        problems[id] = "Enter a quantity greater than zero with up to four decimal places.";
+      } else if (quantity > item.remainingQuantity) {
+        problems[id] = `Only ${formatQuantity(item.remainingQuantity)} remains in the PPMP.`;
+      } else if (Math.round(quantity * item.estimatedUnitCost * 10_000) / 10_000 > item.remainingBudget) {
+        problems[id] = `Only ${formatAmount(item.remainingBudget)} remains in the PPMP budget.`;
+      } else if (inventoryIds.has(item.inventoryItemId)) {
+        problems[id] = "Select only one PPMP line for this inventory item.";
+      } else {
+        inventoryIds.add(item.inventoryItemId);
+        requests.push({
+          ppmpItemId: id,
+          inventoryItemId: item.inventoryItemId,
+          quantityRequested: quantity,
+          notes: draft.notes.trim() || null,
+        });
+      }
+    }
+
+    setErrors(problems);
+    setSubmitError("");
+    if (Object.keys(problems).length === 0) addMutation.mutate(requests);
+  }
+
   return (
-    <Dialog
-      open
-      disablePointerDismissal={isBusy}
-      onOpenChange={(open) => {
-        if (!open && !isBusy) {
-          onClose();
-        }
-      }}
-    >
+    <Dialog open disablePointerDismissal={isBusy} onOpenChange={(open) => { if (!open && !isBusy) onClose(); }}>
       <DialogContent className="max-w-3xl" showCloseButton={!isBusy}>
         <DialogHeader>
-          <DialogTitle>Add requisition item</DialogTitle>
-          <DialogDescription>
-            Items must come from the department's approved PPMP for this fiscal
-            year. The backend enforces quantity and budget allocation.
-          </DialogDescription>
+          <DialogTitle>Add requisition items</DialogTitle>
+          <DialogDescription>Select items from the approved PPMP and enter the quantity for each. All selected items are saved together.</DialogDescription>
         </DialogHeader>
 
-        {approvedPpmpsQuery.isPending ? (
-          <div
-            role="status"
-            className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground"
-          >
-            <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-            Looking up the approved PPMP...
-          </div>
-        ) : approvedPpmpsQuery.isError ? (
-          <div
-            role="alert"
-            className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
-          >
-            {getApiErrorMessage(
-              approvedPpmpsQuery.error,
-              "Unable to load the department's approved PPMP.",
-            )}
-          </div>
+        {approvedPpmpsQuery.isPending || (approvedPpmp && utilizationQuery.isPending) ? (
+          <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+            <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> Loading approved PPMP items…
+          </p>
+        ) : (approvedPpmpsQuery.isError && !approvedPpmpsQuery.data) ||
+            (approvedPpmp && utilizationQuery.isError && !utilizationQuery.data) ? (
+          <p role="alert" className="text-sm text-destructive">
+            {utilizationQuery.error instanceof ApiError && utilizationQuery.error.status === 403
+              ? "Viewing PPMP allocations requires the planning.ppmp.utilization.read permission."
+              : getApiErrorMessage(approvedPpmpsQuery.error ?? utilizationQuery.error, "Unable to load approved PPMP items.")}
+          </p>
         ) : !approvedPpmp ? (
-          <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-800 dark:text-amber-300">
-            <p className="font-medium">No approved PPMP is available</p>
-            <p className="mt-1">
-              This department does not have an approved PPMP for the
-              requisition's fiscal year. Requisition items cannot be added
-              without an approved PPMP.
-            </p>
-          </div>
-        ) : utilizationQuery.isPending ? (
-          <div
-            role="status"
-            className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground"
-          >
-            <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-            Loading PPMP item allocations...
-          </div>
-        ) : utilizationQuery.isError ? (
-          <div
-            role="alert"
-            className="space-y-2 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
-          >
-            <p>
-              {getApiErrorMessage(
-                utilizationQuery.error,
-                "Unable to load PPMP item allocations.",
-              )}
-            </p>
-            {utilizationQuery.error instanceof ApiError &&
-              utilizationQuery.error.status === 403 && (
-                <p>
-                  Viewing PPMP allocations requires the
-                  planning.ppmp.utilization.read permission.
-                </p>
-              )}
-          </div>
-        ) : eligibleItems.length === 0 ? (
-          <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-800 dark:text-amber-300">
-            <p className="font-medium">No PPMP items have remaining allocation</p>
-            <p className="mt-1">
-              Every approved PPMP item for {approvedPpmp.code} is fully
-              committed by existing requisitions.
-            </p>
-          </div>
+          <p className="text-sm text-muted-foreground">No approved PPMP is available for this department and fiscal year.</p>
+        ) : availableItems.length === 0 ? (
+          <p className="text-sm text-muted-foreground">There are no additional items with remaining allocation in {approvedPpmp.code}.</p>
         ) : (
-          <div className="space-y-5">
-            <p className="rounded-md border border-border bg-muted/40 p-3 text-sm">
-              Approved PPMP:{" "}
-              <span className="font-medium">{approvedPpmp.code}</span>
-            </p>
-
-            <div className="space-y-2">
-              <Label htmlFor="requisition-ppmp-item">
-                PPMP item{" "}
-                <span className="text-destructive" aria-hidden="true">
-                  *
-                </span>
-              </Label>
-              <select
-                id="requisition-ppmp-item"
-                value={selectedPpmpItemId}
-                onChange={(event) => {
-                  setSelectedPpmpItemId(event.target.value);
-                  setValidationError("");
-                }}
-                className={selectClassName}
-                disabled={isBusy}
-              >
-                <option value="">Select an eligible PPMP item</option>
-                {eligibleItems.map((item) => (
-                  <option key={item.ppmpItemId} value={item.ppmpItemId}>
-                    {item.itemCode ?? "—"} — {item.itemName ?? "Item"} (remaining{" "}
-                    {formatQuantity(item.remainingQuantity)})
-                  </option>
-                ))}
-              </select>
+          <form onSubmit={submit} noValidate className="space-y-4">
+            <div className="flex flex-wrap items-center gap-3">
+              <Input type="search" aria-label="Search PPMP items" placeholder="Search by item name or code"
+                className="min-w-48 flex-1" value={search} disabled={isBusy}
+                onChange={(event) => setSearch(event.target.value)} />
+              <span className="text-sm text-muted-foreground">{approvedPpmp.code}</span>
             </div>
 
-            {selectedItem && (
-              <div className="rounded-lg border border-border bg-muted/30 p-4 text-sm">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="font-medium">{selectedItem.itemName}</p>
-                  <span className="text-muted-foreground">
-                    {selectedItem.itemCode} ·{" "}
-                    {selectedItem.unitOfMeasureCode ?? "—"}
-                  </span>
+            {visibleItems.length === 0 ? <p className="text-sm text-muted-foreground">No PPMP items match your search.</p> : (
+              <>
+                <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/30 px-3 py-2">
+                  <label className="flex items-center gap-2 text-sm font-medium">
+                    <input ref={selectAllRef} type="checkbox" checked={allVisibleSelected}
+                      disabled={isBusy} aria-label="Select all shown items"
+                      className="size-4 accent-primary"
+                      onChange={(event) => toggleVisibleItems(event.target.checked)} />
+                    Select all shown items
+                  </label>
+                  <span className="text-xs text-muted-foreground">{visibleItems.length} shown</span>
                 </div>
 
-                <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  <AllocationStat
-                    label="Approved quantity"
-                    value={formatQuantity(selectedItem.approvedQuantity)}
-                  />
-                  <AllocationStat
-                    label="Reserved"
-                    value={formatQuantity(selectedItem.reservedQuantity)}
-                  />
-                  <AllocationStat
-                    label="Fulfilled"
-                    value={formatQuantity(selectedItem.fulfilledQuantity)}
-                  />
-                  <AllocationStat
-                    label="Remaining quantity"
-                    value={formatQuantity(selectedItem.remainingQuantity)}
-                  />
-                  <AllocationStat
-                    label="Estimated unit cost"
-                    value={formatAmount(selectedItem.estimatedUnitCost)}
-                  />
-                  <AllocationStat
-                    label="Approved budget"
-                    value={formatAmount(selectedItem.approvedBudget)}
-                  />
-                  <AllocationStat
-                    label="Remaining budget"
-                    value={formatAmount(selectedItem.remainingBudget)}
-                  />
-                  <AllocationStat
-                    label="Committed"
-                    value={`${getUsagePercent(
-                      selectedItem.reservedBudget +
-                        selectedItem.fulfilledBudget,
-                      selectedItem.approvedBudget,
-                    ).toFixed(0)}%`}
-                  />
-                </div>
-              </div>
+                <ul aria-label="PPMP items" className="max-h-[42vh] divide-y divide-border overflow-y-auto rounded-lg border border-border">
+                  {visibleItems.map((item) => {
+                    const id = item.ppmpItemId;
+                    const name = item.itemName ?? item.itemCode ?? "PPMP item";
+                    const draft = drafts[id];
+                    const error = errors[id];
+
+                    return (
+                      <li key={id} className="space-y-2 p-3">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <label className="flex min-w-0 flex-1 items-start gap-3">
+                            <input type="checkbox" checked={Boolean(draft)} disabled={isBusy}
+                              aria-label={`Select ${name}`} className="mt-1 size-4 accent-primary"
+                              onChange={(event) => toggleItem(item, event.target.checked)} />
+                            <span>
+                              <span className="block text-sm font-medium">{name}</span>
+                              <span className="block text-xs text-muted-foreground">
+                                {item.itemCode && `${item.itemCode} · `}
+                                {formatQuantity(item.remainingQuantity)} {item.unitOfMeasureCode ?? ""} available
+                                {item.estimatedUnitCost > 0 &&
+                                  ` · ${formatAmount(item.estimatedUnitCost)} per unit · ${formatAmount(item.remainingBudget)} budget remaining`}
+                              </span>
+                            </span>
+                          </label>
+                          {draft && <label className="w-28 space-y-1 text-xs">
+                            <span>Quantity</span>
+                            <Input type="number" inputMode="decimal" min="0" step="any" aria-label={`Quantity for ${name}`}
+                              aria-invalid={Boolean(error)} disabled={isBusy}
+                              value={draft.quantity} onChange={(event) => editDraft(id, "quantity", event.target.value)} />
+                          </label>}
+                        </div>
+                        {draft && <Input aria-label={`Notes for ${name}`} placeholder="Optional item note" maxLength={500}
+                          value={draft.notes} disabled={isBusy} onChange={(event) => editDraft(id, "notes", event.target.value)} />}
+                        {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </>
             )}
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="requisition-item-quantity">
-                  Quantity requested{" "}
-                  <span className="text-destructive" aria-hidden="true">
-                    *
-                  </span>
-                </Label>
-                <Input
-                  id="requisition-item-quantity"
-                  type="number"
-                  min="0"
-                  step="any"
-                  value={quantity}
-                  onChange={(event) => {
-                    setQuantity(event.target.value);
-                    setValidationError("");
-                  }}
-                  className="h-10"
-                  disabled={isBusy}
-                />
-              </div>
+            {submitError && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{submitError}</p>}
 
-              <div className="space-y-2">
-                <Label htmlFor="requisition-item-notes">Notes</Label>
-                <Input
-                  id="requisition-item-notes"
-                  value={notes}
-                  onChange={(event) => setNotes(event.target.value)}
-                  maxLength={500}
-                  className="h-10"
-                  placeholder="Optional item note"
-                  disabled={isBusy}
-                />
-              </div>
-            </div>
-
-            {selectedItem && (
-              <p className="text-sm text-muted-foreground">
-                Estimated requested budget:{" "}
-                <span className="font-medium text-foreground">
-                  {formatAmount(requestedBudget)}
-                </span>{" "}
-                of {formatAmount(selectedItem.remainingBudget)} remaining
-              </p>
-            )}
-          </div>
+            <DialogFooter className="items-center">
+              <p className="mr-auto text-sm text-muted-foreground">{selected.length} selected</p>
+              <Button type="button" variant="outline" disabled={isBusy} onClick={onClose}>Close</Button>
+              <Button type="submit" disabled={isBusy || selected.length === 0}>
+                {isBusy ? "Adding items…" : selected.length === 0 ? "Add items" : `Add ${selected.length} ${selected.length === 1 ? "item" : "items"}`}
+              </Button>
+            </DialogFooter>
+          </form>
         )}
-
-        {validationError && (
-          <div
-            role="alert"
-            className="flex gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
-          >
-            <CircleAlert
-              className="mt-0.5 size-4 shrink-0"
-              aria-hidden="true"
-            />
-            <span>{validationError}</span>
-          </div>
-        )}
-
-        {addMutation.isError && (
-          <div
-            role="alert"
-            className="flex gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
-          >
-            <CircleAlert
-              className="mt-0.5 size-4 shrink-0"
-              aria-hidden="true"
-            />
-            <span>
-              {getApiErrorMessage(
-                addMutation.error,
-                "Unable to add the requisition item.",
-              )}
-            </span>
-          </div>
-        )}
-
-        <DialogFooter>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onClose}
-            disabled={isBusy}
-            className="h-10 px-4"
-          >
-            Cancel
-          </Button>
-          <Button
-            type="button"
-            onClick={handleSubmit}
-            disabled={isBusy || !approvedPpmp || eligibleItems.length === 0}
-            className="h-10 px-4"
-          >
-            {isBusy ? "Adding..." : "Add item"}
-          </Button>
-        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

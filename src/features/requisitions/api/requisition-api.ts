@@ -57,6 +57,21 @@ export function addRequisitionItem(
   });
 }
 
+export type AddRequisitionItemsRequest = {
+  items: AddRequisitionItemRequest[];
+};
+
+/** Saves every selected PPMP line in one atomic server transaction. */
+export function addRequisitionItems(
+  id: string,
+  request: AddRequisitionItemsRequest,
+) {
+  return apiRequest<Requisition>(`/api/requisitions/${id}/items/bulk`, {
+    method: "POST",
+    body: request,
+  });
+}
+
 export type UpdateRequisitionItemRequest = {
   /** Backend rejects zero or negative quantities. */
   quantityRequested: number;

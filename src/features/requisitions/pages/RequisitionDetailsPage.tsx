@@ -177,7 +177,7 @@ export default function RequisitionDetailsPage() {
               className="h-10 px-4"
             >
               <Plus className="size-4" aria-hidden="true" />
-              Add PPMP item
+              Add PPMP items
             </Button>
           )}
 
@@ -298,7 +298,7 @@ export default function RequisitionDetailsPage() {
                 className="mt-4 h-10 px-4"
               >
                 <Plus className="size-4" aria-hidden="true" />
-                Add PPMP item
+                Add PPMP items
               </Button>
             )}
           </div>
@@ -424,9 +424,9 @@ export default function RequisitionDetailsPage() {
         <AddRequisitionItemDialog
           requisition={requisition}
           onClose={() => setIsAddItemOpen(false)}
-          onSuccess={() => {
+          onSuccess={(count) => {
             setIsAddItemOpen(false);
-            showSuccess("Requisition item added successfully.");
+            showSuccess(`${count} requisition ${count === 1 ? "item added" : "items added"}.`);
           }}
         />
       )}

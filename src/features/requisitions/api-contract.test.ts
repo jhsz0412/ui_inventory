@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as requisitionApi from "@/features/requisitions/api/requisition-api";
 import {
   addRequisitionItem,
+  addRequisitionItems,
   cancelRequisition,
   createIssuanceCorrection,
   createIssuanceReturn,
@@ -124,6 +125,46 @@ describe("requisition API contract", () => {
         inventoryItemId: "item-1",
         quantityRequested: 4,
         notes: "For the laboratory",
+      },
+    });
+  });
+
+  it("adds several PPMP items in one bulk request", async () => {
+    await addRequisitionItems("requisition-1", {
+      items: [
+        {
+          ppmpItemId: "ppmp-item-1",
+          inventoryItemId: "item-1",
+          quantityRequested: 4,
+          notes: "For the laboratory",
+        },
+        {
+          ppmpItemId: "ppmp-item-2",
+          inventoryItemId: "item-2",
+          quantityRequested: 2,
+          notes: null,
+        },
+      ],
+    });
+
+    expect(lastRequest()).toEqual({
+      url: `${API_BASE_URL}/api/requisitions/requisition-1/items/bulk`,
+      method: "POST",
+      body: {
+        items: [
+          {
+            ppmpItemId: "ppmp-item-1",
+            inventoryItemId: "item-1",
+            quantityRequested: 4,
+            notes: "For the laboratory",
+          },
+          {
+            ppmpItemId: "ppmp-item-2",
+            inventoryItemId: "item-2",
+            quantityRequested: 2,
+            notes: null,
+          },
+        ],
       },
     });
   });
