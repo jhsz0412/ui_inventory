@@ -61,6 +61,15 @@ beforeEach(() => {
 })
 
 describe("AppSidebar dynamic navigation", () => {
+  it("renders the GSD logo image in the sidebar brand", () => {
+    renderSidebar()
+
+    const logo = screen.getByRole("img", {
+      name: "GSD Inventory Management System logo",
+    })
+    expect(logo.getAttribute("src")).toBe("/gsd-img.png")
+  })
+
   it("renders parent and child menus with children revealed on demand", () => {
     menuQueryState.data = [
       menuItem({ id: "inventory", label: "Inventory", sortOrder: 1 }),

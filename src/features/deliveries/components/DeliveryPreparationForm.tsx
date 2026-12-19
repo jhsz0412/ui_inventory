@@ -107,7 +107,7 @@ export default function DeliveryPreparationForm({
       event.preventDefault();
       save(event.currentTarget);
     }}>
-      <div className="overflow-x-auto rounded-lg border">
+      <div className="overflow-x-auto rounded-lg border border-border">
         <table className="w-full text-left text-sm">
           <thead className="bg-muted/60 text-muted-foreground">
             <tr>
@@ -116,7 +116,7 @@ export default function DeliveryPreparationForm({
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y">
+          <tbody className="divide-y divide-border">
             {availability.items.map((item, index) => (
               <tr key={`${item.inventoryItemId}:${item.storageLocationId}`}>
                 <td className="px-3 py-2">{item.itemName ?? item.inventoryItemId}</td>

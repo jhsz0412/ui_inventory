@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import {
   Activity,
+  ArrowUpRight,
   CheckCircle2,
   CircleAlert,
   ClipboardCheck,
@@ -41,6 +42,28 @@ function StatCard({ label, value, hint, icon: Icon }: StatCardProps) {
       </p>
       <p className="mt-1 text-xs text-muted-foreground">{hint}</p>
     </article>
+  );
+}
+
+type StatusGroupProps = {
+  title: string;
+  description: string;
+  items: StatCardProps[];
+};
+
+function StatusGroup({ title, description, items }: StatusGroupProps) {
+  return (
+    <section className="overflow-hidden rounded-xl border border-border bg-card">
+      <div className="border-b border-border px-5 py-4">
+        <h4 className="font-semibold">{title}</h4>
+        <p className="mt-1 text-xs text-muted-foreground">{description}</p>
+      </div>
+      <div className="grid gap-4 p-5 sm:grid-cols-2 xl:grid-cols-3">
+        {items.map((item) => (
+          <StatCard key={item.label} {...item} />
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -175,10 +198,12 @@ const workflowLinks = [
   },
 ] as const;
 
+const RECENT_ACTIVITY_LIMIT = 5;
+
 /**
  * Operational dashboard shown only to the processing department and System
  * Administrator (global access). Every value comes from the backend dashboard
- * endpoint.
+ * endpoint and each status appears in one place only.
  */
 export function FulfillmentOperationsPanel({
   dashboard,
@@ -193,46 +218,25 @@ export function FulfillmentOperationsPanel({
     hasPermission(link.permission),
   );
 
-  const primaryOperations = operations
+  const requisitionStatusItems: StatCardProps[] = operations
     ? [
         {
-          label: "Pending Fulfillment",
+          label: "Pending acceptance",
           value: operations.pendingAcceptance,
           hint: "Approved requisitions awaiting acceptance",
           icon: ClipboardList,
         },
         {
-          label: "In Progress",
+          label: "In progress",
           value: operations.inProgress,
-          hint: "Accepted fulfillment records not yet completed",
+          hint:
+            operations.onHold > 0
+              ? `Accepted records not yet completed · ${operations.onHold} on hold`
+              : "Accepted records not yet completed",
           icon: PackageCheck,
         },
         {
-          label: "Ready for Issuance",
-          value: operations.itemsReadyForIssuance,
-          hint: "Verified packed items awaiting issuance",
-          icon: ClipboardCheck,
-        },
-        {
-          label: "Ready for Dispatch",
-          value: operations.readyForDispatchDeliveries,
-          hint: "Deliveries ready for dispatch",
-          icon: Truck,
-        },
-        {
-          label: "Awaiting Receiving",
-          value: operations.dispatchedAwaitingReceivingDeliveries,
-          hint: "Dispatched deliveries not yet fully received",
-          icon: PackageOpen,
-        },
-        {
-          label: "Open Exceptions",
-          value: operations.openDiscrepancies,
-          hint: "Open receiving discrepancies",
-          icon: CircleAlert,
-        },
-        {
-          label: "Completed Fulfillment",
+          label: "Completed requisitions",
           value: operations.completedFulfillments,
           hint: "Fulfillment workflows completed after receiving",
           icon: CheckCircle2,
@@ -240,81 +244,91 @@ export function FulfillmentOperationsPanel({
       ]
     : [];
 
-  const operationItems = operations
+  const fulfillmentItemItems: StatCardProps[] = operations
     ? [
-        { label: "Pending acceptance", value: operations.pendingAcceptance },
-        { label: "In progress", value: operations.inProgress },
-        { label: "On hold", value: operations.onHold },
         {
-          label: "Accepted fulfillment records",
-          value: operations.acceptedFulfillmentRecords,
+          label: "Items being prepared",
+          value: operations.itemsBeingPrepared,
+          hint: "Allocated items still being prepared",
+          icon: PackageOpen,
         },
-        {
-          label: "Issued fulfillment records",
-          value: operations.issuedFulfillmentRecords,
-        },
-        { label: "Items being prepared", value: operations.itemsBeingPrepared },
         {
           label: "Items awaiting verification",
           value: operations.itemsAwaitingVerification,
+          hint: "Packed items awaiting verification",
+          icon: ClipboardCheck,
         },
         {
           label: "Items ready for issuance",
           value: operations.itemsReadyForIssuance,
-        },
-        {
-          label: "Preparing deliveries",
-          value: operations.preparingDeliveries,
-        },
-        {
-          label: "Ready for dispatch deliveries",
-          value: operations.readyForDispatchDeliveries,
-        },
-        { label: "Dispatched deliveries", value: operations.dispatchedDeliveries },
-        {
-          label: "Dispatched awaiting receiving",
-          value: operations.dispatchedAwaitingReceivingDeliveries,
-        },
-        {
-          label: "Partially received deliveries",
-          value: operations.partiallyReceivedDeliveries,
-        },
-        { label: "Open discrepancies", value: operations.openDiscrepancies },
-        {
-          label: "Under-review discrepancies",
-          value: operations.underReviewDiscrepancies,
-        },
-        {
-          label: "Resolved discrepancies",
-          value: operations.resolvedDiscrepancies,
-        },
-        {
-          label: "Completed fulfillments",
-          value: operations.completedFulfillments,
+          hint: "Verified items ready to issue",
+          icon: PackageCheck,
         },
       ]
     : [];
 
-  const timingRows = operations
+  const deliveryStatusItems: StatCardProps[] = operations
     ? [
         {
-          label: "Approval to acceptance",
-          duration: operations.timings.approvalToAcceptance,
+          label: "Preparing deliveries",
+          value: operations.preparingDeliveries,
+          hint: "Deliveries being prepared",
+          icon: PackageOpen,
         },
         {
-          label: "Acceptance to verification",
-          duration: operations.timings.acceptanceToVerification,
+          label: "Ready for dispatch",
+          value: operations.readyForDispatchDeliveries,
+          hint: "Prepared deliveries awaiting dispatch",
+          icon: Truck,
         },
         {
-          label: "Issuance to dispatch",
-          duration: operations.timings.issuanceToDispatch,
+          label: "Dispatched deliveries",
+          value: operations.dispatchedDeliveries,
+          hint: "Released from the processing department",
+          icon: Truck,
         },
         {
-          label: "Dispatch to first receiving",
-          duration: operations.timings.dispatchToFirstReceiving,
+          label: "Awaiting receiving",
+          value: operations.dispatchedAwaitingReceivingDeliveries,
+          hint: "Dispatched deliveries not yet fully received",
+          icon: PackageOpen,
+        },
+        {
+          label: "Partially received",
+          value: operations.partiallyReceivedDeliveries,
+          hint: "Deliveries with some items already received",
+          icon: PackageCheck,
         },
       ]
     : [];
+
+  const exceptionItems: StatCardProps[] = operations
+    ? [
+        {
+          label: "Open discrepancies",
+          value: operations.openDiscrepancies,
+          hint: "Reported receiving discrepancies awaiting review",
+          icon: CircleAlert,
+        },
+        {
+          label: "Under-review discrepancies",
+          value: operations.underReviewDiscrepancies,
+          hint: "Receiving discrepancies currently being reviewed",
+          icon: CircleAlert,
+        },
+        {
+          label: "Resolved discrepancies",
+          value: operations.resolvedDiscrepancies,
+          hint: "Receiving discrepancies resolved",
+          icon: CheckCircle2,
+        },
+      ]
+    : [];
+
+  const recentActivity = operations?.recentActivity.slice(
+    0,
+    RECENT_ACTIVITY_LIMIT,
+  );
 
   return (
     <section
@@ -349,162 +363,77 @@ export function FulfillmentOperationsPanel({
         )}
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          label="Open requisitions"
-          value={dashboard.summary.openRequisitions}
-          hint="Pending acceptance or in progress"
-          icon={ClipboardList}
-        />
-        <StatCard
-          label="Completed requisitions"
-          value={dashboard.summary.completedRequisitions}
-          hint="Fulfillment workflow completed"
-          icon={CheckCircle2}
-        />
-        <StatCard
-          label="Open deliveries"
-          value={dashboard.summary.openDeliveries}
-          hint="Preparing or ready for dispatch"
-          icon={Truck}
-        />
-        <StatCard
-          label="Dispatched deliveries"
-          value={dashboard.summary.dispatchedDeliveries}
-          hint="Released from the processing department"
-          icon={PackageCheck}
-        />
-      </div>
-
       {operations ? (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {primaryOperations.map((item) => (
-              <StatCard
-                key={item.label}
-                label={item.label}
-                value={item.value}
-                hint={item.hint}
-                icon={item.icon}
-              />
-            ))}
-          </div>
+          <StatusGroup
+            title="Requisitions"
+            description="Requisition-level fulfillment status, shown once."
+            items={requisitionStatusItems}
+          />
 
-          <div className="rounded-xl border border-border bg-card">
+          <StatusGroup
+            title="Fulfillment items"
+            description="Item preparation and verification progress."
+            items={fulfillmentItemItems}
+          />
+
+          <StatusGroup
+            title="Deliveries"
+            description="Delivery-level dispatch and receiving status."
+            items={deliveryStatusItems}
+          />
+
+          <StatusGroup
+            title="Receiving exceptions"
+            description="Discrepancy review status."
+            items={exceptionItems}
+          />
+
+          <section className="overflow-hidden rounded-xl border border-border bg-card">
             <div className="border-b border-border px-5 py-4">
-              <h4 className="font-semibold">Operational breakdown</h4>
+              <h4 className="font-semibold">Recent fulfillment activity</h4>
               <p className="mt-1 text-xs text-muted-foreground">
-                Counts reported by the Fulfillment and Delivery modules.
+                Latest recorded fulfillment, dispatch, and receiving events.
               </p>
             </div>
 
-            <dl className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
-              {operationItems.map((item) => (
-                <div
-                  key={item.label}
-                  className="rounded-lg border border-border bg-muted/20 p-4"
-                >
-                  <dt className="text-sm text-muted-foreground">
-                    {item.label}
-                  </dt>
-                  <dd className="mt-1 text-2xl font-semibold tabular-nums">
-                    {item.value}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-
-          <div className="grid gap-5 xl:grid-cols-2">
-            <section className="overflow-hidden rounded-xl border border-border bg-card">
-              <div className="border-b border-border px-5 py-4">
-                <h4 className="font-semibold">Workflow timings</h4>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Average elapsed time from recorded fulfillment timestamps.
-                  Averages appear only when at least one completed sample exists.
+            {!recentActivity || recentActivity.length === 0 ? (
+              <div className="flex flex-col items-center px-6 py-10 text-center">
+                <span className="flex size-11 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                  <Activity className="size-5" aria-hidden="true" />
+                </span>
+                <p className="mt-3 text-sm font-medium">
+                  No recent fulfillment activity
+                </p>
+                <p className="mt-1 max-w-sm text-xs text-muted-foreground">
+                  Recorded events will appear here as requisitions move through
+                  fulfillment.
                 </p>
               </div>
-
-              <dl className="divide-y divide-border">
-                {timingRows.map((row) => (
-                  <div
-                    key={row.label}
-                    className="flex items-center justify-between gap-4 px-5 py-3"
+            ) : (
+              <ul className="divide-y divide-border">
+                {recentActivity.map((activity) => (
+                  <li
+                    key={activity.id}
+                    className="flex items-center justify-between gap-3 px-5 py-3"
                   >
-                    <dt className="text-sm text-muted-foreground">
-                      {row.label}
-                    </dt>
-                    <dd className="text-right text-sm">
-                      {row.duration.sampleCount > 0 &&
-                      row.duration.averageHours !== null ? (
-                        <>
-                          <span className="font-semibold tabular-nums">
-                            {row.duration.averageHours.toFixed(2)} hrs
-                          </span>
-                          <span className="ml-2 text-xs text-muted-foreground">
-                            n = {row.duration.sampleCount}
-                          </span>
-                        </>
-                      ) : (
-                        <span className="text-muted-foreground">
-                          No completed samples
-                        </span>
-                      )}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
-
-            <section className="overflow-hidden rounded-xl border border-border bg-card">
-              <div className="border-b border-border px-5 py-4">
-                <h4 className="font-semibold">Recent fulfillment activity</h4>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Latest recorded fulfillment, dispatch, and receiving events.
-                </p>
-              </div>
-
-              {operations.recentActivity.length === 0 ? (
-                <div className="flex flex-col items-center px-6 py-10 text-center">
-                  <span className="flex size-11 items-center justify-center rounded-full bg-muted text-muted-foreground">
-                    <Activity className="size-5" aria-hidden="true" />
-                  </span>
-                  <p className="mt-3 text-sm font-medium">
-                    No recent fulfillment activity
-                  </p>
-                  <p className="mt-1 max-w-sm text-xs text-muted-foreground">
-                    Recorded events will appear here as requisitions move
-                    through fulfillment.
-                  </p>
-                </div>
-              ) : (
-                <ul className="divide-y divide-border">
-                  {operations.recentActivity.map((activity) => (
-                    <li
-                      key={activity.id}
-                      className="flex flex-col gap-1 px-5 py-3 sm:flex-row sm:items-center sm:justify-between"
-                    >
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium">
-                          {activityTypeLabels[activity.activityType] ??
-                            activity.activityType}
-                        </p>
-                        <p className="mt-0.5 text-xs text-muted-foreground">
-                          {activity.requisitionNumber ?? "Requisition"}
-                          {activity.referenceNumber
-                            ? ` · ${activity.referenceNumber}`
-                            : ""}
-                        </p>
-                      </div>
-                      <p className="shrink-0 text-xs text-muted-foreground">
-                        {formatDateTime(activity.occurredAtUtc)}
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium">
+                        {activityTypeLabels[activity.activityType] ??
+                          activity.activityType}
                       </p>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          </div>
+                      <p className="text-xs text-muted-foreground">
+                        {activity.requisitionNumber ?? "Requisition"}
+                      </p>
+                    </div>
+                    <p className="shrink-0 text-xs text-muted-foreground">
+                      {formatDateTime(activity.occurredAtUtc)}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
         </>
       ) : (
         <section className="rounded-xl border border-border bg-card px-6 py-10 text-center">
@@ -519,14 +448,20 @@ export function FulfillmentOperationsPanel({
 
       {authorizedLinks.length > 0 && (
         <div className="rounded-xl border border-border bg-card">
-          <div className="border-b border-border px-5 py-4">
-            <h4 className="font-semibold">Delivery workspace</h4>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Open the operational workspaces available to your role.
-            </p>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-4">
+            <div>
+              <h4 className="font-semibold">Delivery workspace</h4>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Open the operational workspaces available to your role.
+              </p>
+            </div>
+            <span className="text-xs text-muted-foreground">
+              {authorizedLinks.length} workspace
+              {authorizedLinks.length === 1 ? "" : "s"} available
+            </span>
           </div>
 
-          <div className="grid gap-2 p-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4">
             {authorizedLinks.map((link) => {
               const Icon = link.icon;
 
@@ -534,9 +469,9 @@ export function FulfillmentOperationsPanel({
                 <Link
                   key={link.path}
                   to={link.path}
-                  className="flex items-start gap-3 rounded-lg border border-border p-3 transition-colors hover:bg-muted/60"
+                  className="group flex items-start gap-3 rounded-lg border border-border p-4 transition-colors hover:border-primary/40 hover:bg-muted/60"
                 >
-                  <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground group-hover:text-primary">
                     <Icon className="size-4" aria-hidden="true" />
                   </span>
                   <span className="min-w-0 flex-1">
@@ -545,6 +480,10 @@ export function FulfillmentOperationsPanel({
                     </span>
                     <span className="mt-1 block text-xs text-muted-foreground">
                       {link.description}
+                    </span>
+                    <span className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-primary">
+                      Open workspace
+                      <ArrowUpRight className="size-3" aria-hidden="true" />
                     </span>
                   </span>
                 </Link>
@@ -588,33 +527,6 @@ export function RequestingDepartmentPanel({
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          label="Open requisitions"
-          value={dashboard.summary.openRequisitions}
-          hint="Your requisitions still in fulfillment"
-          icon={ClipboardList}
-        />
-        <StatCard
-          label="Completed requisitions"
-          value={dashboard.summary.completedRequisitions}
-          hint="Your completed fulfillment workflows"
-          icon={CheckCircle2}
-        />
-        <StatCard
-          label="Dispatched deliveries"
-          value={requesting.dispatchedDeliveries}
-          hint="Deliveries dispatched for your department"
-          icon={Truck}
-        />
-        <StatCard
-          label="Received deliveries"
-          value={requesting.receivedDeliveries}
-          hint="Dispatched deliveries fully received"
-          icon={PackageCheck}
-        />
-      </div>
-
       <div className="grid gap-5 xl:grid-cols-2">
         <section className="overflow-hidden rounded-xl border border-border bg-card">
           <div className="border-b border-border px-5 py-4">
@@ -680,7 +592,9 @@ export function RequestingDepartmentPanel({
 
         <section className="overflow-hidden rounded-xl border border-border bg-card">
           <div className="border-b border-border px-5 py-4">
-            <h3 className="font-semibold">Issued progress and outstanding quantities</h3>
+            <h3 className="font-semibold">
+              Issued progress and outstanding quantities
+            </h3>
             <p className="mt-1 text-xs text-muted-foreground">
               Quantities reported against your department's approved
               requisitions.
@@ -736,6 +650,42 @@ export function RequestingDepartmentPanel({
           </dl>
         </section>
       </div>
+
+      <section className="overflow-hidden rounded-xl border border-border bg-card">
+        <div className="border-b border-border px-5 py-4">
+          <h3 className="font-semibold">Delivery statuses</h3>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Delivery outcomes for your department's approved requisitions.
+          </p>
+        </div>
+
+        <div className="grid gap-4 p-5 sm:grid-cols-2 xl:grid-cols-4">
+          <StatCard
+            label="Dispatched deliveries"
+            value={requesting.dispatchedDeliveries}
+            hint="Dispatched for your department"
+            icon={Truck}
+          />
+          <StatCard
+            label="Received deliveries"
+            value={requesting.receivedDeliveries}
+            hint="Dispatched deliveries fully received"
+            icon={PackageCheck}
+          />
+          <StatCard
+            label="Partially received"
+            value={requesting.partiallyReceivedDeliveries}
+            hint="Dispatched deliveries with some receipts"
+            icon={PackageOpen}
+          />
+          <StatCard
+            label="Outstanding deliveries"
+            value={requesting.outstandingDeliveries}
+            hint="Not yet fully received"
+            icon={ClipboardList}
+          />
+        </div>
+      </section>
 
       <section className="overflow-hidden rounded-xl border border-border bg-card">
         <div className="border-b border-border px-5 py-4">

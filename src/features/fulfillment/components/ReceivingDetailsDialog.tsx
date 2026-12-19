@@ -44,7 +44,7 @@ export default function ReceivingDetailsDialog({ id, onClose }: { id: string; on
           <ReceivingDocument details={details} selection={document} onBack={() => setDocument(null)} />
         ) : (
           <>
-            <div className="overflow-x-auto rounded-lg border">
+            <div className="overflow-x-auto rounded-lg border border-border">
               <table className="w-full text-left text-sm">
                 <thead className="bg-muted/60 text-muted-foreground">
                   <tr>
@@ -53,7 +53,7 @@ export default function ReceivingDetailsDialog({ id, onClose }: { id: string; on
                     )}
                   </tr>
                 </thead>
-                <tbody className="divide-y">
+                <tbody className="divide-y divide-border">
                   {details.items.map((item) => (
                     <tr key={item.id}>
                       <th scope="row" className="px-3 py-2 font-medium">{item.itemName ?? item.inventoryItemId}</th>
@@ -90,7 +90,7 @@ export default function ReceivingDetailsDialog({ id, onClose }: { id: string; on
               <h3 className="font-semibold">Discrepancies</h3>
               {!details.exceptions.length && <p className="text-sm text-muted-foreground">No discrepancies recorded.</p>}
               {details.exceptions.map((exception) => (
-                <article key={exception.id} className="space-y-2 rounded-lg border p-3 text-sm">
+                <article key={exception.id} className="space-y-2 rounded-lg border border-border p-3 text-sm">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-medium">{discrepancyTypes[exception.type]} · {itemName(exception.deliveryItemId)}</span>
                     <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium">
@@ -125,7 +125,7 @@ export default function ReceivingDetailsDialog({ id, onClose }: { id: string; on
                 <h3 className="font-semibold">Receipt history</h3>
                 {!details.receipts.length && <p className="text-sm text-muted-foreground">No receipts recorded.</p>}
                 {details.receipts.map((receipt) => (
-                  <article key={receipt.id} className="space-y-1.5 rounded-lg border p-3 text-sm">
+                  <article key={receipt.id} className="space-y-1.5 rounded-lg border border-border p-3 text-sm">
                     <p className="font-medium">{receipt.receiverName} · {receipt.receiverDepartment}</p>
                     <p className="text-muted-foreground">{formatDateTime(receipt.receivedAtUtc)}</p>
                     {receipt.remarks && <p>{receipt.remarks}</p>}
@@ -140,7 +140,7 @@ export default function ReceivingDetailsDialog({ id, onClose }: { id: string; on
                 <h3 className="font-semibold">Return history</h3>
                 {!details.returns.length && <p className="text-sm text-muted-foreground">No returns recorded.</p>}
                 {details.returns.map((returned) => (
-                  <article key={returned.id} className="space-y-1.5 rounded-lg border p-3 text-sm">
+                  <article key={returned.id} className="space-y-1.5 rounded-lg border border-border p-3 text-sm">
                     <p className="font-medium">{formatQuantity(returned.quantity)} × {itemName(returned.deliveryItemId)}</p>
                     <p>{returned.reason}</p>
                     <p className="text-muted-foreground">{returned.warehouseReturnNumber

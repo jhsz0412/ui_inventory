@@ -82,7 +82,7 @@ export default function DeliveryDetailsDialog({ deliveryId, onClose }: Props) {
                       This delivery was created without a formal issuance and is view-only in this workspace.
                     </p>
                   )}
-                  <div className="overflow-x-auto rounded-lg border">
+                  <div className="overflow-x-auto rounded-lg border border-border">
                     <table className="w-full text-left text-sm">
                       <thead className="bg-muted/60 text-muted-foreground">
                         <tr>
@@ -91,7 +91,7 @@ export default function DeliveryDetailsDialog({ deliveryId, onClose }: Props) {
                           ))}
                         </tr>
                       </thead>
-                      <tbody className="divide-y">
+                      <tbody className="divide-y divide-border">
                         {delivery.items.map((item) => {
                           const line = availability?.items.find((candidate) =>
                             candidate.inventoryItemId === item.inventoryItemId &&

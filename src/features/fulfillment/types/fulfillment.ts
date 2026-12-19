@@ -315,6 +315,44 @@ export type FulfillmentDashboardRequesting = {
   discrepancies: FulfillmentDashboardDiscrepancy[];
 };
 
+export type FulfillmentDashboardStockMovement = {
+  transactionId: string;
+  inventoryItemId: string;
+  itemCode: string;
+  itemName: string;
+  transactionType: string;
+  quantity: number;
+  quantityBefore: number;
+  quantityAfter: number;
+  referenceNumber: string | null;
+  remarks: string | null;
+  storageLocationCode: string | null;
+  storageLocationName: string | null;
+  requisitionId: string | null;
+  requisitionNumber: string | null;
+  createdAtUtc: string;
+};
+
+export type FulfillmentDashboardRequisitionActivity = {
+  requisitionId: string;
+  requisitionNumber: string;
+  departmentName: string | null;
+  status: string;
+  requestedAtUtc: string;
+  itemCount: number;
+  purpose: string;
+};
+
+export type FulfillmentDashboardInventory = {
+  totalItems: number;
+  totalStockBalances: number;
+  lowStockItems: number;
+  outOfStockItems: number;
+  totalQuantityOnHand: number;
+  recentStockMovements: FulfillmentDashboardStockMovement[];
+  recentRequisitions: FulfillmentDashboardRequisitionActivity[];
+};
+
 export type FulfillmentDashboard = {
   accessScope: FulfillmentDashboardAccessScope;
   departmentId: string | null;
@@ -323,6 +361,7 @@ export type FulfillmentDashboard = {
   deliveries: FulfillmentDashboardDeliveryProgress[];
   operations: FulfillmentDashboardOperations | null;
   requesting: FulfillmentDashboardRequesting | null;
+  inventory: FulfillmentDashboardInventory | null;
 };
 
 export type AllocateFulfillmentItemRequest = {

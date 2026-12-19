@@ -139,7 +139,7 @@ export default function ReceivingActionForm({ details, action, onCancel, onSaved
 
   if (confirmingReturn && returnToConfirm) {
     return (
-      <div className="space-y-4 rounded-lg border p-4">
+      <div className="space-y-4 rounded-lg border border-border p-4">
         <h3 className="font-semibold">Confirm return</h3>
         <p className="text-sm">{formatQuantity(returnToConfirm.quantity)} × {selected ? itemLabel(selected) : "Item"}</p>
         <p className="text-sm text-muted-foreground">{returnToConfirm.restoreStock
@@ -160,7 +160,7 @@ export default function ReceivingActionForm({ details, action, onCancel, onSaved
   }
 
   return (
-    <form noValidate className="space-y-4 rounded-lg border p-4" onSubmit={(event) => {
+    <form noValidate className="space-y-4 rounded-lg border border-border p-4" onSubmit={(event) => {
       event.preventDefault();
       submit(event.currentTarget);
     }}>

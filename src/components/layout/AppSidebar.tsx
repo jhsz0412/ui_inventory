@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { Boxes, ChevronDown, X } from "lucide-react";
+import { ChevronDown, X } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 
 import { useMenuItems } from "@/features/menu/hooks/use-menu-items";
@@ -49,9 +49,7 @@ function getMenuErrorMessage(error: unknown): string {
     return error.message;
   }
 
-  return error instanceof Error
-    ? error.message
-    : "Unable to load menu items.";
+  return error instanceof Error ? error.message : "Unable to load menu items.";
 }
 
 export default function AppSidebar({ open, onClose }: AppSidebarProps) {
@@ -193,16 +191,18 @@ export default function AppSidebar({ open, onClose }: AppSidebarProps) {
       >
         <div className="flex h-19 items-center justify-between border-b border-border px-5">
           <NavLink to="/" onClick={onClose} className="flex items-center gap-3">
-            <span className="flex size-10 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-              <Boxes size={22} />
-            </span>
+            <img
+              src="/gsd-img.png"
+              alt="GSD Inventory Management System logo"
+              className="size-10 shrink-0 rounded-full object-cover"
+            />
 
             <span>
               <span className="block text-sm font-bold tracking-tight">
                 GSD
               </span>
               <span className="block text-xs text-muted-foreground">
-                Inventory management
+                Central Warehouse Inventory
               </span>
             </span>
           </NavLink>

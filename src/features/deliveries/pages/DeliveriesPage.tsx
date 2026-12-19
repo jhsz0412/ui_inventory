@@ -90,7 +90,7 @@ function DeliveryWorkspace() {
       </div>
 
       <Card className="gap-0 py-0">
-        <div className="flex flex-wrap gap-3 border-b p-4">
+        <div className="flex flex-wrap gap-3 border-b border-border p-4">
           <Input
             type="search"
             aria-label="Search deliveries"
@@ -132,7 +132,7 @@ function DeliveryWorkspace() {
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y">
+              <tbody className="divide-y divide-border">
                 {filtered.map((delivery) => (
                   <tr key={delivery.id} className="hover:bg-muted/30">
                     <td className="whitespace-nowrap px-4 py-3 font-medium">{delivery.deliveryNumber}</td>

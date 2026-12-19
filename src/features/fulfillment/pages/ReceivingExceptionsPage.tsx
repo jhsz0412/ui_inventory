@@ -77,7 +77,7 @@ export default function ReceivingExceptionsPage() {
       </div>
 
       <Card className="gap-0 py-0">
-        <div className="flex flex-wrap gap-3 border-b p-4">
+        <div className="flex flex-wrap gap-3 border-b border-border p-4">
           <Input type="search" aria-label="Search receiving deliveries" className="min-w-48 flex-1"
             placeholder="Search delivery or requisition number" value={search}
             onChange={(event) => setSearch(event.target.value)} />
@@ -109,7 +109,7 @@ export default function ReceivingExceptionsPage() {
                   )}
                 </tr>
               </thead>
-              <tbody className="divide-y">
+              <tbody className="divide-y divide-border">
                 {visible.map((delivery) => {
                   const outstanding = delivery.openExceptions + delivery.underReviewExceptions;
                   return (

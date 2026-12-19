@@ -7,6 +7,7 @@ import { AuthContext } from "@/features/auth/hooks/auth-context";
 import type { AuthContextValue } from "@/features/auth/hooks/auth-context";
 import type {
   FulfillmentDashboard,
+  FulfillmentDashboardInventory,
   FulfillmentDashboardOperations,
   FulfillmentDashboardRequesting,
 } from "@/features/fulfillment/types/fulfillment";
@@ -41,7 +42,73 @@ function makeToken(permissions: string[]): string {
   )}.signature`;
 }
 
-const defaultPermissions = ["fulfillment.read", "deliveries.read"];
+const defaultPermissions = [
+  "fulfillment.read",
+  "deliveries.read",
+  "inventory.items.read",
+  "inventory.stock.read",
+  "requisitions.read",
+];
+
+function makeInventory(
+  overrides: Partial<FulfillmentDashboardInventory> = {},
+): FulfillmentDashboardInventory {
+  return {
+    totalItems: 120,
+    totalStockBalances: 45,
+    lowStockItems: 4,
+    outOfStockItems: 2,
+    totalQuantityOnHand: 780,
+    recentStockMovements: [
+      {
+        transactionId: "transaction-1",
+        inventoryItemId: "item-1",
+        itemCode: "ITEM-001",
+        itemName: "Ballpen",
+        transactionType: "StockOut",
+        quantity: 5,
+        quantityBefore: 10,
+        quantityAfter: 5,
+        referenceNumber: "ISS-202612-0001",
+        remarks: "Issued to Accounting",
+        storageLocationCode: "A-01",
+        storageLocationName: "Aisle 1",
+        requisitionId: "requisition-1",
+        requisitionNumber: "REQ-2026-001",
+        createdAtUtc: "2026-12-12T09:00:00Z",
+      },
+      {
+        transactionId: "transaction-2",
+        inventoryItemId: "item-2",
+        itemCode: "ITEM-002",
+        itemName: "Paper",
+        transactionType: "StockIn",
+        quantity: 20,
+        quantityBefore: 0,
+        quantityAfter: 20,
+        referenceNumber: "RECEIPT-001",
+        remarks: null,
+        storageLocationCode: "A-01",
+        storageLocationName: "Aisle 1",
+        requisitionId: null,
+        requisitionNumber: null,
+        createdAtUtc: "2026-12-11T09:00:00Z",
+      },
+    ],
+    recentRequisitions: [
+      {
+        requisitionId: "requisition-1",
+        requisitionNumber: "REQ-2026-001",
+        departmentName: "Accounting",
+        status: "Approved",
+        requestedAtUtc: "2026-12-09T08:00:00Z",
+        itemCount: 2,
+        purpose: "Office supplies",
+      },
+    ],
+    ...overrides,
+  };
+}
 
 function makeOperations(
   overrides: Partial<FulfillmentDashboardOperations> = {},
@@ -126,6 +193,7 @@ function makeDashboard(
     deliveries: [],
     operations: null,
     requesting: null,
+    inventory: makeInventory(),
     ...overrides,
   };
 }
@@ -174,6 +242,7 @@ describe("role-aware dashboard", () => {
         openDeliveries: 1,
         dispatchedDeliveries: 0,
       },
+      inventory: makeInventory(),
       requisitions: [
         {
           requisitionId: "requisition-1",
@@ -234,14 +303,31 @@ describe("role-aware dashboard", () => {
     expect(screen.getByText("Open shortage")).toBeTruthy();
     expect(screen.getAllByText("Partially received").length).toBeGreaterThan(0);
 
+    // Inventory metrics, scoped stock movements, and requisition activity.
+    expect(screen.getByText("Total items")).toBeTruthy();
+    expect(screen.getByText("Total stocks")).toBeTruthy();
+    expect(screen.getByText("Low-stock items")).toBeTruthy();
+    expect(screen.getByText("Out-of-stock items")).toBeTruthy();
+    expect(
+      screen.getByText("Consumed by requisition REQ-2026-001"),
+    ).toBeTruthy();
+    expect(screen.getByText("Recent transactions")).toBeTruthy();
+    expect(screen.getByText("Office supplies")).toBeTruthy();
+
+    // Removed placeholder and overloaded dashboard sections.
+    expect(screen.queryByText("Workflow timings")).toBeNull();
+    expect(screen.queryByText("Operational breakdown")).toBeNull();
+    expect(screen.queryByText("API health card")).toBeNull();
+    expect(screen.queryByText("API connection status")).toBeNull();
+    expect(screen.queryByText("Quick access")).toBeNull();
+
     // No operational navigation links or global/operational statistics.
     expect(screen.queryByRole("link")).toBeNull();
-    expect(screen.queryByText("Operational breakdown")).toBeNull();
     expect(screen.queryByText("Fulfillment Queue")).toBeNull();
     expect(screen.queryByText("Global fulfillment operations")).toBeNull();
   });
 
-  it("renders the processing operations dashboard with the four delivery pages", () => {
+  it("renders the processing operations dashboard with grouped statuses and workspaces", () => {
     dashboardState.data = makeDashboard({
       accessScope: "ProcessingDepartment",
       departmentId: "processing-department",
@@ -264,18 +350,31 @@ describe("role-aware dashboard", () => {
         name: "Processing department operations",
       }),
     ).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Requisitions" })).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { name: "Fulfillment items" }),
+    ).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Deliveries" })).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { name: "Receiving exceptions" }),
+    ).toBeTruthy();
     expect(screen.getByText("Pending acceptance")).toBeTruthy();
-    expect(screen.getByText("Operational breakdown")).toBeTruthy();
-    expect(screen.getByText("Pending Fulfillment")).toBeTruthy();
-    expect(screen.getByText("In Progress")).toBeTruthy();
-    expect(screen.getByText("Ready for Issuance")).toBeTruthy();
-    expect(screen.getByText("Ready for Dispatch")).toBeTruthy();
-    expect(screen.getByText("Awaiting Receiving")).toBeTruthy();
-    expect(screen.getByText("Open Exceptions")).toBeTruthy();
-    expect(screen.getByText("Completed Fulfillment")).toBeTruthy();
-    expect(screen.getByText("Workflow timings")).toBeTruthy();
+    expect(screen.getByText("In progress")).toBeTruthy();
+    expect(screen.getByText("Items ready for issuance")).toBeTruthy();
+    expect(screen.getByText("Ready for dispatch")).toBeTruthy();
+    expect(screen.getByText("Open discrepancies")).toBeTruthy();
     expect(screen.getByText("Recent fulfillment activity")).toBeTruthy();
-    expect(screen.getAllByText("1.50 hrs").length).toBeGreaterThan(0);
+    expect(
+      screen.getByRole("heading", { name: "Delivery workspace" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText("Open the operational workspaces available to your role."),
+    ).toBeTruthy();
+
+    // Removed overloaded sections.
+    expect(screen.queryByText("Workflow timings")).toBeNull();
+    expect(screen.queryByText("Operational breakdown")).toBeNull();
+    expect(screen.queryByText("API health card")).toBeNull();
 
     const hrefs = screen
       .getAllByRole("link")
@@ -285,6 +384,8 @@ describe("role-aware dashboard", () => {
     expect(hrefs).toContain("/fulfillment/processing");
     expect(hrefs).toContain("/fulfillment/dispatch");
     expect(hrefs).toContain("/fulfillment/receiving");
+    expect(hrefs).toContain("/inventory/stock-movements");
+    expect(hrefs).toContain("/requisitions");
   });
 
   it("hides operational workspace links the user is not authorized to open", () => {
@@ -304,6 +405,7 @@ describe("role-aware dashboard", () => {
     expect(hrefs).toContain("/fulfillment/processing");
     expect(hrefs).toContain("/fulfillment/receiving");
     expect(hrefs).not.toContain("/fulfillment/dispatch");
+    expect(hrefs).not.toContain("/inventory/stock-movements");
     expect(screen.queryByText("Delivery Dispatch")).toBeNull();
   });
 
@@ -317,6 +419,13 @@ describe("role-aware dashboard", () => {
         openDeliveries: 5,
         dispatchedDeliveries: 4,
       },
+      inventory: makeInventory({
+        totalItems: 250,
+        totalStockBalances: 90,
+        lowStockItems: 6,
+        outOfStockItems: 3,
+        totalQuantityOnHand: 1234,
+      }),
       operations: makeOperations({
         pendingAcceptance: 3,
         inProgress: 4,
@@ -336,9 +445,12 @@ describe("role-aware dashboard", () => {
     expect(
       screen.getByRole("heading", { name: "Global fulfillment operations" }),
     ).toBeTruthy();
-    expect(screen.getByText("API health card")).toBeTruthy();
-    expect(screen.getByText("Pending Fulfillment")).toBeTruthy();
-    expect(screen.getByText("Completed Fulfillment")).toBeTruthy();
+    expect(screen.getByText("Total items")).toBeTruthy();
+    expect(screen.getByText("250")).toBeTruthy();
+    expect(screen.getByText("Out-of-stock items")).toBeTruthy();
+    expect(screen.getByText("Pending acceptance")).toBeTruthy();
+    expect(screen.getByText("Completed requisitions")).toBeTruthy();
+    expect(screen.queryByText("API health card")).toBeNull();
 
     const hrefs = screen
       .getAllByRole("link")

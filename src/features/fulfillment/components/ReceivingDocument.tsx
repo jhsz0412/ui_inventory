@@ -54,7 +54,7 @@ export default function ReceivingDocument({ details, selection, onBack }: {
         [data-receiving-document] { position: absolute; inset: 0 auto auto 0; width: 100%; background: white; color: black; }
         [role=dialog] { position: static !important; overflow: visible !important; max-height: none !important; translate: none !important; transform: none !important; }
       }`}</style>
-      <article data-receiving-document className="space-y-4 rounded-lg border p-5">
+      <article data-receiving-document className="space-y-4 rounded-lg border border-border p-5">
         <h3 className="text-lg font-semibold">{title}</h3>
         <dl className="space-y-2 text-sm">
           {[
@@ -62,7 +62,7 @@ export default function ReceivingDocument({ details, selection, onBack }: {
             ["Requisition", delivery.requisitionNumber], ["Requesting department", delivery.requestingDepartment],
             ["Formal issuance", details.issuanceNumber], ...rows,
           ].filter(([, value]) => value != null && value !== "").map(([label, value], index) => (
-            <div key={`${label}-${index}`} className="grid grid-cols-[minmax(7rem,auto)_1fr] gap-3 border-b pb-1">
+            <div key={`${label}-${index}`} className="grid grid-cols-[minmax(7rem,auto)_1fr] gap-3 border-b border-border pb-1">
               <dt className="font-medium">{label}</dt><dd className="break-words">{value}</dd>
             </div>
           ))}

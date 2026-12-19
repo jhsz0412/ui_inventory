@@ -80,6 +80,16 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--border);
+  }
+}
+
 * {
   box-sizing: border-box;
 }
