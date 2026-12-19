@@ -1,0 +1,25 @@
+.ris-preview { padding: 1rem; min-height: 100vh; background: var(--muted); overflow-x: auto; }
+.ris-actions { max-width: 210mm; margin: 0 auto 1rem; display: flex; justify-content: space-between; align-items: center; }
+.ris-paper { box-sizing: border-box; width: 210mm; min-height: 297mm; margin: auto; padding: 12mm; background: white; color: black; font: 10pt/1.3 "Times New Roman", serif; }
+.ris-paper h1 { text-align: center; font-size: 15pt; font-weight: bold; text-transform: uppercase; margin-bottom: 8mm; }
+.ris-entity { display: flex; justify-content: space-between; gap: 1em; margin-bottom: 4mm; }
+.ris-paper table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.ris-paper th, .ris-paper td { border: 1px solid black; padding: 1mm; overflow-wrap: anywhere; }
+.ris-paper th { font-weight: bold; }
+.ris-items, .ris-signatures { margin-top: -1px; text-align: center; }
+.ris-items thead tr:first-child { font-style: italic; }
+.ris-items td { height: 9mm; }
+.ris-items td:nth-child(3), .ris-items td:last-child { text-align: left; white-space: pre-wrap; }
+.ris-purpose { margin-top: -1px; min-height: 15mm; padding: 2mm; border: 1px solid black; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ris-signatures th:first-child { width: 14%; }
+.ris-signatures tbody th { text-align: left; font-weight: normal; }
+.ris-signatures tbody tr:first-child { height: 13mm; }
+.ris-signatures img { max-width: 100%; height: 11mm; object-fit: contain; margin: auto; }
+@media print {
+  @page ris { size: A4 portrait; margin: 12mm; }
+  .ris-preview { page: ris; padding: 0; background: white; min-height: 0; overflow: visible; }
+  .ris-preview > :not(.ris-paper) { display: none; }
+  .ris-paper { width: 100%; padding: 0; min-height: 0; margin: 0; }
+  .ris-paper thead { display: table-header-group; }
+  .ris-paper tr, .ris-signatures, .ris-purpose { break-inside: avoid; }
+}

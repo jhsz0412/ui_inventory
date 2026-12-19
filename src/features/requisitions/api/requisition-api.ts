@@ -1,5 +1,5 @@
 import { apiRequest } from "@/services/api-client";
-import type { Requisition } from "@/features/requisitions/types/requisition";
+import type { Requisition, RequisitionSlip } from "@/features/requisitions/types/requisition";
 import type {
   CreateCorrectionRequest,
   CreateIssuanceRequest,
@@ -34,6 +34,10 @@ export function getRequisitions() {
 
 export function getRequisition(id: string) {
   return apiRequest<Requisition>(`/api/requisitions/${id}`);
+}
+
+export function getRequisitionSlip(id: string) {
+  return apiRequest<RequisitionSlip>(`/api/requisitions/${id}/slip`);
 }
 
 export function createRequisition(request: CreateRequisitionRequest) {

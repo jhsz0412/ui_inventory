@@ -29,6 +29,33 @@ export type RequisitionParty = {
   fullName: string;
 };
 
+export type SlipSigner = {
+  name: string | null;
+  designation: string | null;
+  date: string | null;
+  signature: string | null;
+};
+
+export type RequisitionSlip = {
+  requisitionNumber: string;
+  office: string | null;
+  purpose: string;
+  items: {
+    stockNumber: string | null;
+    unit: string | null;
+    description: string | null;
+    requested: number;
+    available: boolean | null;
+    issued: number;
+    balance: number;
+    remarks: string | null;
+  }[];
+  requestedBy: SlipSigner | null;
+  approvedBy: SlipSigner | null;
+  issuedBy: SlipSigner | null;
+  receivedBy: SlipSigner[];
+};
+
 export type RequisitionDepartment = {
   departmentId: string;
   code: string;

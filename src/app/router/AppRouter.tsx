@@ -29,6 +29,7 @@ import PpmpDetailsPage from "@/features/planning/pages/PpmpDetailsPage";
 import PpmpUtilizationPage from "@/features/planning/pages/PpmpUtilizationPage";
 import RequisitionsPage from "@/features/requisitions/pages/RequisitionsPage";
 import RequisitionDetailsPage from "@/features/requisitions/pages/RequisitionDetailsPage";
+import RequisitionSlipPage from "@/features/requisitions/pages/RequisitionSlipPage";
 import ApprovalWorkflowsPage from "@/features/approvals/pages/ApprovalWorkflowsPage";
 import ApprovalInboxPage from "@/features/approvals/pages/ApprovalInboxPage";
 import ApprovalDetailsPage from "@/features/approvals/pages/ApprovalDetailsPage";
@@ -52,6 +53,9 @@ export default function AppRouter() {
         <Route path="/login" element={<LoginPage />} />
 
         <Route element={<ProtectedRoute />}>
+          <Route element={<PermissionRoute permission="requisitions.read" />}>
+            <Route path="requisitions/:requisitionId/slip" element={<RequisitionSlipPage />} />
+          </Route>
           <Route element={<AppLayout />}>
             <Route index element={<DashboardPage />} />
             <Route path="dashboard" element={<DashboardPage />} />
