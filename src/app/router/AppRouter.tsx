@@ -41,6 +41,9 @@ import { DELIVERY_PERMISSIONS } from "@/features/deliveries/permissions";
 import { FULFILLMENT_PERMISSIONS } from "@/features/fulfillment/permissions";
 
 import RequisitionOverviewPage from "@/features/requisitions/pages/RequisitionOverviewPage";
+import RequisitionTrackingPage from "@/features/requisitions/pages/RequisitionTrackingPage";
+import RequisitionTrackingDetailsPage from "@/features/requisitions/pages/RequisitionTrackingDetailsPage";
+import RequisitionHistoryPage from "@/features/requisitions/pages/RequisitionHistoryPage";
 
 export default function AppRouter() {
   return (
@@ -211,6 +214,10 @@ export default function AppRouter() {
             <Route element={<PermissionRoute permission="requisitions.read" />}>
               <Route path="requisitions" element={<RequisitionsPage />} />
               <Route path="requisitions/overview" element={<RequisitionOverviewPage />} />
+              <Route path="requisitions/tracking" element={<RequisitionTrackingPage />} />
+              <Route path="requisitions/tracking/:requisitionId" element={<RequisitionTrackingDetailsPage />} />
+              <Route path="requisitions/history" element={<RequisitionHistoryPage />} />
+              <Route path="requisitions/history/:requisitionId" element={<RequisitionHistoryPage />} />
             </Route>
             <Route
               path="requisitions/:requisitionId"
