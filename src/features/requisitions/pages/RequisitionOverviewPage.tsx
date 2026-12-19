@@ -31,9 +31,6 @@ export default function RequisitionOverviewPage() {
         <p className="text-sm text-muted-foreground">{overview.accessScope === "Global" ? "Global requisition activity" : overview.accessScope === "ProcessingDepartment" ? "Authorized processing activity" : "Your department's requisition activity"}</p>
       </div>
       <div className="flex gap-3 items-center">
-        <Link className="text-sm text-primary hover:underline" to="/requisitions/history">History &amp; Audit</Link>
-        <Link className="text-sm text-primary hover:underline" to="/requisitions/tracking">Requisition Tracking</Link>
-        <Link className="text-sm text-primary hover:underline" to="/requisitions">Department Requisitions</Link>
         <Button disabled={query.isFetching} onClick={() => void query.refetch()}>{query.isFetching ? "Refreshing..." : "Refresh"}</Button>
       </div>
     </header>

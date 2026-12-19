@@ -33,10 +33,12 @@ describe("Requisition Overview", () => {
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(state.refetch).toHaveBeenCalledOnce();
   });
-  it("shows an empty state and the existing department list link", () => {
+  it("shows an empty state without cross-page navigation links", () => {
     renderPage();
     expect(screen.getByText("No requisitions are available in your access scope.")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Department Requisitions" }).getAttribute("href")).toBe("/requisitions");
+    expect(screen.queryByRole("link", { name: "History & Audit" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Requisition Tracking" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Department Requisitions" })).toBeNull();
   });
   it("renders server statistics, status and department detail links", () => {
     state.data = {

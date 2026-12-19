@@ -27,9 +27,6 @@ function HistoryView({ id }: { id?: string }) {
       <div><h1 className="text-2xl font-semibold">Requisition History &amp; Audit</h1>
         <p className="mt-1 text-sm text-muted-foreground">Read-only accountability records. Events appear newest first.</p></div>
       <nav aria-label="Requisition pages" className="flex flex-wrap items-center gap-4 text-sm">
-        <Link className="text-primary hover:underline" to="/requisitions/overview">Overview</Link>
-        <Link className="text-primary hover:underline" to="/requisitions">Department Requisitions</Link>
-        <Link className="text-primary hover:underline" to="/requisitions/tracking">Tracking</Link>
         {id && <Link className="text-primary hover:underline" to="/requisitions/history">All history</Link>}
         <Button variant="outline" disabled={query.isFetching} onClick={() => void query.refetch()}>{query.isFetching ? "Refreshing..." : "Refresh"}</Button>
       </nav>

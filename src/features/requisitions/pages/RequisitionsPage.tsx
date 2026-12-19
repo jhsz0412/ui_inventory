@@ -6,7 +6,7 @@ import {
   Plus,
   RefreshCw,
 } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 
 import CreateRequisitionForm from "@/features/requisitions/components/CreateRequisitionForm";
 import RequisitionStatusBadge from "@/features/requisitions/components/RequisitionStatusBadge";
@@ -63,9 +63,6 @@ export default function RequisitionsPage() {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          {hasPermission(REQUISITION_PERMISSIONS.read) && <Link className="self-center text-sm text-primary hover:underline" to="/requisitions/history">History &amp; Audit</Link>}
-          {hasPermission(REQUISITION_PERMISSIONS.read) && <Link className="self-center text-sm text-primary hover:underline" to="/requisitions/tracking">Requisition Tracking</Link>}
-          {hasPermission(REQUISITION_PERMISSIONS.read) && <Link className="self-center text-sm text-primary hover:underline" to="/requisitions/overview">Requisition Overview</Link>}
           {canCreate && (
             <Button
               onClick={() => setIsCreateOpen(true)}

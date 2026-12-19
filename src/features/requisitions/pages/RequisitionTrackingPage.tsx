@@ -21,9 +21,6 @@ export default function RequisitionTrackingPage() {
       <div><h1 className="text-2xl font-semibold">Requisition Tracking</h1>
         <p className="mt-1 text-sm text-muted-foreground">Read-only progress for requisitions in your authorized scope.</p></div>
       <div className="flex flex-wrap items-center gap-4 text-sm">
-        <Link className="text-primary hover:underline" to="/requisitions/history">History &amp; Audit</Link>
-        <Link className="text-primary hover:underline" to="/requisitions/overview">Overview</Link>
-        <Link className="text-primary hover:underline" to="/requisitions">Department Requisitions</Link>
         <Button variant="outline" disabled={query.isFetching} onClick={() => void query.refetch()}>{query.isFetching ? "Refreshing..." : "Refresh"}</Button>
       </div>
     </header>
