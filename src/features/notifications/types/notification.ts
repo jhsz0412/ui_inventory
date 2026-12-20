@@ -15,7 +15,14 @@ export type NotificationType =
   | "RequisitionCancelled"
   | "RequisitionReadyForProcessing"
   | "RequisitionApprovalWorkflowMissing"
-  | "ApprovalWorkflowNoValidApprover";
+  | "ApprovalWorkflowNoValidApprover"
+  | "FulfillmentPreparationStarted"
+  | "FulfillmentStockShortage"
+  | "FulfillmentCancelled"
+  | "RequisitionPartiallyIssued"
+  | "RequisitionFullyIssued"
+  | "RequisitionIssuanceReturned"
+  | "RequisitionIssuanceCorrected";
 
 export type NotificationItem = {
   id: string;

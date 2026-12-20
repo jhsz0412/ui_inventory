@@ -25,6 +25,13 @@ export const NOTIFICATION_TYPE_TITLES: Record<NotificationType, string> = {
   RequisitionReadyForProcessing: "Requisition ready for processing",
   RequisitionApprovalWorkflowMissing: "Requisition approval workflow is missing",
   ApprovalWorkflowNoValidApprover: "Approval workflow has no valid approver",
+  FulfillmentPreparationStarted: "Fulfillment preparation started",
+  FulfillmentStockShortage: "Insufficient stock for fulfillment",
+  FulfillmentCancelled: "Fulfillment cancelled",
+  RequisitionPartiallyIssued: "Requisition partially issued",
+  RequisitionFullyIssued: "Requisition fully issued",
+  RequisitionIssuanceReturned: "Issuance returned",
+  RequisitionIssuanceCorrected: "Issuance corrected",
 };
 
 export function getNotificationTitle(notification: NotificationItem): string {

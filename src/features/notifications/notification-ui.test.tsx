@@ -14,6 +14,7 @@ import type {
   NotificationType,
 } from "@/features/notifications/types/notification";
 import {
+  getNotificationTitle,
   getSafeNotificationRoute,
   isUnreadForBadge,
   shouldShowToast,
@@ -449,5 +450,27 @@ describe("notification utilities", () => {
     expect(getSafeNotificationRoute("https://example.com")).toBeNull();
     expect(getSafeNotificationRoute("//example.com")).toBeNull();
     expect(getSafeNotificationRoute(null)).toBeNull();
+  });
+
+  it("provides fallback titles for fulfillment and issuance notification types", () => {
+    const cases: Array<[NotificationType, string]> = [
+      ["FulfillmentPreparationStarted", "Fulfillment preparation started"],
+      ["FulfillmentStockShortage", "Insufficient stock for fulfillment"],
+      ["FulfillmentCancelled", "Fulfillment cancelled"],
+      ["RequisitionPartiallyIssued", "Requisition partially issued"],
+      ["RequisitionFullyIssued", "Requisition fully issued"],
+      ["RequisitionIssuanceReturned", "Issuance returned"],
+      ["RequisitionIssuanceCorrected", "Issuance corrected"],
+    ];
+
+    for (const [type, expectedTitle] of cases) {
+      expect(
+        getNotificationTitle({
+          ...buildNotifications()[0],
+          type,
+          title: "",
+        }),
+      ).toBe(expectedTitle);
+    }
   });
 });
