@@ -1,0 +1,44 @@
+export type NotificationSeverity = "Critical" | "Standard" | "Audit";
+
+export type NotificationType =
+  | "PpmpSubmitted"
+  | "PpmpReturned"
+  | "PpmpRejected"
+  | "PpmpStepCompleted"
+  | "PpmpFullyApproved"
+  | "PpmpCancelled";
+
+export type NotificationItem = {
+  id: string;
+  type: NotificationType;
+  severity: NotificationSeverity;
+  title: string;
+  message: string;
+  route: string | null;
+  isRead: boolean;
+  createdAtUtc: string;
+  readAtUtc: string | null;
+};
+
+export type NotificationPage = {
+  items: NotificationItem[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  unreadCount: number;
+};
+
+export type NotificationUnreadCount = {
+  count: number;
+};
+
+export type NotificationMarkAllReadResult = {
+  updatedCount: number;
+};
+
+export type NotificationToast = {
+  id: string;
+  title: string;
+  message: string;
+  route: string | null;
+};

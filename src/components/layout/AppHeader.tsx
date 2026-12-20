@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { Bell, ChevronDown, Lock, LogOut, Menu, Search } from "lucide-react";
+import { ChevronDown, Lock, LogOut, Menu, Search } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import CommandPalette from "@/features/search/components/CommandPalette";
+import NotificationBell from "@/features/notifications/components/NotificationBell";
 import { useMenuItems } from "@/features/menu/hooks/use-menu-items";
 import {
   buildMenuTree,
@@ -169,13 +170,7 @@ export default function AppHeader({ onMenuClick }: AppHeaderProps) {
           </span>
         </button>
 
-        <button
-          type="button"
-          aria-label="Notifications"
-          className="relative rounded-lg border border-border p-2.5 text-muted-foreground hover:bg-muted"
-        >
-          <Bell size={18} />
-        </button>
+        <NotificationBell />
 
         <div className="hidden h-8 w-px bg-border sm:block" />
 
