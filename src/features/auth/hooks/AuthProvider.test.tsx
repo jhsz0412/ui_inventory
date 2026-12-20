@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { useState } from "react"
 import AuthProvider from "@/features/auth/hooks/AuthProvider"
 import { useAuth } from "@/features/auth/hooks/use-auth"
-import { readAuthSession } from "@/features/auth/api/auth-storage"
+import { BROWSER_SESSION_KEY, readAuthSession } from "@/features/auth/api/auth-storage"
 import { ApiError } from "@/services/api-error"
+import { apiRequest } from "@/services/api-client"
 import type { LoginResponse } from "@/features/auth/types/auth"
 
 const STORAGE_KEY = "inventory.auth.session"
@@ -40,6 +41,15 @@ function makeSession(overrides: Partial<LoginResponse> = {}): LoginResponse {
 
 function storeSession(session: LoginResponse) {
   sessionStorage.setItem(STORAGE_KEY, JSON.stringify(session))
+}
+
+function makeRenewableSession(overrides: Partial<LoginResponse> = {}): LoginResponse {
+  return makeSession({
+    sessionId: "session-1",
+    idleExpiresAtUtc: new Date(Date.now() + 30 * 60_000).toISOString(),
+    sessionExpiresAtUtc: new Date(Date.now() + 8 * 60 * 60_000).toISOString(),
+    ...overrides,
+  })
 }
 
 function AuthProbe() {
@@ -93,11 +103,96 @@ function renderAuth() {
 
 beforeEach(() => {
   sessionStorage.clear()
+  localStorage.clear()
   fetchMock.mockReset()
   vi.stubGlobal("fetch", fetchMock)
 })
 
 describe("AuthProvider session lifecycle", () => {
+  it("renews automatically before access expires and keeps the user signed in", async () => {
+    vi.useFakeTimers()
+    const initial = makeRenewableSession()
+    const next = makeRenewableSession({
+      expiresAtUtc: new Date(Date.now() + 29 * 60_000).toISOString(),
+      idleExpiresAtUtc: initial.idleExpiresAtUtc,
+    })
+    fetchMock.mockResolvedValueOnce(makeResponse(initial))
+      .mockResolvedValueOnce(makeResponse(next))
+
+    try {
+      renderAuth()
+      await act(async () => { fireEvent.click(screen.getByText("Login")) })
+      await act(async () => { await vi.advanceTimersByTimeAsync(14 * 60_000 + 30_000) })
+
+      const [url, init] = fetchMock.mock.calls[1]
+      expect(url).toMatch(/\/api\/identity\/refresh$/)
+      expect(init?.credentials).toBe("include")
+      expect(new Headers(init?.headers).get("X-Inventory-Session-Id")).toBe(initial.sessionId)
+      expect(new Headers(init?.headers).has("Authorization")).toBe(false)
+      expect(screen.getByTestId("state").textContent).toBe("authenticated")
+      expect(readAuthSession()?.accessToken).toBe(next.accessToken)
+      expect(readAuthSession()?.idleExpiresAtUtc).toBe(initial.idleExpiresAtUtc)
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("shares one refresh across requests after the access token expires", async () => {
+    vi.useFakeTimers()
+    const initial = makeRenewableSession()
+    const next = makeRenewableSession({
+      expiresAtUtc: new Date(Date.now() + 29 * 60_000).toISOString(),
+    })
+    fetchMock.mockResolvedValueOnce(makeResponse(initial))
+      .mockResolvedValueOnce(makeResponse(next))
+      .mockResolvedValue(makeResponse({ ok: true }))
+
+    try {
+      renderAuth()
+      await act(async () => { fireEvent.click(screen.getByText("Login")) })
+      vi.setSystemTime(Date.now() + 15 * 60_000 + 100)
+      await act(async () => {
+        await Promise.all([apiRequest("/api/first"), apiRequest("/api/second")])
+      })
+
+      expect(fetchMock.mock.calls.map(([url]) => String(url).split("/").at(-1))).toEqual(
+        ["login", "refresh", "first", "second"],
+      )
+      for (const [, init] of fetchMock.mock.calls.slice(-2)) {
+        expect(new Headers(init?.headers).get("Authorization")).toBe(`Bearer ${next.accessToken}`)
+      }
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("reports user input as activity and closes the session when renewal is rejected", async () => {
+    vi.useFakeTimers()
+    const expiresSoon = new Date(Date.now() + 60_000).toISOString()
+    const initial = makeRenewableSession({ expiresAtUtc: expiresSoon, idleExpiresAtUtc: expiresSoon })
+    const updatedDeadline = new Date(Date.now() + 30 * 60_000).toISOString()
+    fetchMock.mockResolvedValueOnce(makeResponse(initial))
+      .mockResolvedValueOnce(makeResponse({ idleExpiresAtUtc: updatedDeadline }))
+      .mockResolvedValueOnce(makeResponse({ message: "Session ended" }, 401))
+
+    try {
+      renderAuth()
+      await act(async () => { fireEvent.click(screen.getByText("Login")) })
+      await act(async () => { fireEvent.keyDown(window, { key: "Tab" }) })
+
+      expect(String(fetchMock.mock.calls[1][0])).toMatch(/\/api\/identity\/session\/activity$/)
+      expect(readAuthSession()?.idleExpiresAtUtc).toBe(updatedDeadline)
+
+      await act(async () => { await vi.advanceTimersByTimeAsync(30_000) })
+      expect(screen.getByTestId("state").textContent).toBe("unauthenticated")
+      expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull()
+      expect(localStorage.getItem(BROWSER_SESSION_KEY)).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it("finishes unauthenticated without calling the backend when nothing is stored", async () => {
     renderAuth()
 

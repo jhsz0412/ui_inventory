@@ -5,8 +5,21 @@
  * dependency), so it reports invalid sessions here and AuthProvider subscribes.
  */
 type UnauthorizedListener = (accessToken: string) => void
+type RenewalHandler = (sessionId: string) => Promise<string | null>
 
 const listeners = new Set<UnauthorizedListener>()
+let renewalHandler: RenewalHandler | undefined
+
+export function registerSessionRenewal(handler: RenewalHandler): () => void {
+  renewalHandler = handler
+  return () => {
+    if (renewalHandler === handler) renewalHandler = undefined
+  }
+}
+
+export function renewExpiredAccessToken(sessionId: string): Promise<string | null> {
+  return renewalHandler?.(sessionId) ?? Promise.resolve(null)
+}
 
 // A revoked token can be rejected by several concurrent requests. Only the
 // first rejection is reported so the app redirects to login exactly once.

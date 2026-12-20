@@ -4,7 +4,10 @@ import {
   clearAuthSessionForToken,
   readAuthSession,
 } from "@/features/auth/api/auth-storage";
-import { notifyUnauthorized } from "@/features/auth/api/auth-events";
+import {
+  notifyUnauthorized,
+  renewExpiredAccessToken,
+} from "@/features/auth/api/auth-events";
 
 export const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL || "http://localhost:5067"
@@ -135,6 +138,34 @@ async function executeFetch(url: string, init: RequestInit): Promise<Response> {
   }
 }
 
+async function sendRequest(path: string, options: ApiRequestOptions) {
+  const session = options.token === undefined && !options.suppressUnauthorizedEvent
+    ? readAuthSession(true)
+    : null;
+  let request = buildRequest(path, options);
+  const expiresAt = Date.parse(session?.expiresAtUtc ?? "");
+  const sessionId = session?.sessionId;
+
+  if (!request.accessToken && sessionId && expiresAt <= Date.now()) {
+    const token = await renewExpiredAccessToken(sessionId);
+    if (!token) throw new ApiError("Your session has ended. Please sign in again.", 401);
+    request = buildRequest(path, { ...options, token });
+  }
+
+  let response = await executeFetch(request.url, request.init);
+  if (response.status === 401 && sessionId &&
+      request.accessToken === session?.accessToken && expiresAt <= Date.now()) {
+    // The original bearer token expired while the request was in flight.
+    const token = await renewExpiredAccessToken(sessionId);
+    if (token && token !== request.accessToken) {
+      request = buildRequest(path, { ...options, token });
+      response = await executeFetch(request.url, request.init);
+    }
+  }
+
+  return { request, response };
+}
+
 function handleUnauthorized(
   response: Response,
   accessToken: string | null,
@@ -186,8 +217,7 @@ export async function apiRequest<T>(
   path: string,
   options: ApiRequestOptions = {},
 ): Promise<T> {
-  const request = buildRequest(path, options);
-  const response = await executeFetch(request.url, request.init);
+  const { request, response } = await sendRequest(path, options);
 
   if (response.status === 204) {
     return undefined as T;
@@ -223,8 +253,7 @@ export async function apiDownload(
   path: string,
   options: ApiRequestOptions = {},
 ): Promise<ApiDownloadResult> {
-  const request = buildRequest(path, options);
-  const response = await executeFetch(request.url, request.init);
+  const { request, response } = await sendRequest(path, options);
 
   if (!response.ok) {
     let responseText = "";

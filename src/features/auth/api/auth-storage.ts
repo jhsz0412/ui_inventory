@@ -1,6 +1,7 @@
 import type { AuthUser, LoginResponse } from "@/features/auth/types/auth"
 
 const AUTH_STORAGE_KEY = "inventory.auth.session"
+export const BROWSER_SESSION_KEY = "inventory.auth.browser-session"
 
 function isNonEmptyString(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0
@@ -10,7 +11,7 @@ function isNonEmptyString(value: unknown): value is string {
  * Reads the stored session and discards it when it is malformed or expired.
  * Returns `null` when there is no usable session.
  */
-export function readAuthSession(): LoginResponse | null {
+export function readAuthSession(allowExpired = false): LoginResponse | null {
   try {
     const stored = sessionStorage.getItem(AUTH_STORAGE_KEY)
 
@@ -22,10 +23,15 @@ export function readAuthSession(): LoginResponse | null {
       !session ||
       !isNonEmptyString(session.accessToken) ||
       !isNonEmptyString(session.expiresAtUtc) ||
-      !Number.isFinite(Date.parse(session.expiresAtUtc)) ||
-      Date.parse(session.expiresAtUtc) <= Date.now()
+      !Number.isFinite(Date.parse(session.expiresAtUtc))
     ) {
       clearAuthSession()
+      return null
+    }
+
+    if (Date.parse(session.expiresAtUtc) <= Date.now() && !(allowExpired && session.sessionId)) {
+      // Keep the session identifier even after its bearer token expires.
+      if (!session.sessionId) clearAuthSession()
       return null
     }
 
@@ -41,10 +47,41 @@ export function readAuthSession(): LoginResponse | null {
         ? session.tokenType
         : "Bearer",
       expiresAtUtc: session.expiresAtUtc,
+      ...(isNonEmptyString(session.sessionId) && {
+        sessionId: session.sessionId,
+        idleExpiresAtUtc: session.idleExpiresAtUtc,
+        sessionExpiresAtUtc: session.sessionExpiresAtUtc,
+      }),
     }
   } catch {
     clearAuthSession()
     return null
+  }
+}
+
+export function readBrowserSessionId(): string | null {
+  try {
+    return localStorage.getItem(BROWSER_SESSION_KEY)
+  } catch {
+    return null
+  }
+}
+
+export function saveBrowserSessionId(sessionId: string) {
+  try {
+    localStorage.setItem(BROWSER_SESSION_KEY, sessionId)
+  } catch {
+    // The current tab can still renew using its own session metadata.
+  }
+}
+
+export function clearBrowserSessionId(sessionId: string) {
+  try {
+    if (readBrowserSessionId() === sessionId) {
+      localStorage.removeItem(BROWSER_SESSION_KEY)
+    }
+  } catch {
+    // The server still invalidates the cookie session on logout.
   }
 }
 

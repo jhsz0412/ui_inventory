@@ -16,6 +16,9 @@ export type LoginResponse = AuthUser & {
   accessToken: string
   tokenType: string
   expiresAtUtc: string
+  sessionId?: string
+  idleExpiresAtUtc?: string
+  sessionExpiresAtUtc?: string
 }
 
 export type ChangePasswordRequest = {
