@@ -9,8 +9,13 @@ import {
   renewExpiredAccessToken,
 } from "@/features/auth/api/auth-events";
 
+// export const API_BASE_URL = (
+//   import.meta.env.VITE_API_BASE_URL || "http://localhost:5067"
+// ).replace(/\/+$/, "");
+
 export const API_BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL || "http://localhost:5067"
+  import.meta.env.VITE_API_BASE_URL ||
+  (import.meta.env.PROD ? window.location.origin : "http://localhost:5067")
 ).replace(/\/+$/, "");
 
 type ApiRequestOptions = Omit<RequestInit, "body"> & {
@@ -78,10 +83,7 @@ function getErrorMessage(payload: unknown, fallback: string): string {
   return fallback;
 }
 
-function buildRequest(
-  path: string,
-  options: ApiRequestOptions,
-): BuiltRequest {
+function buildRequest(path: string, options: ApiRequestOptions): BuiltRequest {
   const {
     token,
     body,
@@ -139,22 +141,28 @@ async function executeFetch(url: string, init: RequestInit): Promise<Response> {
 }
 
 async function sendRequest(path: string, options: ApiRequestOptions) {
-  const session = options.token === undefined && !options.suppressUnauthorizedEvent
-    ? readAuthSession(true)
-    : null;
+  const session =
+    options.token === undefined && !options.suppressUnauthorizedEvent
+      ? readAuthSession(true)
+      : null;
   let request = buildRequest(path, options);
   const expiresAt = Date.parse(session?.expiresAtUtc ?? "");
   const sessionId = session?.sessionId;
 
   if (!request.accessToken && sessionId && expiresAt <= Date.now()) {
     const token = await renewExpiredAccessToken(sessionId);
-    if (!token) throw new ApiError("Your session has ended. Please sign in again.", 401);
+    if (!token)
+      throw new ApiError("Your session has ended. Please sign in again.", 401);
     request = buildRequest(path, { ...options, token });
   }
 
   let response = await executeFetch(request.url, request.init);
-  if (response.status === 401 && sessionId &&
-      request.accessToken === session?.accessToken && expiresAt <= Date.now()) {
+  if (
+    response.status === 401 &&
+    sessionId &&
+    request.accessToken === session?.accessToken &&
+    expiresAt <= Date.now()
+  ) {
     // The original bearer token expired while the request was in flight.
     const token = await renewExpiredAccessToken(sessionId);
     if (token && token !== request.accessToken) {
@@ -171,11 +179,7 @@ function handleUnauthorized(
   accessToken: string | null,
   suppressUnauthorizedEvent: boolean,
 ) {
-  if (
-    response.status === 401 &&
-    accessToken &&
-    !suppressUnauthorizedEvent
-  ) {
+  if (response.status === 401 && accessToken && !suppressUnauthorizedEvent) {
     // The backend rejected a token we sent, so the session is expired or
     // revoked. 403 is deliberately ignored: the user is authenticated but
     // lacks authorization, which is not a session problem.
@@ -284,6 +288,8 @@ export async function apiDownload(
 
   return {
     blob: await response.blob(),
-    fileName: parseFileName(response.headers?.get("Content-Disposition") ?? null),
+    fileName: parseFileName(
+      response.headers?.get("Content-Disposition") ?? null,
+    ),
   };
 }
