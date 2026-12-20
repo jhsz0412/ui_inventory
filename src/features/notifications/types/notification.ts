@@ -22,7 +22,14 @@ export type NotificationType =
   | "RequisitionPartiallyIssued"
   | "RequisitionFullyIssued"
   | "RequisitionIssuanceReturned"
-  | "RequisitionIssuanceCorrected";
+  | "RequisitionIssuanceCorrected"
+  | "DeliveryCreated"
+  | "DeliveryPreparationStarted"
+  | "DeliveryReadyForDispatch"
+  | "DeliveryDispatched"
+  | "RequisitionFulfilledByDelivery"
+  | "DeliveryCancelled"
+  | "DeliveryFulfillmentRecovered";
 
 export type NotificationItem = {
   id: string;

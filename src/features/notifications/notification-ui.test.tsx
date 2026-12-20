@@ -24,6 +24,7 @@ const PPMP_ID = "11111111-1111-1111-1111-111111111111";
 const PPMP_ROUTE = `/planning/ppmps/${PPMP_ID}`;
 const REQUISITION_ID = "22222222-2222-2222-2222-222222222222";
 const REQUISITION_ROUTE = `/requisitions/${REQUISITION_ID}`;
+const DELIVERY_DISPATCH_ROUTE = "/fulfillment/dispatch";
 const APPROVAL_WORKFLOWS_ROUTE = "/approvals/workflows";
 
 type ExpectedCopy = {
@@ -171,8 +172,63 @@ const requisitionEvents: Array<ExpectedCopy & { route: string }> = [
   },
 ];
 
+const deliveryEvents: Array<ExpectedCopy & { route: string }> = [
+  {
+    type: "DeliveryCreated", severity: "Standard", title: "Delivery created",
+    message: "Delivery DEL-20261220-0001 was created for requisition CS-26-12-001 and is being prepared.",
+    route: REQUISITION_ROUTE,
+  },
+  {
+    type: "DeliveryPreparationStarted", severity: "Standard", title: "Delivery preparation started",
+    message: "Preparation started for delivery DEL-20261220-0001 for requisition CS-26-12-001.",
+    route: REQUISITION_ROUTE,
+  },
+  {
+    type: "DeliveryReadyForDispatch", severity: "Standard", title: "Delivery ready for dispatch",
+    message: "Delivery DEL-20261220-0001 for requisition CS-26-12-001 is ready for dispatch.",
+    route: REQUISITION_ROUTE,
+  },
+  {
+    type: "DeliveryDispatched", severity: "Standard", title: "Delivery dispatched",
+    message: "Delivery DEL-20261220-0001 for requisition CS-26-12-001 has been dispatched.",
+    route: REQUISITION_ROUTE,
+  },
+  {
+    type: "RequisitionFulfilledByDelivery", severity: "Standard", title: "Requisition fulfilled",
+    message: "Requisition CS-26-12-001 is now fulfilled after delivery DEL-20261220-0001 was dispatched.",
+    route: REQUISITION_ROUTE,
+  },
+  {
+    type: "DeliveryCancelled", severity: "Standard", title: "Delivery cancelled",
+    message: "Delivery DEL-20261220-0001 for requisition CS-26-12-001 was cancelled.",
+    route: DELIVERY_DISPATCH_ROUTE,
+  },
+  {
+    type: "DeliveryFulfillmentRecovered", severity: "Standard", title: "Requisition fulfillment recovered",
+    message: "Requisition CS-26-12-001 was marked fulfilled while recovering delivery DEL-20261220-0001.",
+    route: DELIVERY_DISPATCH_ROUTE,
+  },
+];
+
 describe("NotificationBell", () => {
   it.each(requisitionEvents)("shows $title and opens the linked page", async (event) => {
+    const [notification] = buildNotifications(event);
+    const markAsRead = vi.fn().mockResolvedValue(undefined);
+    renderBell(createContextValue({
+      notifications: [notification],
+      unreadCount: event.severity === "Audit" ? 0 : 1,
+      markAsRead,
+    }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Notifications" }));
+    expect(screen.getByText(event.message)).toBeTruthy();
+    fireEvent.click(screen.getByText(event.title));
+
+    await waitFor(() => expect(screen.getByTestId("location").textContent).toBe(event.route));
+    expect(markAsRead).toHaveBeenCalledWith(notification.id);
+  });
+
+  it.each(deliveryEvents)("shows delivery notification $title and opens the linked page", async (event) => {
     const [notification] = buildNotifications(event);
     const markAsRead = vi.fn().mockResolvedValue(undefined);
     renderBell(createContextValue({
@@ -452,7 +508,7 @@ describe("notification utilities", () => {
     expect(getSafeNotificationRoute(null)).toBeNull();
   });
 
-  it("provides fallback titles for fulfillment and issuance notification types", () => {
+  it("provides fallback titles for fulfillment, issuance and delivery notification types", () => {
     const cases: Array<[NotificationType, string]> = [
       ["FulfillmentPreparationStarted", "Fulfillment preparation started"],
       ["FulfillmentStockShortage", "Insufficient stock for fulfillment"],
@@ -461,6 +517,13 @@ describe("notification utilities", () => {
       ["RequisitionFullyIssued", "Requisition fully issued"],
       ["RequisitionIssuanceReturned", "Issuance returned"],
       ["RequisitionIssuanceCorrected", "Issuance corrected"],
+      ["DeliveryCreated", "Delivery created"],
+      ["DeliveryPreparationStarted", "Delivery preparation started"],
+      ["DeliveryReadyForDispatch", "Delivery ready for dispatch"],
+      ["DeliveryDispatched", "Delivery dispatched"],
+      ["RequisitionFulfilledByDelivery", "Requisition fulfilled"],
+      ["DeliveryCancelled", "Delivery cancelled"],
+      ["DeliveryFulfillmentRecovered", "Requisition fulfillment recovered"],
     ];
 
     for (const [type, expectedTitle] of cases) {

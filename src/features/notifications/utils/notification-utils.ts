@@ -32,6 +32,13 @@ export const NOTIFICATION_TYPE_TITLES: Record<NotificationType, string> = {
   RequisitionFullyIssued: "Requisition fully issued",
   RequisitionIssuanceReturned: "Issuance returned",
   RequisitionIssuanceCorrected: "Issuance corrected",
+  DeliveryCreated: "Delivery created",
+  DeliveryPreparationStarted: "Delivery preparation started",
+  DeliveryReadyForDispatch: "Delivery ready for dispatch",
+  DeliveryDispatched: "Delivery dispatched",
+  RequisitionFulfilledByDelivery: "Requisition fulfilled",
+  DeliveryCancelled: "Delivery cancelled",
+  DeliveryFulfillmentRecovered: "Requisition fulfillment recovered",
 };
 
 export function getNotificationTitle(notification: NotificationItem): string {
