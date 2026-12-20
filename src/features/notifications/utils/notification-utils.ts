@@ -16,6 +16,11 @@ export const NOTIFICATION_TYPE_TITLES: Record<NotificationType, string> = {
   PpmpStepCompleted: "PPMP approval step completed",
   PpmpFullyApproved: "PPMP fully approved",
   PpmpCancelled: "PPMP approval cancelled",
+  RequisitionSubmitted: "Requisition submitted for approval",
+  RequisitionStepCompleted: "Requisition approval step completed",
+  RequisitionFullyApproved: "Requisition fully approved",
+  RequisitionRejected: "Requisition rejected",
+  ApprovalWorkflowNoValidApprover: "Approval workflow has no valid approver",
 };
 
 export function getNotificationTitle(notification: NotificationItem): string {

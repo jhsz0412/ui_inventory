@@ -6,7 +6,12 @@ export type NotificationType =
   | "PpmpRejected"
   | "PpmpStepCompleted"
   | "PpmpFullyApproved"
-  | "PpmpCancelled";
+  | "PpmpCancelled"
+  | "RequisitionSubmitted"
+  | "RequisitionStepCompleted"
+  | "RequisitionFullyApproved"
+  | "RequisitionRejected"
+  | "ApprovalWorkflowNoValidApprover";
 
 export type NotificationItem = {
   id: string;

@@ -21,6 +21,9 @@ import {
 
 const PPMP_ID = "11111111-1111-1111-1111-111111111111";
 const PPMP_ROUTE = `/planning/ppmps/${PPMP_ID}`;
+const REQUISITION_ID = "22222222-2222-2222-2222-222222222222";
+const REQUISITION_ROUTE = `/requisitions/${REQUISITION_ID}`;
+const APPROVAL_WORKFLOWS_ROUTE = "/approvals/workflows";
 
 type ExpectedCopy = {
   type: NotificationType;
@@ -163,6 +166,111 @@ describe("NotificationBell", () => {
       expect(screen.getByTestId("location").textContent).toBe(PPMP_ROUTE);
     });
     expect(markAsRead).toHaveBeenCalledWith("notification-0");
+  });
+
+  it("renders the expected Requisition and administrator notification copy", () => {
+    const requisitionNotifications: Array<{
+      type: NotificationType;
+      severity: NotificationSeverity;
+      title: string;
+      message: string;
+    }> = [
+      {
+        type: "RequisitionSubmitted",
+        severity: "Critical",
+        title: "Requisition submitted for approval",
+        message:
+          "Requisition REQ-2026-001 was submitted and is awaiting your approval.",
+      },
+      {
+        type: "RequisitionStepCompleted",
+        severity: "Critical",
+        title: "Requisition approval step completed",
+        message: "Requisition REQ-2026-001 is now awaiting your approval.",
+      },
+      {
+        type: "RequisitionFullyApproved",
+        severity: "Standard",
+        title: "Requisition fully approved",
+        message: "Requisition REQ-2026-001 has been fully approved.",
+      },
+      {
+        type: "RequisitionRejected",
+        severity: "Critical",
+        title: "Requisition rejected",
+        message: "Requisition REQ-2026-001 was rejected.",
+      },
+      {
+        type: "ApprovalWorkflowNoValidApprover",
+        severity: "Critical",
+        title: "Approval workflow has no valid approver",
+        message:
+          "The active Requisition approval workflow 'Department Approval' has no valid assigned approver.",
+      },
+    ];
+
+    renderBell(
+      createContextValue({
+        notifications: requisitionNotifications.map((entry, index) => ({
+          id: `requisition-notification-${index}`,
+          type: entry.type,
+          severity: entry.severity,
+          title: entry.title,
+          message: entry.message,
+          route:
+            entry.type === "ApprovalWorkflowNoValidApprover"
+              ? APPROVAL_WORKFLOWS_ROUTE
+              : REQUISITION_ROUTE,
+          isRead: false,
+          createdAtUtc: "2026-12-20T05:00:00Z",
+          readAtUtc: null,
+        })),
+        unreadCount: 5,
+      }),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Notifications" }));
+
+    for (const entry of requisitionNotifications) {
+      expect(screen.getByText(entry.title)).toBeTruthy();
+      expect(screen.getByText(entry.message)).toBeTruthy();
+    }
+  });
+
+  it("navigates to a Requisition route and marks the notification read", async () => {
+    const markAsRead = vi.fn().mockResolvedValue(undefined);
+    const notification: NotificationItem = {
+      id: "requisition-notification-0",
+      type: "RequisitionSubmitted",
+      severity: "Critical",
+      title: "Requisition submitted for approval",
+      message:
+        "Requisition REQ-2026-001 was submitted and is awaiting your approval.",
+      route: REQUISITION_ROUTE,
+      isRead: false,
+      createdAtUtc: "2026-12-20T05:00:00Z",
+      readAtUtc: null,
+    };
+
+    renderBell(
+      createContextValue({
+        notifications: [notification],
+        unreadCount: 1,
+        markAsRead,
+      }),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Notifications" }));
+    fireEvent.click(
+      screen.getByText("Requisition submitted for approval").closest("button")!,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("location").textContent).toBe(
+        REQUISITION_ROUTE,
+      );
+    });
+    expect(markAsRead).toHaveBeenCalledWith("requisition-notification-0");
   });
 
   it("shows the unread badge only when there are unread notifications", () => {
