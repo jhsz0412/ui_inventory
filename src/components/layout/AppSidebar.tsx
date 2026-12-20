@@ -105,8 +105,7 @@ export default function AppSidebar({
 
   function isMenuItemActive(node: MenuItemNode): boolean {
     return (
-      node.route !== null &&
-      normalizeMenuRoute(node.route) === activeMenuRoute
+      node.route !== null && normalizeMenuRoute(node.route) === activeMenuRoute
     );
   }
 
@@ -403,9 +402,7 @@ export default function AppSidebar({
                   : "px-3 py-2 text-sm text-muted-foreground"
               }
             >
-              {isCollapsed
-                ? "No menus"
-                : "No active menu items are available."}
+              {isCollapsed ? "No menus" : "No active menu items are available."}
             </p>
           )}
 
@@ -413,9 +410,7 @@ export default function AppSidebar({
             <Tooltip.Provider delay={0}>
               <div
                 className={
-                  isCollapsed
-                    ? "flex flex-col items-center gap-2"
-                    : "space-y-1"
+                  isCollapsed ? "flex flex-col items-center gap-2" : "space-y-1"
                 }
               >
                 {menuTree.map((item) =>
@@ -430,7 +425,7 @@ export default function AppSidebar({
 
         {!isCollapsed && (
           <div className="border-t border-border px-5 py-4">
-            <p className="text-xs text-muted-foreground">Inventory workspace</p>
+            <p className="text-xs text-muted-foreground">Inventory Workspace</p>
           </div>
         )}
       </aside>
