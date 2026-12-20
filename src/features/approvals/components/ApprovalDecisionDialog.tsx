@@ -5,6 +5,7 @@ import { CircleAlert } from "lucide-react";
 import {
   approveRequisition,
   rejectRequisition,
+  returnRequisition,
 } from "@/features/approvals/api/approval-api";
 import {
   approvalInboxQueryKey,
@@ -23,9 +24,10 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 
-export type ApprovalDecision = "approve" | "reject";
+export type ApprovalDecision = "approve" | "reject" | "return";
 
 type ApprovalDecisionDialogProps = {
+  approvalId: string;
   requisitionId: string;
   requisitionNumber: string;
   decision: ApprovalDecision;
@@ -33,9 +35,10 @@ type ApprovalDecisionDialogProps = {
   onSuccess: (message: string) => void;
 };
 
-const REJECTION_REASON_MIN_LENGTH = 10;
+const DECISION_REASON_MIN_LENGTH = 10;
 
 export default function ApprovalDecisionDialog({
+  approvalId,
   requisitionId,
   requisitionNumber,
   decision,
@@ -46,15 +49,21 @@ export default function ApprovalDecisionDialog({
   const [comments, setComments] = useState("");
   const [validationError, setValidationError] = useState("");
   const isApprove = decision === "approve";
+  const isReturn = decision === "return";
+  const actionLabel = isApprove ? "Approve" : isReturn ? "Return" : "Reject";
+  const reasonLabel = isReturn ? "Return reason" : "Rejection reason";
+  const sendDecision = {
+    approve: approveRequisition,
+    reject: rejectRequisition,
+    return: returnRequisition,
+  }[decision];
 
   const decisionMutation = useMutation({
     mutationFn: () => {
       const trimmed = comments.trim();
-      const request = { comments: trimmed || null };
+      const request = { approvalId, comments: trimmed || null };
 
-      return isApprove
-        ? approveRequisition(requisitionId, request)
-        : rejectRequisition(requisitionId, request);
+      return sendDecision(requisitionId, request);
     },
     onSuccess: async () => {
       await Promise.all([
@@ -70,7 +79,9 @@ export default function ApprovalDecisionDialog({
       onSuccess(
         isApprove
           ? `Requisition ${requisitionNumber} approved.`
-          : `Requisition ${requisitionNumber} rejected.`,
+          : isReturn
+            ? `Requisition ${requisitionNumber} returned for revision.`
+            : `Requisition ${requisitionNumber} rejected.`,
       );
     },
   });
@@ -78,9 +89,9 @@ export default function ApprovalDecisionDialog({
   function handleConfirm() {
     const trimmed = comments.trim();
 
-    if (!isApprove && trimmed.length < REJECTION_REASON_MIN_LENGTH) {
+    if (!isApprove && trimmed.length < DECISION_REASON_MIN_LENGTH) {
       setValidationError(
-        `Provide a meaningful rejection reason of at least ${REJECTION_REASON_MIN_LENGTH} characters.`,
+        `Provide a ${reasonLabel.toLowerCase()} of at least ${DECISION_REASON_MIN_LENGTH} characters.`,
       );
       return;
     }
@@ -92,7 +103,7 @@ export default function ApprovalDecisionDialog({
   const mutationError = decisionMutation.isError
     ? getApprovalsErrorMessage(
         decisionMutation.error,
-        `Unable to ${isApprove ? "approve" : "reject"} the requisition.`,
+        `Unable to ${decision} the requisition.`,
       )
     : "";
 
@@ -109,12 +120,14 @@ export default function ApprovalDecisionDialog({
       <DialogContent showCloseButton={!decisionMutation.isPending}>
         <DialogHeader>
           <DialogTitle>
-            {isApprove ? "Approve requisition?" : "Reject requisition?"}
+            {actionLabel} requisition?
           </DialogTitle>
           <DialogDescription>
             {isApprove
               ? "Your approval will advance this requisition to the next approval step or complete the approval process."
-              : "The requisition will be rejected and the approval process will stop. A clear reason is required."}
+              : isReturn
+                ? "The current approval will close. The requester can edit and resubmit the requisition."
+                : "The requisition will be rejected and the approval process will stop. A clear reason is required."}
           </DialogDescription>
         </DialogHeader>
 
@@ -127,7 +140,7 @@ export default function ApprovalDecisionDialog({
 
         <div className="space-y-2">
           <Label htmlFor="approval-decision-comments">
-            {isApprove ? "Comments" : "Rejection reason"}{" "}
+            {isApprove ? "Comments" : reasonLabel}{" "}
             <span className="text-muted-foreground">
               {isApprove ? "(optional)" : "(required)"}
             </span>
@@ -150,14 +163,16 @@ export default function ApprovalDecisionDialog({
             placeholder={
               isApprove
                 ? "Reviewed and approved."
-                : "Explain why this requisition is being rejected"
+                : isReturn
+                  ? "Describe what needs to change before resubmission"
+                  : "Explain why this requisition is being rejected"
             }
             disabled={decisionMutation.isPending}
           />
           <p className="text-xs text-muted-foreground">
             {isApprove
               ? "Comments are recorded in the requisition approval history."
-              : `At least ${REJECTION_REASON_MIN_LENGTH} characters. This reason is recorded in the approval history.`}
+              : `At least ${DECISION_REASON_MIN_LENGTH} characters. This reason is recorded in the approval history.`}
           </p>
           {validationError && (
             <p role="alert" className="text-sm text-destructive">
@@ -198,9 +213,7 @@ export default function ApprovalDecisionDialog({
           >
             {decisionMutation.isPending
               ? "Submitting..."
-              : isApprove
-                ? "Approve requisition"
-                : "Reject requisition"}
+              : `${actionLabel} requisition`}
           </Button>
         </DialogFooter>
       </DialogContent>

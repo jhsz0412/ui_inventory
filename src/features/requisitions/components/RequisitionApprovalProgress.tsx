@@ -1,4 +1,5 @@
 import { LoaderCircle, ShieldCheck } from "lucide-react";
+import { Link } from "react-router-dom";
 
 import ApprovalAuditHistory from "@/features/approvals/components/ApprovalAuditHistory";
 import { useRequisitionApproval } from "@/features/approvals/hooks/use-approvals";
@@ -40,9 +41,12 @@ export default function RequisitionApprovalProgress({
     <div className="rounded-xl border border-border bg-card">
       <div className="border-b border-border p-4">
         <h2 className="font-semibold">Approval progress</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Read-only. Approval decisions are recorded in the approval inbox.
-        </p>
+        {currentApproverName && requisition.status === "Submitted" && (
+          <Link className="mt-1 inline-block text-sm text-primary hover:underline"
+            to={`/approvals/inbox/${requisition.id}`}>
+            Open approval details
+          </Link>
+        )}
       </div>
 
       <div className="grid gap-4 border-b border-border p-4 sm:grid-cols-3">
@@ -51,7 +55,11 @@ export default function RequisitionApprovalProgress({
             Approval state
           </p>
           <p className="mt-1 font-semibold">
-            {summary?.isCompleted
+            {requisition.status === "Returned"
+              ? "Returned for revision"
+              : approval?.isCancelled || requisition.status === "Cancelled"
+                ? "Closed"
+                : summary?.isCompleted
               ? "Completed"
               : summary?.isRejected
                 ? "Rejected"
@@ -156,7 +164,7 @@ export default function RequisitionApprovalProgress({
                       {step.approverEmployeeName ?? "—"}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3">
-                      {getApprovalStepStatusLabel(step.status)}
+                      {getApprovalStepStatusLabel(approval.isCancelled && step.status === 1 ? 4 : step.status)}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
                       {step.actedAtUtc ? formatDateTime(step.actedAtUtc) : "—"}

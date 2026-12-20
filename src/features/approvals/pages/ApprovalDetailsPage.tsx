@@ -257,7 +257,7 @@ export default function ApprovalDetailsPage() {
     !isRequester &&
     isSubmitted &&
     !approval.isCompleted &&
-    !approval.isRejected;
+    !approval.isRejected && !approval.isCancelled;
   const canApprove =
     canDecide && hasPermission(REQUISITION_PERMISSIONS.approve);
   const canReject =
@@ -316,6 +316,17 @@ export default function ApprovalDetailsPage() {
           {canReject && (
             <Button
               type="button"
+              variant="outline"
+              onClick={() => setDecision("return")}
+              className="h-10 px-4"
+            >
+              Return for revision
+            </Button>
+          )}
+
+          {canReject && (
+            <Button
+              type="button"
               variant="destructive"
               onClick={() => setDecision("reject")}
               className="h-10 px-4"
@@ -354,6 +365,7 @@ export default function ApprovalDetailsPage() {
       {!isCurrentApprover &&
         !approval.isCompleted &&
         !approval.isRejected &&
+        !approval.isCancelled &&
         isSubmitted && (
           <div className="rounded-md border border-border bg-muted/40 p-3 text-sm text-muted-foreground">
             This requisition is waiting for{" "}
@@ -397,7 +409,9 @@ export default function ApprovalDetailsPage() {
             Approval progress
           </p>
           <p className="mt-1 font-semibold">
-            {approval.isCompleted
+            {approval.isCancelled
+              ? requisition.status === "Returned" ? "Returned for revision" : "Closed"
+              : approval.isCompleted
               ? "Completed"
               : approval.isRejected
                 ? "Rejected"
@@ -417,7 +431,9 @@ export default function ApprovalDetailsPage() {
         <div className="border-b border-border p-4">
           <h2 className="font-semibold">Approval progress</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            {approval.isRejected
+            {approval.isCancelled
+              ? "This approval sequence has closed."
+              : approval.isRejected
               ? "This approval was rejected and the sequence stopped."
               : approval.isCompleted
                 ? "Every approval step has been completed."
@@ -439,8 +455,8 @@ export default function ApprovalDetailsPage() {
                 step.approverEmployeeId ===
                   approval.currentApproverEmployeeId &&
                 !approval.isCompleted &&
-                !approval.isRejected;
-              const isRemaining = step.status === 1 && !isCurrent;
+                !approval.isRejected && !approval.isCancelled;
+              const isRemaining = step.status === 1 && !isCurrent && !approval.isCancelled;
               const isLast = index === orderedSteps.length - 1;
 
               return (
@@ -510,7 +526,7 @@ export default function ApprovalDetailsPage() {
                       </div>
 
                       <ApprovalStepStatusBadge
-                        status={step.status}
+                        status={approval.isCancelled && step.status === 1 ? 4 : step.status}
                         isCurrent={isCurrent}
                         isRemaining={isRemaining}
                       />
@@ -547,6 +563,7 @@ export default function ApprovalDetailsPage() {
 
       {decision && (
         <ApprovalDecisionDialog
+          approvalId={approval.id}
           requisitionId={requisition.id}
           requisitionNumber={requisition.requisitionNumber}
           decision={decision}

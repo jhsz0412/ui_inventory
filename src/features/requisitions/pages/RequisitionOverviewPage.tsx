@@ -10,7 +10,7 @@ import { usePermissions } from "@/features/auth/hooks/use-permissions";
 const statistics = [
   ["Draft", "Draft"], ["Submitted", "Submitted"],
   ["ApprovalInProgress", "Approval in progress"], ["Approved", "Approved"],
-  ["Rejected", "Rejected"], ["Cancelled", "Cancelled"],
+  ["Returned", "Returned for revision"], ["Rejected", "Rejected"], ["Cancelled", "Cancelled"],
   ["FulfillmentInProgress", "Fulfillment in progress"], ["Dispatched", "Dispatched"],
   ["PartiallyReceived", "Partially received"], ["Completed", "Completed"],
   ["OpenExceptions", "Open exceptions"],

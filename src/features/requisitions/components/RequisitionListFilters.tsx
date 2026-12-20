@@ -26,7 +26,7 @@ export default function RequisitionListFilters({ filters, creators, fiscalYears,
       <label className="text-sm">Status
         <select className={controlClassName} value={draft.status} onChange={event => update("status", event.target.value)}>
           <option value="">All statuses</option>
-          {["Draft", "Submitted", "Approved", "Rejected", "Cancelled", "FulfillmentInProgress", "Fulfilled"].map(status => <option key={status} value={status}>{status === "FulfillmentInProgress" ? "Fulfillment in progress" : status}</option>)}
+          {["Draft", "Submitted", "Approved", "Returned", "Rejected", "Cancelled", "FulfillmentInProgress", "Fulfilled"].map(status => <option key={status} value={status}>{status === "FulfillmentInProgress" ? "Fulfillment in progress" : status}</option>)}
         </select>
       </label>
       <label className="text-sm">Approval

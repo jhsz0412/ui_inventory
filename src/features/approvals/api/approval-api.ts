@@ -147,3 +147,13 @@ export function rejectRequisition(
     },
   );
 }
+
+export function returnRequisition(
+  requisitionId: string,
+  request: ApprovalDecisionRequest,
+) {
+  return apiRequest<ApprovalDecisionResponse>(
+    `/api/requisitions/${requisitionId}/return`,
+    { method: "POST", body: request },
+  );
+}

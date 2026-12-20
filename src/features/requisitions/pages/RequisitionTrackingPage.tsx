@@ -29,7 +29,7 @@ export default function RequisitionTrackingPage() {
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <label className="text-sm">Search requisition number<input className={controlClassName} maxLength={200} value={draft.search} onChange={event => setDraft({ ...draft, search: event.target.value })} /></label>
         <label className="text-sm">Status<select className={controlClassName} value={draft.status} onChange={event => setDraft({ ...draft, status: event.target.value })}>
-          <option value="">All statuses</option>{["Draft", "Submitted", "Approved", "Rejected", "Cancelled", "FulfillmentInProgress", "Fulfilled"].map(status => <option key={status} value={status}>{trackingLabel(status)}</option>)}
+          <option value="">All statuses</option>{["Draft", "Submitted", "Approved", "Returned", "Rejected", "Cancelled", "FulfillmentInProgress", "Fulfilled"].map(status => <option key={status} value={status}>{trackingLabel(status)}</option>)}
         </select></label>
         <label className="text-sm">Progress<select className={controlClassName} value={draft.progress} onChange={event => setDraft({ ...draft, progress: event.target.value })}>
           <option value="">All stages</option>{trackingStages.map(stage => <option key={stage} value={stage}>{trackingLabel(stage)}</option>)}

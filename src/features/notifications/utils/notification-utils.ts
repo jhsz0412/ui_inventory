@@ -20,6 +20,10 @@ export const NOTIFICATION_TYPE_TITLES: Record<NotificationType, string> = {
   RequisitionStepCompleted: "Requisition approval step completed",
   RequisitionFullyApproved: "Requisition fully approved",
   RequisitionRejected: "Requisition rejected",
+  RequisitionReturned: "Requisition returned for revision",
+  RequisitionCancelled: "Requisition cancelled",
+  RequisitionReadyForProcessing: "Requisition ready for processing",
+  RequisitionApprovalWorkflowMissing: "Requisition approval workflow is missing",
   ApprovalWorkflowNoValidApprover: "Approval workflow has no valid approver",
 };
 

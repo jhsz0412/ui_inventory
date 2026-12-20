@@ -35,8 +35,7 @@ import { formatDateTime } from "@/features/organization/shared/utils/date";
 import { ApiError } from "@/services/api-error";
 import { Button } from "@/components/ui/button";
 
-/** Backend allows cancellation only while the requisition is draft or submitted. */
-const CANCELLABLE_STATUSES = ["Draft", "Submitted"];
+const CANCELLABLE_STATUSES = ["Draft", "Returned", "Submitted"];
 
 export default function RequisitionDetailsPage() {
   const { requisitionId } = useParams<{ requisitionId: string }>();
@@ -121,11 +120,11 @@ export default function RequisitionDetailsPage() {
     );
   }
 
-  const isDraft = requisition.status === "Draft";
+  const canRevise = requisition.status === "Draft" || requisition.status === "Returned";
   const canManageItems =
-    isDraft && hasPermission(REQUISITION_PERMISSIONS.update);
+    canRevise && hasPermission(REQUISITION_PERMISSIONS.update);
   const canSubmit =
-    isDraft && hasPermission(REQUISITION_PERMISSIONS.submit);
+    canRevise && hasPermission(REQUISITION_PERMISSIONS.submit);
   const canCancel =
     hasPermission(REQUISITION_PERMISSIONS.cancel) &&
     CANCELLABLE_STATUSES.includes(requisition.status);
@@ -287,7 +286,7 @@ export default function RequisitionDetailsPage() {
             </span>
             <p className="mt-3 font-medium">No items in this requisition</p>
             <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-              {isDraft
+              {canRevise
                 ? "Add items from the department's approved PPMP. Manual item entry is not allowed."
                 : "Items can only be added while the requisition is in draft."}
             </p>
@@ -470,7 +469,7 @@ export default function RequisitionDetailsPage() {
       {isSubmitting && (
         <RequisitionActionDialog
           title="Submit requisition for approval?"
-          description="Submitting starts the department's requisition approval workflow. Items can no longer be changed after submission."
+          description="Submitting starts the department's requisition approval workflow. Items can be changed again if an approver returns the requisition for revision."
           reference={requisition.requisitionNumber}
           detail={`${requisition.items.length} item${
             requisition.items.length === 1 ? "" : "s"

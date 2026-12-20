@@ -4,9 +4,9 @@ import type { Requisition } from "@/features/requisitions/types/requisition";
  * Numeric values come directly from Approvals.Domain.Enums. The API does not
  * configure a string enum converter, so these are serialized as numbers.
  */
-export type ApprovalStepStatus = 1 | 2 | 3 | 4;
+export type ApprovalStepStatus = 1 | 2 | 3 | 4 | 5;
 
-export type ApprovalAuditAction = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
+export type ApprovalAuditAction = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
 
 /**
  * The business process a workflow governs. A department may keep one active
@@ -84,6 +84,7 @@ export type RequisitionApproval = {
   departmentId: string;
   isCompleted: boolean;
   isRejected: boolean;
+  isCancelled?: boolean;
   startedAtUtc: string;
   completedAtUtc: string | null;
   currentApproverEmployeeId: string | null;
@@ -168,6 +169,7 @@ export type ApprovalAuditLog = {
 };
 
 export type ApprovalDecisionRequest = {
+  approvalId?: string;
   comments: string | null;
 };
 

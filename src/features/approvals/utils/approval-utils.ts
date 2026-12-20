@@ -35,6 +35,7 @@ export const APPROVAL_STEP_STATUS_LABELS: Record<
   2: "Approved",
   3: "Rejected",
   4: "Skipped",
+  5: "Returned",
 };
 
 export const APPROVAL_AUDIT_ACTION_LABELS: Record<
@@ -51,6 +52,7 @@ export const APPROVAL_AUDIT_ACTION_LABELS: Record<
   8: "Workflow activated",
   9: "Workflow deactivated",
   10: "Approval rejected",
+  11: "Approval returned for revision",
 };
 
 const requisitionStatuses: RequisitionStatus[] = [

@@ -127,7 +127,67 @@ function renderBell(value: NotificationCenterValue) {
   );
 }
 
+const requisitionEvents: Array<ExpectedCopy & { route: string }> = [
+  {
+    type: "RequisitionSubmitted", severity: "Critical", title: "Requisition submitted for approval",
+    message: "Requisition REQ-001 was submitted and is awaiting your approval.", route: REQUISITION_ROUTE,
+  },
+  {
+    type: "RequisitionReturned", severity: "Critical", title: "Requisition returned for revision",
+    message: "Requisition REQ-001 was returned for revision.", route: REQUISITION_ROUTE,
+  },
+  {
+    type: "RequisitionRejected", severity: "Critical", title: "Requisition rejected",
+    message: "Requisition REQ-001 was rejected.", route: REQUISITION_ROUTE,
+  },
+  {
+    type: "RequisitionCancelled", severity: "Standard", title: "Requisition cancelled",
+    message: "Requisition REQ-001 was cancelled.", route: REQUISITION_ROUTE,
+  },
+  {
+    type: "RequisitionCancelled", severity: "Audit", title: "Requisition approval cancelled",
+    message: "The approval for Requisition REQ-001 was cancelled.", route: REQUISITION_ROUTE,
+  },
+  {
+    type: "RequisitionStepCompleted", severity: "Critical", title: "Requisition approval step completed",
+    message: "Requisition REQ-001 is now awaiting your approval.", route: REQUISITION_ROUTE,
+  },
+  {
+    type: "RequisitionFullyApproved", severity: "Standard", title: "Requisition fully approved",
+    message: "Requisition REQ-001 has been fully approved.", route: REQUISITION_ROUTE,
+  },
+  {
+    type: "RequisitionReadyForProcessing", severity: "Standard", title: "Requisition ready for processing",
+    message: "Requisition REQ-001 is ready to accept for fulfillment.", route: `${REQUISITION_ROUTE}/fulfillment`,
+  },
+  {
+    type: "ApprovalWorkflowNoValidApprover", severity: "Critical", title: "Requisition approval has no valid approver",
+    message: "The current approval step for requisition REQ-001 has no valid assigned approver.", route: APPROVAL_WORKFLOWS_ROUTE,
+  },
+  {
+    type: "RequisitionApprovalWorkflowMissing", severity: "Critical", title: "Requisition approval workflow is missing",
+    message: "Department DEPT-001 has no active requisition approval workflow.", route: APPROVAL_WORKFLOWS_ROUTE,
+  },
+];
+
 describe("NotificationBell", () => {
+  it.each(requisitionEvents)("shows $title and opens the linked page", async (event) => {
+    const [notification] = buildNotifications(event);
+    const markAsRead = vi.fn().mockResolvedValue(undefined);
+    renderBell(createContextValue({
+      notifications: [notification],
+      unreadCount: event.severity === "Audit" ? 0 : 1,
+      markAsRead,
+    }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Notifications" }));
+    expect(screen.getByText(event.message)).toBeTruthy();
+    fireEvent.click(screen.getByText(event.title));
+
+    await waitFor(() => expect(screen.getByTestId("location").textContent).toBe(event.route));
+    expect(markAsRead).toHaveBeenCalledWith(notification.id);
+  });
+
   it("renders the expected PPMP notification copy", () => {
     renderBell(
       createContextValue({

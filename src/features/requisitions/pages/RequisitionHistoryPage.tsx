@@ -43,7 +43,7 @@ function HistoryView({ id }: { id?: string }) {
           <option value="">All creators</option>{history?.creators.map(creator => <option key={creator.id} value={creator.id}>{creator.label}</option>)}
         </select></label>
         <label className="text-sm">Current requisition status<select className={controlClassName} value={draft.status} onChange={event => setDraft({ ...draft, status: event.target.value })}>
-          <option value="">All statuses</option>{["Draft", "Submitted", "Approved", "Rejected", "Cancelled", "FulfillmentInProgress", "Fulfilled"].map(status => <option key={status} value={status}>{trackingLabel(status)}</option>)}
+          <option value="">All statuses</option>{["Draft", "Submitted", "Approved", "Returned", "Rejected", "Cancelled", "FulfillmentInProgress", "Fulfilled"].map(status => <option key={status} value={status}>{trackingLabel(status)}</option>)}
         </select></label>
         <label className="text-sm">Action<select className={controlClassName} value={draft.action} onChange={event => setDraft({ ...draft, action: event.target.value })}>
           <option value="">All actions</option>{draft.action && !history?.actions.includes(draft.action) && <option value={draft.action}>{trackingLabel(draft.action)}</option>}{history?.actions.map(action => <option key={action} value={action}>{trackingLabel(action)}</option>)}

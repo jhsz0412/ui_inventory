@@ -11,6 +11,10 @@ export type NotificationType =
   | "RequisitionStepCompleted"
   | "RequisitionFullyApproved"
   | "RequisitionRejected"
+  | "RequisitionReturned"
+  | "RequisitionCancelled"
+  | "RequisitionReadyForProcessing"
+  | "RequisitionApprovalWorkflowMissing"
   | "ApprovalWorkflowNoValidApprover";
 
 export type NotificationItem = {

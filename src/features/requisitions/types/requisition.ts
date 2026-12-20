@@ -1,6 +1,7 @@
 export type RequisitionStatus =
   | "Draft"
   | "Submitted"
+  | "Returned"
   | "Approved"
   | "Rejected"
   | "Cancelled"
