@@ -5,7 +5,6 @@ import {
   type HubConnection,
 } from "@microsoft/signalr";
 import { API_BASE_URL } from "@/services/api-client";
-import { readAuthSession } from "@/features/auth/api/auth-storage";
 import type {
   NotificationConnectionStatus,
   NotificationItem,
@@ -13,6 +12,7 @@ import type {
 
 /** Must match SignalRNotificationRealtimePublisher.ReceiveNotificationMethod. */
 export const RECEIVE_NOTIFICATION_METHOD = "ReceiveNotification";
+const NOTIFICATION_READ_STATE_CHANGED_METHOD = "NotificationReadStateChanged";
 
 const HUB_PATH = "/hubs/notifications";
 const RECONNECT_DELAYS = [0, 2_000, 5_000, 10_000, 30_000];
@@ -20,7 +20,8 @@ const INITIAL_RETRY_MS = 5_000;
 
 export type NotificationHubListener = {
   onNotification: (notification: NotificationItem) => void;
-  onReconnected?: () => void;
+  onConnected?: () => void;
+  onReadStateChanged?: () => void;
   onStatusChange?: (status: NotificationConnectionStatus) => void;
 };
 
@@ -32,6 +33,7 @@ export type NotificationHubListener = {
  */
 class NotificationHubClient {
   private connection: HubConnection | null = null;
+  private connectionToken: string | null = null;
   private desiredToken: string | null = null;
   private status: NotificationConnectionStatus = "idle";
   private readonly listeners = new Set<NotificationHubListener>();
@@ -44,6 +46,7 @@ class NotificationHubClient {
 
   subscribe(listener: NotificationHubListener): () => void {
     this.listeners.add(listener);
+    listener.onStatusChange?.(this.status);
 
     return () => {
       this.listeners.delete(listener);
@@ -51,6 +54,8 @@ class NotificationHubClient {
   }
 
   start(accessToken: string): Promise<void> {
+    this.desiredToken = accessToken;
+    this.clearRetry();
     this.queue = this.queue
       .then(() => this.startCore(accessToken))
       .catch(() => undefined);
@@ -58,6 +63,8 @@ class NotificationHubClient {
   }
 
   stop(): Promise<void> {
+    this.desiredToken = null;
+    this.clearRetry();
     this.queue = this.queue
       .then(() => this.stopCore())
       .catch(() => undefined);
@@ -79,11 +86,13 @@ class NotificationHubClient {
   }
 
   private async startCore(accessToken: string) {
+    if (this.desiredToken !== accessToken) return;
+
     const existing = this.connection;
 
     if (
       existing &&
-      this.desiredToken === accessToken &&
+      this.connectionToken === accessToken &&
       (existing.state === HubConnectionState.Connected ||
         existing.state === HubConnectionState.Connecting ||
         existing.state === HubConnectionState.Reconnecting)
@@ -93,81 +102,78 @@ class NotificationHubClient {
 
     if (existing) {
       await this.stopCore();
+      if (this.desiredToken !== accessToken) return;
     }
 
-    this.desiredToken = accessToken;
     this.setStatus("connecting");
 
     const connection = new HubConnectionBuilder()
       .withUrl(`${API_BASE_URL}${HUB_PATH}`, {
-        accessTokenFactory: () =>
-          readAuthSession()?.accessToken ?? accessToken,
+        accessTokenFactory: () => accessToken,
+        // The API uses bearer tokens and its CORS policy excludes cookies.
+        withCredentials: false,
       })
       .withAutomaticReconnect(RECONNECT_DELAYS)
       .configureLogging(LogLevel.Warning)
       .build();
 
-    connection.on(
-      RECEIVE_NOTIFICATION_METHOD,
-      (notification: NotificationItem) => {
-        for (const listener of [...this.listeners]) {
-          try {
-            listener.onNotification(notification);
-          } catch {
-            // A failing listener must not break other subscribers.
-          }
-        }
-      },
-    );
+    const isCurrent = () =>
+      this.connection === connection && this.desiredToken === accessToken;
+
+    const notifyConnected = () => {
+      if (!isCurrent()) return;
+      this.setStatus("connected");
+      this.notifyListeners((listener) => listener.onConnected?.());
+    };
+
+    connection.on(RECEIVE_NOTIFICATION_METHOD, (notification: NotificationItem) => {
+      if (isCurrent()) {
+        this.notifyListeners((listener) => listener.onNotification(notification));
+      }
+    });
+
+    connection.on(NOTIFICATION_READ_STATE_CHANGED_METHOD, () => {
+      if (isCurrent()) {
+        this.notifyListeners((listener) => listener.onReadStateChanged?.());
+      }
+    });
 
     connection.onreconnecting(() => {
-      if (this.connection === connection) {
+      if (isCurrent()) {
         this.setStatus("reconnecting");
       }
     });
 
-    connection.onreconnected(() => {
-      if (this.connection === connection) {
-        this.setStatus("connected");
-      }
-
-      for (const listener of [...this.listeners]) {
-        try {
-          listener.onReconnected?.();
-        } catch {
-          // Reconnect hydration is best effort.
-        }
-      }
-    });
+    connection.onreconnected(notifyConnected);
 
     connection.onclose(() => {
-      if (this.connection !== connection) return;
+      if (!isCurrent()) return;
 
       this.setStatus("disconnected");
-
-      if (this.desiredToken === accessToken) {
-        this.scheduleRetry(accessToken);
-      }
+      this.scheduleRetry(accessToken);
     });
 
     this.connection = connection;
+    this.connectionToken = accessToken;
 
     try {
       await connection.start();
 
-      if (this.connection === connection) {
-        this.setStatus("connected");
-      }
+      notifyConnected();
     } catch {
-      if (this.connection === connection) {
-        this.connection = null;
-      }
-
-      this.setStatus("failed");
-      void connection.stop().catch(() => undefined);
-
-      if (this.desiredToken === accessToken) {
+      if (isCurrent()) {
+        this.setStatus("failed");
         this.scheduleRetry(accessToken);
+      }
+    }
+  }
+
+  private notifyListeners(notify: (listener: NotificationHubListener) => void) {
+    for (const listener of [...this.listeners]) {
+      try {
+        notify(listener);
+      } catch {
+        // A failing listener must not break other subscribers.
       }
     }
   }
@@ -188,16 +194,17 @@ class NotificationHubClient {
     }, INITIAL_RETRY_MS);
   }
 
-  private async stopCore() {
-    this.desiredToken = null;
-
+  private clearRetry() {
     if (this.retryTimer !== null) {
       window.clearTimeout(this.retryTimer);
       this.retryTimer = null;
     }
+  }
 
+  private async stopCore() {
     const connection = this.connection;
     this.connection = null;
+    this.connectionToken = null;
     this.setStatus("idle");
 
     if (!connection) return;

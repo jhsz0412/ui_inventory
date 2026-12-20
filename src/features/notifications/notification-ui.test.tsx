@@ -18,7 +18,6 @@ import {
   getNotificationTitle,
   getSafeNotificationRoute,
   isUnreadForBadge,
-  shouldShowToast,
 } from "@/features/notifications/utils/notification-utils";
 
 const PPMP_ID = "11111111-1111-1111-1111-111111111111";
@@ -761,14 +760,6 @@ describe("NotificationToaster", () => {
 });
 
 describe("notification utilities", () => {
-  it("shows toasts only for Critical severity", () => {
-    const [critical, , , , standard, audit] = buildNotifications();
-
-    expect(shouldShowToast(critical)).toBe(true);
-    expect(shouldShowToast(standard)).toBe(false);
-    expect(shouldShowToast(audit)).toBe(false);
-  });
-
   it("excludes Audit entries from the unread badge", () => {
     const [critical, , , , standard, audit] = buildNotifications();
 

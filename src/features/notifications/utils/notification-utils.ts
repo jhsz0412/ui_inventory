@@ -170,18 +170,13 @@ export function getSafeNotificationRoute(
   return isKnownNotificationRoute(normalizedPath) ? normalizedPath : null;
 }
 
-/** Audit entries are persisted history only and never pop the bell badge. */
+/** Audit entries are excluded from the unread badge. */
 export function countsTowardBadge(severity: NotificationSeverity): boolean {
   return severity !== "Audit";
 }
 
 export function isUnreadForBadge(notification: NotificationItem): boolean {
   return !notification.isRead && countsTowardBadge(notification.severity);
-}
-
-/** Critical notifications are the only severity that raises a toast. */
-export function shouldShowToast(notification: NotificationItem): boolean {
-  return notification.severity === "Critical";
 }
 
 export function formatNotificationTime(value: string): string {

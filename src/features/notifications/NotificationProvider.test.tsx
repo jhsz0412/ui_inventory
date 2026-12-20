@@ -21,15 +21,16 @@ const testState = vi.hoisted(() => ({
   auth: {
     isAuthenticated: true,
     accessToken: "token-1",
+    user: { id: "user-1" },
   } as {
     isAuthenticated: boolean;
     accessToken: string | null;
+    user: { id: string } | null;
   },
 }));
 
 const apiMocks = vi.hoisted(() => ({
   getNotificationHistory: vi.fn(),
-  getUnreadNotificationCount: vi.fn(),
   markNotificationRead: vi.fn(),
   markAllNotificationsRead: vi.fn(),
   markNotificationsReadByRoute: vi.fn(),
@@ -37,7 +38,8 @@ const apiMocks = vi.hoisted(() => ({
 
 type HubListener = {
   onNotification: (notification: NotificationItem) => void;
-  onReconnected?: () => void;
+  onConnected?: () => void;
+  onReadStateChanged?: () => void;
   onStatusChange?: (status: NotificationConnectionStatus) => void;
 };
 
@@ -46,6 +48,7 @@ const hubMock = vi.hoisted(() => {
   const client = {
     subscribe: vi.fn((listener: HubListener) => {
       listeners.add(listener);
+      listener.onStatusChange?.("connected");
       return () => {
         listeners.delete(listener);
       };
@@ -58,9 +61,14 @@ const hubMock = vi.hoisted(() => {
         listener.onNotification(notification);
       }
     },
-    emitReconnected() {
+    emitConnected() {
       for (const listener of [...listeners]) {
-        listener.onReconnected?.();
+        listener.onConnected?.();
+      }
+    },
+    emitReadStateChanged() {
+      for (const listener of [...listeners]) {
+        listener.onReadStateChanged?.();
       }
     },
     emitStatus(status: NotificationConnectionStatus) {
@@ -126,7 +134,7 @@ function page(
     page: 1,
     pageSize: 20,
     totalCount: items.length,
-    unreadCount: items.filter((item) => !item.isRead).length,
+    unreadCount: items.filter((item) => !item.isRead && item.severity !== "Audit").length,
     ...overrides,
   };
 }
@@ -199,7 +207,11 @@ async function waitForLoaded(count = 1) {
 }
 
 beforeEach(() => {
-  testState.auth = { isAuthenticated: true, accessToken: "token-1" };
+  testState.auth = {
+    isAuthenticated: true,
+    accessToken: "token-1",
+    user: { id: "user-1" },
+  };
   hubMock.client.listeners.clear();
   hubMock.client.subscribe.mockClear();
   hubMock.client.start.mockReset().mockResolvedValue(undefined);
@@ -209,9 +221,6 @@ beforeEach(() => {
   apiMocks.getNotificationHistory
     .mockReset()
     .mockResolvedValue(page([firstNotification]));
-  apiMocks.getUnreadNotificationCount
-    .mockReset()
-    .mockResolvedValue({ count: 1 });
   apiMocks.markNotificationRead.mockReset().mockResolvedValue(undefined);
   apiMocks.markAllNotificationsRead
     .mockReset()
@@ -231,7 +240,6 @@ describe("NotificationProvider lifecycle", () => {
       page: 1,
       pageSize: 20,
     });
-    expect(apiMocks.getUnreadNotificationCount).toHaveBeenCalledTimes(1);
     expect(hubMock.client.subscribe).toHaveBeenCalledTimes(1);
     expect(hubMock.client.start).toHaveBeenCalledWith("token-1");
 
@@ -242,20 +250,23 @@ describe("NotificationProvider lifecycle", () => {
     });
   });
 
-  it("receives a real-time notification, prevents duplicates and shows a critical toast", async () => {
+  it("updates the list, badge and pop-ups before refreshing history once for a burst", async () => {
+    const standard: NotificationItem = {
+      ...incomingCritical,
+      id: "n-3",
+      severity: "Standard",
+      title: "Stock transferred",
+    };
+    const audit: NotificationItem = {
+      ...incomingCritical,
+      id: "n-4",
+      severity: "Audit",
+      title: "Stock adjusted",
+    };
     apiMocks.getNotificationHistory
       .mockReset()
       .mockResolvedValueOnce(page([firstNotification]))
-      .mockResolvedValue(
-        page([firstNotification, incomingCritical], {
-          totalCount: 2,
-          unreadCount: 2,
-        }),
-      );
-    apiMocks.getUnreadNotificationCount
-      .mockReset()
-      .mockResolvedValueOnce({ count: 1 })
-      .mockResolvedValue({ count: 2 });
+      .mockResolvedValue(page([audit, standard, incomingCritical, firstNotification]));
 
     renderProvider();
     await waitForLoaded();
@@ -263,14 +274,40 @@ describe("NotificationProvider lifecycle", () => {
     act(() => {
       hubMock.client.emitNotification(incomingCritical);
       hubMock.client.emitNotification(incomingCritical);
+      hubMock.client.emitNotification(standard);
+      hubMock.client.emitNotification(audit);
     });
 
-    await waitForLoaded(2);
-    expect(screen.getByTestId("unread").textContent).toBe("2");
-    expect(screen.getByTestId("toast-count").textContent).toBe("1");
-    expect(screen.getByTestId("notification-toast").textContent).toContain(
-      "Out of stock warning",
+    expect(screen.getByTestId("notification-count").textContent).toBe("4");
+    expect(screen.getByTestId("unread").textContent).toBe("3");
+    expect(screen.getByTestId("toast-count").textContent).toBe("3");
+    expect(screen.getAllByTestId("notification-toast").map((toast) => toast.textContent)).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining("Out of stock warning"),
+        expect.stringContaining("Stock transferred"),
+        expect.stringContaining("Stock adjusted"),
+      ]),
     );
+    expect(apiMocks.getNotificationHistory).toHaveBeenCalledTimes(1);
+
+    await waitFor(() => expect(apiMocks.getNotificationHistory).toHaveBeenCalledTimes(2));
+    expect(screen.getByTestId("notification-count").textContent).toBe("4");
+    expect(screen.getByTestId("unread").textContent).toBe("3");
+  });
+
+  it("refreshes the badge after a read from another connection without showing a pop-up", async () => {
+    renderProvider();
+    await waitForLoaded();
+
+    apiMocks.getNotificationHistory.mockResolvedValue(
+      page([{ ...firstNotification, isRead: true }]),
+    );
+    act(() => hubMock.client.emitReadStateChanged());
+
+    await waitFor(() => {
+      expect(screen.getByTestId("unread").textContent).toBe("0");
+    });
+    expect(screen.getByTestId("toast-count").textContent).toBe("0");
   });
 
   it("refreshes state after marking one or all notifications read", async () => {
@@ -351,7 +388,7 @@ describe("NotificationProvider lifecycle", () => {
 
     act(() => {
       hubMock.client.emitStatus("connected");
-      hubMock.client.emitReconnected();
+      hubMock.client.emitConnected();
     });
 
     expect(screen.getByTestId("connection-status").textContent).toBe(
@@ -407,7 +444,7 @@ describe("NotificationProvider lifecycle", () => {
       expect(screen.getByTestId("toast-count").textContent).toBe("1");
     });
 
-    testState.auth = { isAuthenticated: false, accessToken: null };
+    testState.auth = { isAuthenticated: false, accessToken: null, user: null };
     rerenderProvider();
 
     await waitFor(() => {
@@ -417,6 +454,6 @@ describe("NotificationProvider lifecycle", () => {
     expect(screen.getByTestId("toast-count").textContent).toBe("0");
     expect(screen.getByTestId("connection-status").textContent).toBe("idle");
     expect(hubMock.client.stop).toHaveBeenCalled();
-    expect(queryClient.getQueryData(notificationsHistoryQueryKey)).toBeUndefined();
+    expect(queryClient.getQueryData([...notificationsHistoryQueryKey, "user-1"])).toBeUndefined();
   });
 });
