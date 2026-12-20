@@ -1,4 +1,5 @@
 import type {
+  NotificationCategory,
   NotificationItem,
   NotificationSeverity,
   NotificationType,
@@ -39,7 +40,70 @@ export const NOTIFICATION_TYPE_TITLES: Record<NotificationType, string> = {
   RequisitionFulfilledByDelivery: "Requisition fulfilled",
   DeliveryCancelled: "Delivery cancelled",
   DeliveryFulfillmentRecovered: "Requisition fulfillment recovered",
+  InventoryLowStock: "Low stock warning",
+  InventoryOutOfStock: "Out of stock warning",
+  InventoryStockTransferCompleted: "Stock transfer completed",
+  InventoryStockAdjustmentCompleted: "Stock adjustment completed",
+  EmployeeDeactivated: "Employee deactivated",
+  RolePermissionChanged: "Role or permission changed",
+  ProcessingDepartmentConfigurationMissing:
+    "Processing department is not configured",
+  PpmpApprovalWorkflowMissing: "PPMP approval workflow is missing",
 };
+
+export const NOTIFICATION_CATEGORY_LABELS: Record<NotificationCategory, string> = {
+  planning: "Planning",
+  approvals: "Approvals",
+  requisitions: "Requisitions",
+  fulfillment: "Fulfillment",
+  delivery: "Delivery",
+  inventory: "Inventory",
+  system: "System",
+};
+
+export const NOTIFICATION_CATEGORY_ORDER: NotificationCategory[] = [
+  "planning",
+  "approvals",
+  "requisitions",
+  "fulfillment",
+  "delivery",
+  "inventory",
+  "system",
+];
+
+/** Groups notification types into the domains used by the feed filter. */
+export function getNotificationCategory(
+  type: NotificationType,
+): NotificationCategory {
+  if (
+    type === "ApprovalWorkflowNoValidApprover" ||
+    type === "RequisitionApprovalWorkflowMissing" ||
+    type === "PpmpApprovalWorkflowMissing"
+  ) {
+    return "approvals";
+  }
+  if (type.startsWith("Ppmp")) return "planning";
+  if (type.startsWith("Inventory")) return "inventory";
+  if (type.startsWith("Delivery") || type === "RequisitionFulfilledByDelivery") {
+    return "delivery";
+  }
+  if (
+    type.startsWith("Fulfillment") ||
+    type.startsWith("RequisitionIssuance") ||
+    type === "RequisitionPartiallyIssued" ||
+    type === "RequisitionFullyIssued"
+  ) {
+    return "fulfillment";
+  }
+  if (
+    type === "EmployeeDeactivated" ||
+    type === "RolePermissionChanged" ||
+    type === "ProcessingDepartmentConfigurationMissing"
+  ) {
+    return "system";
+  }
+  return "requisitions";
+}
 
 export function getNotificationTitle(notification: NotificationItem): string {
   const title = notification.title?.trim();
@@ -52,9 +116,36 @@ export function getNotificationMessage(notification: NotificationItem): string {
   return notification.message?.trim() ?? "";
 }
 
+const UUID_PATTERN =
+  "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+
+const KNOWN_NOTIFICATION_ROUTES: RegExp[] = [
+  /^\/planning\/ppmps$/i,
+  new RegExp(`^/planning/ppmps/${UUID_PATTERN}(/utilization)?$`, "i"),
+  /^\/planning\/fiscal-years$/i,
+  /^\/requisitions(\/(overview|tracking|history))?$/i,
+  new RegExp(`^/requisitions/${UUID_PATTERN}(/fulfillment|/slip)?$`, "i"),
+  new RegExp(`^/requisitions/tracking/${UUID_PATTERN}$`, "i"),
+  new RegExp(`^/requisitions/history/${UUID_PATTERN}$`, "i"),
+  /^\/approvals\/workflows$/i,
+  /^\/approvals\/inbox$/i,
+  new RegExp(`^/approvals/inbox/${UUID_PATTERN}$`, "i"),
+  /^\/fulfillment(\/(processing|receiving|dispatch))?$/i,
+  new RegExp(`^/fulfillment/${UUID_PATTERN}$`, "i"),
+  /^\/inventory\/stock$/i,
+  /^\/organization\/(employees|departments|roles|permissions|users)$/i,
+  /^\/settings\/menu-groups$/i,
+];
+
+function isKnownNotificationRoute(route: string): boolean {
+  return KNOWN_NOTIFICATION_ROUTES.some((pattern) => pattern.test(route));
+}
+
 /**
- * Only internal application routes are accepted. External URLs are rejected
- * so a notification payload can never redirect the user off-site.
+ * Only internal application routes that match an existing page are accepted.
+ * External URLs and missing routes are rejected so a notification payload can
+ * never redirect the user off-site or to a dead page. Permission checks stay
+ * in the router guards, which still run after navigation.
  */
 export function getSafeNotificationRoute(
   route: string | null | undefined,
@@ -66,12 +157,17 @@ export function getSafeNotificationRoute(
   if (
     !normalized.startsWith("/") ||
     normalized.startsWith("//") ||
-    normalized.includes("://")
+    normalized.includes("://") ||
+    normalized.includes("\\") ||
+    /\s/.test(normalized)
   ) {
     return null;
   }
 
-  return normalized;
+  const normalizedPath =
+    normalized.length > 1 ? normalized.replace(/\/+$/, "") : normalized;
+
+  return isKnownNotificationRoute(normalizedPath) ? normalizedPath : null;
 }
 
 /** Audit entries are persisted history only and never pop the bell badge. */

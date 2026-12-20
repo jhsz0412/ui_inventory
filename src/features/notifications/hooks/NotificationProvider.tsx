@@ -42,6 +42,7 @@ import {
   saveNotificationSoundPreference,
 } from "@/features/notifications/utils/notification-sound";
 import type {
+  NotificationConnectionStatus,
   NotificationItem,
   NotificationPage,
   NotificationToast,
@@ -68,7 +69,13 @@ export default function NotificationProvider({
   );
   const [toasts, setToasts] = useState<NotificationToast[]>([]);
   const [isMarkingAllRead, setIsMarkingAllRead] = useState(false);
+  const [connectionStatus, setConnectionStatus] =
+    useState<NotificationConnectionStatus>("idle");
+  const [isOnline, setIsOnline] = useState(
+    () => typeof navigator === "undefined" || navigator.onLine !== false,
+  );
   const toastTimers = useRef<Map<string, number>>(new Map());
+  const seenNotificationIds = useRef<Set<string>>(new Set());
   const soundEnabledRef = useRef(soundEnabled);
 
   useEffect(() => {
@@ -174,15 +181,21 @@ export default function NotificationProvider({
         InfiniteData<NotificationPage>
       >(notificationsHistoryQueryKey);
 
-      // The same event can arrive both from REST hydration and SignalR.
-      // Deduplicate on the persisted notification id.
+      // The same event can arrive both from REST hydration and SignalR, or be
+      // replayed after a reconnect. Deduplicate on the persisted id before it
+      // reaches the list, badge or toast. Tracking the id in a ref also blocks
+      // a second copy before the REST refetch completes.
       const alreadyLoaded =
         cached?.pages.some((page) =>
           page.items.some((item) => item.id === notification.id),
         ) ?? false;
 
-      if (alreadyLoaded) return;
+      if (alreadyLoaded || seenNotificationIds.current.has(notification.id)) {
+        seenNotificationIds.current.add(notification.id);
+        return;
+      }
 
+      seenNotificationIds.current.add(notification.id);
       showToast(notification);
 
       if (notification.severity !== "Audit") {
@@ -208,8 +221,10 @@ export default function NotificationProvider({
     if (!isAuthenticated || !accessToken) return;
 
     const client = getNotificationHubClient();
+    setConnectionStatus(client.getStatus());
     const unsubscribe = client.subscribe({
       onNotification: handleIncomingNotification,
+      onStatusChange: setConnectionStatus,
       onReconnected: () => {
         void queryClient.invalidateQueries({
           queryKey: notificationsQueryKey,
@@ -224,6 +239,46 @@ export default function NotificationProvider({
       void client.stop();
     };
   }, [isAuthenticated, accessToken, handleIncomingNotification, queryClient]);
+
+  // Clear all notification data when the session ends so a later user can
+  // never see cached notifications from the previous session.
+  useEffect(() => {
+    if (isAuthenticated) return;
+
+    for (const timer of toastTimers.current.values()) {
+      window.clearTimeout(timer);
+    }
+    toastTimers.current.clear();
+    seenNotificationIds.current.clear();
+    setToasts([]);
+    setConnectionStatus("idle");
+    queryClient.removeQueries({ queryKey: notificationsQueryKey });
+    void getNotificationHubClient().stop();
+  }, [isAuthenticated, queryClient]);
+
+  // Track browser connectivity and refresh missed notifications when the
+  // connection comes back.
+  useEffect(() => {
+    const handleOnline = () => {
+      setIsOnline(true);
+
+      if (!isAuthenticated || !accessToken) return;
+
+      const client = getNotificationHubClient();
+      void client.start(accessToken);
+      void queryClient.invalidateQueries({ queryKey: notificationsQueryKey });
+    };
+
+    const handleOffline = () => setIsOnline(false);
+
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    };
+  }, [isAuthenticated, accessToken, queryClient]);
 
   // Opening a linked route auto-marks matching unread notifications as read.
   useEffect(() => {
@@ -299,11 +354,27 @@ export default function NotificationProvider({
     }
   }, [historyQuery]);
 
+  const refetch = useCallback(() => {
+    void historyQuery.refetch();
+    void unreadQuery.refetch();
+  }, [historyQuery, unreadQuery]);
+
+  const retryConnection = useCallback(() => {
+    if (!isAuthenticated || !accessToken) return;
+
+    void getNotificationHubClient().start(accessToken);
+  }, [isAuthenticated, accessToken]);
+
   const value = useMemo<NotificationCenterValue>(
     () => ({
       notifications,
       unreadCount,
       isLoading: historyQuery.isLoading,
+      isError: historyQuery.isError,
+      errorMessage: historyQuery.isError
+        ? "Could not load notifications. Try again."
+        : null,
+      refetch,
       isFetchingMore: historyQuery.isFetchingNextPage,
       hasMore: Boolean(historyQuery.hasNextPage),
       loadMore,
@@ -312,6 +383,9 @@ export default function NotificationProvider({
       isMarkingAllRead,
       soundEnabled,
       toggleSound,
+      connectionStatus,
+      isOnline,
+      retryConnection,
       toasts,
       dismissToast,
       openToast,
@@ -320,6 +394,8 @@ export default function NotificationProvider({
       notifications,
       unreadCount,
       historyQuery.isLoading,
+      historyQuery.isError,
+      refetch,
       historyQuery.isFetchingNextPage,
       historyQuery.hasNextPage,
       loadMore,
@@ -328,6 +404,9 @@ export default function NotificationProvider({
       isMarkingAllRead,
       soundEnabled,
       toggleSound,
+      connectionStatus,
+      isOnline,
+      retryConnection,
       toasts,
       dismissToast,
       openToast,

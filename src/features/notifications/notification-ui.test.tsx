@@ -14,6 +14,7 @@ import type {
   NotificationType,
 } from "@/features/notifications/types/notification";
 import {
+  getNotificationCategory,
   getNotificationTitle,
   getSafeNotificationRoute,
   isUnreadForBadge,
@@ -98,6 +99,9 @@ function createContextValue(
     notifications: [],
     unreadCount: 0,
     isLoading: false,
+    isError: false,
+    errorMessage: null,
+    refetch: () => undefined,
     isFetchingMore: false,
     hasMore: false,
     loadMore: () => undefined,
@@ -106,6 +110,9 @@ function createContextValue(
     isMarkingAllRead: false,
     soundEnabled: false,
     toggleSound: () => undefined,
+    connectionStatus: "connected",
+    isOnline: true,
+    retryConnection: () => undefined,
     toasts: [],
     dismissToast: () => undefined,
     openToast: () => undefined,
@@ -210,7 +217,116 @@ const deliveryEvents: Array<ExpectedCopy & { route: string }> = [
   },
 ];
 
+const inventoryEvents: Array<ExpectedCopy & { route: string }> = [
+  {
+    type: "InventoryLowStock", severity: "Standard", title: "Low stock warning",
+    message: "Inventory item ITEM-001 (Low stock item) is low on stock: 5 remaining, reorder level 10.",
+    route: "/inventory/stock",
+  },
+  {
+    type: "InventoryOutOfStock", severity: "Critical", title: "Out of stock warning",
+    message: "Inventory item ITEM-001 (Low stock item) is out of stock: 0 remaining, reorder level 10.",
+    route: "/inventory/stock",
+  },
+  {
+    type: "InventoryStockTransferCompleted", severity: "Standard", title: "Stock transfer completed",
+    message: "Stock transfer completed for ITEM-001 (Low stock item): 5 moved from LOC-A to LOC-B.",
+    route: "/inventory/stock",
+  },
+  {
+    type: "InventoryStockAdjustmentCompleted", severity: "Standard", title: "Stock adjustment completed",
+    message: "Stock adjustment completed for ITEM-001 (Low stock item) at LOC-A: quantity changed from 10 to 4.",
+    route: "/inventory/stock",
+  },
+];
+
+const systemEvents: Array<ExpectedCopy & { route: string }> = [
+  {
+    type: "EmployeeDeactivated", severity: "Standard", title: "Employee deactivated",
+    message: "Employee EMP-001 (Jane Doe) was deactivated.",
+    route: "/organization/employees",
+  },
+  {
+    type: "RolePermissionChanged", severity: "Standard", title: "Role or permission changed",
+    message: "Role permissions were updated.",
+    route: "/organization/roles",
+  },
+  {
+    type: "ProcessingDepartmentConfigurationMissing", severity: "Critical",
+    title: "Processing department is not configured",
+    message: "No active processing department is configured to accept requisitions for fulfillment.",
+    route: "/organization/departments",
+  },
+  {
+    type: "PpmpApprovalWorkflowMissing", severity: "Critical",
+    title: "PPMP approval workflow is missing",
+    message: "Department DEPT-001 has no active PPMP approval workflow.",
+    route: APPROVAL_WORKFLOWS_ROUTE,
+  },
+];
+
 describe("NotificationBell", () => {
+  it.each(inventoryEvents)("shows inventory notification $title and opens the stock page", async (event) => {
+    const [notification] = buildNotifications(event);
+    const markAsRead = vi.fn().mockResolvedValue(undefined);
+    renderBell(createContextValue({
+      notifications: [notification],
+      unreadCount: event.severity === "Audit" ? 0 : 1,
+      markAsRead,
+    }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Notifications" }));
+    expect(screen.getByText(event.message)).toBeTruthy();
+    fireEvent.click(screen.getByText(event.title).closest("button")!);
+
+    await waitFor(() => expect(screen.getByTestId("location").textContent).toBe(event.route));
+    expect(markAsRead).toHaveBeenCalledWith(notification.id);
+  });
+
+  it.each(systemEvents)("shows system notification $title and opens the linked page", async (event) => {
+    const [notification] = buildNotifications(event);
+    const markAsRead = vi.fn().mockResolvedValue(undefined);
+    renderBell(createContextValue({
+      notifications: [notification],
+      unreadCount: event.severity === "Audit" ? 0 : 1,
+      markAsRead,
+    }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Notifications" }));
+    expect(screen.getByText(event.message)).toBeTruthy();
+    fireEvent.click(screen.getByText(event.title).closest("button")!);
+
+    await waitFor(() => expect(screen.getByTestId("location").textContent).toBe(event.route));
+    expect(markAsRead).toHaveBeenCalledWith(notification.id);
+  });
+
+  it("shows a fulfillment notification and opens the fulfillment page", async () => {
+    const [notification] = buildNotifications({
+      type: "FulfillmentStockShortage",
+      severity: "Critical",
+      title: "Insufficient stock for fulfillment",
+      message: "Insufficient stock for requisition CS-26-12-001.",
+      route: `${REQUISITION_ROUTE}/fulfillment`,
+    });
+    const markAsRead = vi.fn().mockResolvedValue(undefined);
+    renderBell(createContextValue({
+      notifications: [notification],
+      unreadCount: 1,
+      markAsRead,
+    }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Notifications" }));
+    expect(screen.getByText(notification.message)).toBeTruthy();
+    fireEvent.click(screen.getByText(notification.title).closest("button")!);
+
+    await waitFor(() =>
+      expect(screen.getByTestId("location").textContent).toBe(
+        notification.route,
+      ),
+    );
+    expect(markAsRead).toHaveBeenCalledWith(notification.id);
+  });
+
   it.each(requisitionEvents)("shows $title and opens the linked page", async (event) => {
     const [notification] = buildNotifications(event);
     const markAsRead = vi.fn().mockResolvedValue(undefined);
@@ -449,6 +565,166 @@ describe("NotificationBell", () => {
       expect(markAllAsRead).toHaveBeenCalledTimes(1);
     });
   });
+
+  it("marks one notification read without navigating", async () => {
+    const markAsRead = vi.fn().mockResolvedValue(undefined);
+    const [notification] = buildNotifications();
+
+    renderBell(
+      createContextValue({
+        notifications: [notification],
+        unreadCount: 1,
+        markAsRead,
+      }),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Notifications" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /Mark "PPMP submitted for approval" as read/i }),
+    );
+
+    await waitFor(() => {
+      expect(markAsRead).toHaveBeenCalledWith(notification.id);
+    });
+    expect(screen.getByTestId("location").textContent).toBe("/");
+  });
+
+  it("filters the feed by notification category", () => {
+    const notifications = [
+      { ...buildNotifications()[0], id: "ppmp" },
+      {
+        ...buildNotifications()[0],
+        id: "inventory",
+        type: "InventoryOutOfStock" as NotificationType,
+        title: "Out of stock warning",
+        message: "Inventory item ITEM-001 is out of stock.",
+        route: "/inventory/stock",
+      },
+      {
+        ...buildNotifications()[0],
+        id: "system",
+        type: "EmployeeDeactivated" as NotificationType,
+        title: "Employee deactivated",
+        message: "Employee EMP-001 was deactivated.",
+        route: "/organization/employees",
+      },
+    ];
+
+    renderBell(createContextValue({ notifications, unreadCount: 3 }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Notifications" }));
+    fireEvent.change(
+      screen.getByRole("combobox", { name: "Filter notifications by category" }),
+      { target: { value: "inventory" } },
+    );
+
+    expect(screen.getByText("Out of stock warning")).toBeTruthy();
+    expect(screen.queryByText("PPMP submitted for approval")).toBeNull();
+    expect(screen.queryByText("Employee deactivated")).toBeNull();
+
+    fireEvent.change(
+      screen.getByRole("combobox", { name: "Filter notifications by category" }),
+      { target: { value: "all" } },
+    );
+    expect(screen.getByText("PPMP submitted for approval")).toBeTruthy();
+  });
+
+  it("shows loading, empty, error, offline, reconnecting and failed states", () => {
+    const { rerender } = renderBell(
+      createContextValue({ isLoading: true }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Notifications" }));
+    expect(screen.getByText("Loading notifications...")).toBeTruthy();
+
+    rerender(
+      <MemoryRouter initialEntries={["/"]}>
+        <NotificationCenterContext.Provider value={createContextValue()}>
+          <NotificationBell />
+        </NotificationCenterContext.Provider>
+      </MemoryRouter>,
+    );
+    expect(screen.getByText("No notifications yet.")).toBeTruthy();
+
+    const refetch = vi.fn();
+    rerender(
+      <MemoryRouter initialEntries={["/"]}>
+        <NotificationCenterContext.Provider
+          value={createContextValue({
+            isError: true,
+            errorMessage: "Could not load notifications. Try again.",
+            refetch,
+          })}
+        >
+          <NotificationBell />
+        </NotificationCenterContext.Provider>
+      </MemoryRouter>,
+    );
+    expect(screen.getByTestId("notification-error")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(refetch).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <MemoryRouter initialEntries={["/"]}>
+        <NotificationCenterContext.Provider
+          value={createContextValue({ isOnline: false })}
+        >
+          <NotificationBell />
+        </NotificationCenterContext.Provider>
+      </MemoryRouter>,
+    );
+    expect(screen.getByTestId("notification-offline")).toBeTruthy();
+
+    rerender(
+      <MemoryRouter initialEntries={["/"]}>
+        <NotificationCenterContext.Provider
+          value={createContextValue({ connectionStatus: "reconnecting" })}
+        >
+          <NotificationBell />
+        </NotificationCenterContext.Provider>
+      </MemoryRouter>,
+    );
+    expect(screen.getByTestId("notification-reconnecting")).toBeTruthy();
+
+    const retryConnection = vi.fn();
+    rerender(
+      <MemoryRouter initialEntries={["/"]}>
+        <NotificationCenterContext.Provider
+          value={createContextValue({
+            connectionStatus: "failed",
+            retryConnection,
+          })}
+        >
+          <NotificationBell />
+        </NotificationCenterContext.Provider>
+      </MemoryRouter>,
+    );
+    expect(screen.getByTestId("notification-connection-error")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(retryConnection).toHaveBeenCalledTimes(1);
+  });
+
+  it("marks an unknown internal route as read without leaving the page", async () => {
+    const markAsRead = vi.fn().mockResolvedValue(undefined);
+    const [notification] = buildNotifications({ route: "/missing-page" });
+
+    renderBell(
+      createContextValue({
+        notifications: [notification],
+        unreadCount: 1,
+        markAsRead,
+      }),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Notifications" }));
+    fireEvent.click(
+      screen.getByText("PPMP submitted for approval").closest("button")!,
+    );
+
+    await waitFor(() => {
+      expect(markAsRead).toHaveBeenCalledWith(notification.id);
+    });
+    expect(screen.getByTestId("location").textContent).toBe("/");
+  });
 });
 
 describe("NotificationToaster", () => {
@@ -501,11 +777,42 @@ describe("notification utilities", () => {
     expect(isUnreadForBadge(audit)).toBe(false);
   });
 
-  it("accepts internal routes and rejects external URLs", () => {
+  it("accepts internal routes and rejects external or missing routes", () => {
     expect(getSafeNotificationRoute(PPMP_ROUTE)).toBe(PPMP_ROUTE);
+    expect(getSafeNotificationRoute(REQUISITION_ROUTE)).toBe(REQUISITION_ROUTE);
+    expect(getSafeNotificationRoute("/inventory/stock")).toBe("/inventory/stock");
+    expect(getSafeNotificationRoute("/organization/employees")).toBe(
+      "/organization/employees",
+    );
     expect(getSafeNotificationRoute("https://example.com")).toBeNull();
     expect(getSafeNotificationRoute("//example.com")).toBeNull();
+    expect(getSafeNotificationRoute("/missing-page")).toBeNull();
+    expect(getSafeNotificationRoute("/planning/ppmps/not-a-uuid")).toBeNull();
     expect(getSafeNotificationRoute(null)).toBeNull();
+  });
+
+  it("groups every notification type into the feed categories", () => {
+    const cases: Array<[NotificationType, string]> = [
+      ["PpmpSubmitted", "planning"],
+      ["RequisitionApprovalWorkflowMissing", "approvals"],
+      ["PpmpApprovalWorkflowMissing", "approvals"],
+      ["RequisitionSubmitted", "requisitions"],
+      ["FulfillmentPreparationStarted", "fulfillment"],
+      ["RequisitionFullyIssued", "fulfillment"],
+      ["DeliveryDispatched", "delivery"],
+      ["DeliveryFulfillmentRecovered", "delivery"],
+      ["InventoryLowStock", "inventory"],
+      ["InventoryOutOfStock", "inventory"],
+      ["InventoryStockTransferCompleted", "inventory"],
+      ["InventoryStockAdjustmentCompleted", "inventory"],
+      ["EmployeeDeactivated", "system"],
+      ["RolePermissionChanged", "system"],
+      ["ProcessingDepartmentConfigurationMissing", "system"],
+    ];
+
+    for (const [type, expectedCategory] of cases) {
+      expect(getNotificationCategory(type)).toBe(expectedCategory);
+    }
   });
 
   it("provides fallback titles for fulfillment, issuance and delivery notification types", () => {
@@ -524,6 +831,17 @@ describe("notification utilities", () => {
       ["RequisitionFulfilledByDelivery", "Requisition fulfilled"],
       ["DeliveryCancelled", "Delivery cancelled"],
       ["DeliveryFulfillmentRecovered", "Requisition fulfillment recovered"],
+      ["InventoryLowStock", "Low stock warning"],
+      ["InventoryOutOfStock", "Out of stock warning"],
+      ["InventoryStockTransferCompleted", "Stock transfer completed"],
+      ["InventoryStockAdjustmentCompleted", "Stock adjustment completed"],
+      ["EmployeeDeactivated", "Employee deactivated"],
+      ["RolePermissionChanged", "Role or permission changed"],
+      [
+        "ProcessingDepartmentConfigurationMissing",
+        "Processing department is not configured",
+      ],
+      ["PpmpApprovalWorkflowMissing", "PPMP approval workflow is missing"],
     ];
 
     for (const [type, expectedTitle] of cases) {

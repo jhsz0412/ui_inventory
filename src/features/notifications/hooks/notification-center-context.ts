@@ -1,5 +1,6 @@
 import { createContext } from "react";
 import type {
+  NotificationConnectionStatus,
   NotificationItem,
   NotificationToast,
 } from "@/features/notifications/types/notification";
@@ -8,6 +9,9 @@ export type NotificationCenterValue = {
   notifications: NotificationItem[];
   unreadCount: number;
   isLoading: boolean;
+  isError: boolean;
+  errorMessage: string | null;
+  refetch: () => void;
   isFetchingMore: boolean;
   hasMore: boolean;
   loadMore: () => void;
@@ -16,6 +20,9 @@ export type NotificationCenterValue = {
   isMarkingAllRead: boolean;
   soundEnabled: boolean;
   toggleSound: () => void;
+  connectionStatus: NotificationConnectionStatus;
+  isOnline: boolean;
+  retryConnection: () => void;
   toasts: NotificationToast[];
   dismissToast: (toastId: string) => void;
   openToast: (toast: NotificationToast) => void;
@@ -33,6 +40,9 @@ export const defaultNotificationCenterValue: NotificationCenterValue = {
   notifications: [],
   unreadCount: 0,
   isLoading: false,
+  isError: false,
+  errorMessage: null,
+  refetch: noop,
   isFetchingMore: false,
   hasMore: false,
   loadMore: noop,
@@ -41,6 +51,9 @@ export const defaultNotificationCenterValue: NotificationCenterValue = {
   isMarkingAllRead: false,
   soundEnabled: false,
   toggleSound: noop,
+  connectionStatus: "idle",
+  isOnline: true,
+  retryConnection: noop,
   toasts: [],
   dismissToast: noop,
   openToast: noop,

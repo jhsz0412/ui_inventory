@@ -1,16 +1,32 @@
-import { useState } from "react";
-import { Bell, CheckCheck, Volume2, VolumeX } from "lucide-react";
+import { useMemo, useState } from "react";
+import {
+  Bell,
+  Check,
+  CheckCheck,
+  RefreshCw,
+  Volume2,
+  VolumeX,
+  WifiOff,
+} from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { useNotificationCenter } from "@/features/notifications/hooks/use-notification-center";
 import {
   formatNotificationTime,
+  getNotificationCategory,
   getNotificationMessage,
   getNotificationTitle,
   getSafeNotificationRoute,
   isUnreadForBadge,
+  NOTIFICATION_CATEGORY_LABELS,
+  NOTIFICATION_CATEGORY_ORDER,
 } from "@/features/notifications/utils/notification-utils";
-import type { NotificationItem } from "@/features/notifications/types/notification";
+import type {
+  NotificationCategory,
+  NotificationItem,
+} from "@/features/notifications/types/notification";
+
+type CategoryFilter = "all" | NotificationCategory;
 
 export default function NotificationBell() {
   const navigate = useNavigate();
@@ -18,6 +34,9 @@ export default function NotificationBell() {
     notifications,
     unreadCount,
     isLoading,
+    isError,
+    errorMessage,
+    refetch,
     isFetchingMore,
     hasMore,
     loadMore,
@@ -26,9 +45,25 @@ export default function NotificationBell() {
     isMarkingAllRead,
     soundEnabled,
     toggleSound,
+    connectionStatus,
+    isOnline,
+    retryConnection,
   } = useNotificationCenter();
 
   const [isOpen, setIsOpen] = useState(false);
+  const [categoryFilter, setCategoryFilter] =
+    useState<CategoryFilter>("all");
+
+  const filteredNotifications = useMemo(
+    () =>
+      categoryFilter === "all"
+        ? notifications
+        : notifications.filter(
+            (notification) =>
+              getNotificationCategory(notification.type) === categoryFilter,
+          ),
+    [notifications, categoryFilter],
+  );
 
   function handleSelect(notification: NotificationItem) {
     setIsOpen(false);
@@ -43,6 +78,9 @@ export default function NotificationBell() {
       navigate(route);
     }
   }
+
+  const hasConnectionProblem =
+    connectionStatus === "failed" || connectionStatus === "disconnected";
 
   return (
     <div className="relative">
@@ -124,8 +162,91 @@ export default function NotificationBell() {
               </div>
             </div>
 
+            {!isOnline ? (
+              <div
+                role="status"
+                data-testid="notification-offline"
+                className="flex items-center gap-2 border-b border-border bg-muted/50 px-4 py-2 text-xs text-muted-foreground"
+              >
+                <WifiOff size={14} aria-hidden="true" />
+                You are offline. Notifications will refresh when you reconnect.
+              </div>
+            ) : connectionStatus === "reconnecting" ? (
+              <div
+                role="status"
+                data-testid="notification-reconnecting"
+                className="flex items-center gap-2 border-b border-border bg-muted/50 px-4 py-2 text-xs text-muted-foreground"
+              >
+                <RefreshCw
+                  size={14}
+                  className="animate-spin"
+                  aria-hidden="true"
+                />
+                Reconnecting to live updates...
+              </div>
+            ) : hasConnectionProblem ? (
+              <div
+                role="alert"
+                data-testid="notification-connection-error"
+                className="flex items-center justify-between gap-2 border-b border-border bg-muted/50 px-4 py-2 text-xs text-muted-foreground"
+              >
+                <span className="flex items-center gap-2">
+                  <WifiOff size={14} aria-hidden="true" />
+                  Live updates are disconnected.
+                </span>
+                <button
+                  type="button"
+                  onClick={retryConnection}
+                  className="font-medium text-foreground underline-offset-2 hover:underline"
+                >
+                  Retry
+                </button>
+              </div>
+            ) : null}
+
+            {notifications.length > 0 && (
+              <div className="flex items-center gap-2 border-b border-border px-4 py-2">
+                <label
+                  htmlFor="notification-category-filter"
+                  className="text-xs text-muted-foreground"
+                >
+                  Show
+                </label>
+                <select
+                  id="notification-category-filter"
+                  aria-label="Filter notifications by category"
+                  value={categoryFilter}
+                  onChange={(event) =>
+                    setCategoryFilter(event.target.value as CategoryFilter)
+                  }
+                  className="rounded-md border border-border bg-background px-2 py-1 text-xs text-foreground"
+                >
+                  <option value="all">All notifications</option>
+                  {NOTIFICATION_CATEGORY_ORDER.map((category) => (
+                    <option key={category} value={category}>
+                      {NOTIFICATION_CATEGORY_LABELS[category]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
             <div className="max-h-96 overflow-y-auto">
-              {isLoading ? (
+              {isError && notifications.length === 0 ? (
+                <div
+                  data-testid="notification-error"
+                  className="flex flex-col items-center gap-2 px-4 py-6 text-center text-sm text-muted-foreground"
+                >
+                  <p>{errorMessage ?? "Could not load notifications."}</p>
+                  <button
+                    type="button"
+                    onClick={refetch}
+                    className="rounded-md border border-border px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted"
+                  >
+                    Retry
+                  </button>
+                </div>
+              ) : isLoading ? (
                 <p className="px-4 py-6 text-center text-sm text-muted-foreground">
                   Loading notifications...
                 </p>
@@ -133,21 +254,29 @@ export default function NotificationBell() {
                 <p className="px-4 py-6 text-center text-sm text-muted-foreground">
                   No notifications yet.
                 </p>
+              ) : filteredNotifications.length === 0 ? (
+                <p className="px-4 py-6 text-center text-sm text-muted-foreground">
+                  No notifications in this category.
+                </p>
               ) : (
                 <ul className="divide-y divide-border">
-                  {notifications.map((notification) => {
+                  {filteredNotifications.map((notification) => {
                     const isUnread = isUnreadForBadge(notification);
+                    const title = getNotificationTitle(notification);
 
                     return (
-                      <li key={notification.id}>
+                      <li
+                        key={notification.id}
+                        className={cn(
+                          "flex items-start transition-colors",
+                          isUnread ? "bg-muted/40" : "bg-transparent",
+                        )}
+                      >
                         <button
                           type="button"
                           data-severity={notification.severity}
                           onClick={() => handleSelect(notification)}
-                          className={cn(
-                            "w-full px-4 py-3 text-left transition-colors hover:bg-muted",
-                            isUnread ? "bg-muted/40" : "bg-transparent",
-                          )}
+                          className="min-w-0 flex-1 px-4 py-3 text-left hover:bg-muted"
                         >
                           <div className="flex items-start gap-2">
                             <span
@@ -171,7 +300,7 @@ export default function NotificationBell() {
                                   {isUnread && (
                                     <span className="sr-only">Unread: </span>
                                   )}
-                                  {getNotificationTitle(notification)}
+                                  {title}
                                 </p>
 
                                 <span className="shrink-0 text-[10px] text-muted-foreground">
@@ -193,6 +322,22 @@ export default function NotificationBell() {
                             </div>
                           </div>
                         </button>
+
+                        {!notification.isRead && (
+                          <button
+                            type="button"
+                            aria-label={`Mark "${title}" as read`}
+                            title="Mark as read"
+                            onClick={() =>
+                              void markAsRead(notification.id).catch(
+                                () => undefined,
+                              )
+                            }
+                            className="mr-3 mt-3 rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                          >
+                            <Check size={14} />
+                          </button>
+                        )}
                       </li>
                     );
                   })}

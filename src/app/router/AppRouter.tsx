@@ -204,16 +204,32 @@ export default function AppRouter() {
               />
             </Route>
 
-            <Route path="planning/fiscal-years" element={<FiscalYearsPage />} />
-            <Route path="planning/ppmps" element={<PpmpsPage />} />
             <Route
-              path="planning/ppmps/:ppmpId"
-              element={<PpmpDetailsPage />}
-            />
+              element={
+                <PermissionRoute permission="planning.fiscal-years.read" />
+              }
+            >
+              <Route path="planning/fiscal-years" element={<FiscalYearsPage />} />
+            </Route>
             <Route
-              path="planning/ppmps/:ppmpId/utilization"
-              element={<PpmpUtilizationPage />}
-            />
+              element={<PermissionRoute permission="planning.ppmp.read" />}
+            >
+              <Route path="planning/ppmps" element={<PpmpsPage />} />
+              <Route
+                path="planning/ppmps/:ppmpId"
+                element={<PpmpDetailsPage />}
+              />
+            </Route>
+            <Route
+              element={
+                <PermissionRoute permission="planning.ppmp.utilization.read" />
+              }
+            >
+              <Route
+                path="planning/ppmps/:ppmpId/utilization"
+                element={<PpmpUtilizationPage />}
+              />
+            </Route>
 
             <Route element={<PermissionRoute permission="requisitions.read" />}>
               <Route path="requisitions" element={<RequisitionsPage />} />
@@ -228,11 +244,15 @@ export default function AppRouter() {
             <Route element={<PermissionRoute permission="approvals.workflows.read" />}>
               <Route path="approvals/workflows" element={<ApprovalWorkflowsPage />} />
             </Route>
-            <Route path="approvals/inbox" element={<ApprovalInboxPage />} />
             <Route
-              path="approvals/inbox/:requisitionId"
-              element={<ApprovalDetailsPage />}
-            />
+              element={<PermissionRoute permission="approvals.inbox.read" />}
+            >
+              <Route path="approvals/inbox" element={<ApprovalInboxPage />} />
+              <Route
+                path="approvals/inbox/:requisitionId"
+                element={<ApprovalDetailsPage />}
+              />
+            </Route>
             <Route
               element={
                 <PermissionRoute permission={FULFILLMENT_PERMISSIONS.read} />

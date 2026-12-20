@@ -29,7 +29,32 @@ export type NotificationType =
   | "DeliveryDispatched"
   | "RequisitionFulfilledByDelivery"
   | "DeliveryCancelled"
-  | "DeliveryFulfillmentRecovered";
+  | "DeliveryFulfillmentRecovered"
+  | "InventoryLowStock"
+  | "InventoryOutOfStock"
+  | "InventoryStockTransferCompleted"
+  | "InventoryStockAdjustmentCompleted"
+  | "EmployeeDeactivated"
+  | "RolePermissionChanged"
+  | "ProcessingDepartmentConfigurationMissing"
+  | "PpmpApprovalWorkflowMissing";
+
+export type NotificationCategory =
+  | "planning"
+  | "approvals"
+  | "requisitions"
+  | "fulfillment"
+  | "delivery"
+  | "inventory"
+  | "system";
+
+export type NotificationConnectionStatus =
+  | "idle"
+  | "connecting"
+  | "connected"
+  | "reconnecting"
+  | "disconnected"
+  | "failed";
 
 export type NotificationItem = {
   id: string;
