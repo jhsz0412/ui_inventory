@@ -33,24 +33,33 @@ export const ppmpApprovalsQueryKey = [
   "ppmps",
 ] as const;
 
-export function useApprovalWorkflowsByDepartment(
-  departmentId: string | null,
+export function useApprovalWorkflowsByDepartments(
+  departmentIds: readonly string[],
   approvalType: ApprovalType | null = null,
   enabled = true,
 ) {
+  const ids = [...departmentIds].sort();
+
   return useQuery({
     queryKey: [
       ...approvalWorkflowsQueryKey,
-      "department",
-      departmentId ?? "none",
+      "departments",
+      ids,
       approvalType ?? "all",
     ],
-    queryFn: () =>
-      getApprovalWorkflowsByDepartment(
-        departmentId as string,
-        approvalType ?? undefined,
-      ),
-    enabled: Boolean(departmentId) && enabled,
+    queryFn: async () => {
+      const results = await Promise.all(
+        ids.map((departmentId) =>
+          getApprovalWorkflowsByDepartment(
+            departmentId,
+            approvalType ?? undefined,
+          ),
+        ),
+      );
+
+      return results.flat();
+    },
+    enabled: ids.length > 0 && enabled,
     staleTime: 0,
   });
 }
