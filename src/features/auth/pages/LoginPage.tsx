@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useForm, type SubmitHandler } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Eye, EyeOff } from "lucide-react";
 import {
   Navigate,
   useLocation,
@@ -36,6 +37,7 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const [apiError, setApiError] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
 
   const {
     register,
@@ -91,7 +93,9 @@ export default function LoginPage() {
             <img
               src="/gsd-img.png"
               alt="Company logo"
-              className="h-28 w-30 rounded-full object-cover"
+              width={1024}
+              height={1024}
+              className="h-auto w-24 max-w-full object-contain sm:w-32"
             />
           </div>
           {/* <h2 className="text-lg font-semibold">Sign in</h2>
@@ -145,19 +149,34 @@ export default function LoginPage() {
               <label htmlFor="password" className="text-sm font-medium">
                 Password
               </label>
-              <input
-                id="password"
-                type="password"
-                autoComplete="current-password"
-                disabled={isSubmitting}
-                aria-invalid={Boolean(errors.password)}
-                aria-describedby={
-                  errors.password ? "password-error" : undefined
-                }
-                {...register("password")}
-                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none transition focus-visible:ring-2 focus-visible:ring-ring"
-                placeholder="Enter your password"
-              />
+              <div className="relative">
+                <input
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  disabled={isSubmitting}
+                  aria-invalid={Boolean(errors.password)}
+                  aria-describedby={
+                    errors.password ? "password-error" : undefined
+                  }
+                  {...register("password")}
+                  className="h-10 w-full rounded-md border border-input bg-background px-3 pr-10 text-sm outline-none transition focus-visible:ring-2 focus-visible:ring-ring"
+                  placeholder="Enter your password"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  disabled={isSubmitting}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground disabled:cursor-not-allowed disabled:opacity-60"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                >
+                  {showPassword ? (
+                    <EyeOff className="size-4" aria-hidden="true" />
+                  ) : (
+                    <Eye className="size-4" aria-hidden="true" />
+                  )}
+                </button>
+              </div>
               {errors.password && (
                 <p id="password-error" className="text-sm text-destructive">
                   {errors.password.message}
@@ -185,7 +204,7 @@ export default function LoginPage() {
         </div>
 
         <p className="mt-6 text-center text-xs text-muted-foreground">
-          Inventory Management System
+          Central Warehouse Inventory Management System.
         </p>
       </div>
     </main>
