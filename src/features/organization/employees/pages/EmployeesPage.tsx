@@ -26,7 +26,7 @@ import {
   exportEmployees,
   type EmployeeImportResult,
 } from "@/features/organization/employees/api/employee-import-export-api";
-import { saveBlobAsFile } from "@/features/organization/employees/utils/download-file";
+import { saveBlobAsFile } from "@/lib/download-file";
 import StatCard from "@/features/organization/shared/components/StatCard";
 import StatusBadge from "@/features/organization/shared/components/StatusBadge";
 import { EmployeeAccountBadge } from "@/features/organization/shared/components/AccountStatusBadge";
@@ -51,7 +51,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import OrganizationActionsMenu from "@/features/organization/shared/components/OrganizationActionsMenu";
+import RecordActionsMenu from "@/components/RecordActionsMenu";
 
 type StatusFilter = "all" | "active" | "inactive";
 
@@ -341,7 +341,7 @@ export default function EmployeesPage() {
         </div>
 
         <div>
-          <OrganizationActionsMenu
+          <RecordActionsMenu
             onAdd={canManageEmployees ? openCreateDialog : undefined}
             onImport={canManageEmployees ? () => setIsImportOpen(true) : undefined}
             onExport={canExportEmployees ? handleExport : undefined}

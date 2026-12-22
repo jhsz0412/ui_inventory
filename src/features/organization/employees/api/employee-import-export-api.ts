@@ -1,5 +1,5 @@
 import { apiDownload, apiRequest } from "@/services/api-client";
-import { downloadOrganizationExport } from "@/features/organization/shared/api/organization-export-download";
+import { downloadSpreadsheetExport } from "@/services/spreadsheet-download";
 
 export type EmployeeImportRowError = {
   rowNumber: number;
@@ -39,7 +39,7 @@ export function exportEmployees(filters: EmployeeExportFilters = {}) {
 
   const queryString = params.toString();
 
-  return downloadOrganizationExport(
+  return downloadSpreadsheetExport(
     `/api/employees/export${queryString ? `?${queryString}` : ""}`,
     "employees",
     filters.status,

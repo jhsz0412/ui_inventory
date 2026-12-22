@@ -13,6 +13,10 @@ import {
   transferInventoryStock,
   updateInventoryItem,
 } from "@/features/inventory/api/inventory-api";
+import {
+  exportInventorySpreadsheet,
+  importInventorySpreadsheet,
+} from "@/features/inventory/api/inventory-spreadsheet-api";
 
 const API_BASE_URL = "http://localhost:5067";
 const fetchMock = vi.fn<typeof fetch>();
@@ -21,6 +25,8 @@ function makeResponse(body: unknown = []): Response {
   return {
     status: 200,
     ok: true,
+    headers: new Headers(),
+    blob: async () => new Blob([]),
     text: async () => JSON.stringify(body),
   } as Response;
 }
@@ -46,6 +52,39 @@ beforeEach(() => {
 });
 
 describe("inventory stock API contract", () => {
+  it("exports storage locations with the warehouse code and selected filters", async () => {
+    await exportInventorySpreadsheet("storage-locations", {
+      search: " shelf ",
+      status: "active",
+      warehouseCode: "MAIN",
+    });
+
+    expect(lastRequest().url).toBe(
+      `${API_BASE_URL}/api/inventory/storage-locations/export?search=shelf&status=active&warehouseCode=MAIN`,
+    );
+  });
+
+  it("uploads opening stock as a multipart workbook", async () => {
+    const file = new File(["stock"], "stock.xlsx");
+    await importInventorySpreadsheet("stock", file);
+
+    const [url, init] = fetchMock.mock.calls.at(-1)!;
+    expect(url).toBe(`${API_BASE_URL}/api/inventory/stock/import`);
+    expect(init?.method).toBe("POST");
+    expect((init?.body as FormData).get("file")).toBe(file);
+  });
+
+  it("uses the selected stock status when the download filename header is unavailable", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-22T12:00:00Z"));
+    try {
+      const result = await exportInventorySpreadsheet("stock", { search: "", status: "OutOfStock" });
+      expect(result.fileName).toBe("stock-out-of-stock-12-22-2026.xlsx");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("creates stock with quantity, reorder level, location, and remarks", async () => {
     await createInventoryStock({
       inventoryItemId: "item-1",

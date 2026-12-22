@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import InventoryStockPage from "@/features/inventory/pages/InventoryStockPage";
 
@@ -63,9 +64,17 @@ beforeEach(() => {
   permissionState.permissions = new Set<string>();
 });
 
+function renderPage() {
+  return render(
+    <QueryClientProvider client={new QueryClient()}>
+      <InventoryStockPage />
+    </QueryClientProvider>,
+  );
+}
+
 describe("InventoryStockPage permissions", () => {
   it("shows a locked state when stock read is missing", () => {
-    render(<InventoryStockPage />);
+    renderPage();
 
     expect(
       screen.getByText(
@@ -77,7 +86,7 @@ describe("InventoryStockPage permissions", () => {
   it("keeps read-only access while hiding mutation and stock card actions", () => {
     permissionState.permissions = new Set(["inventory.stock.read"]);
 
-    render(<InventoryStockPage />);
+    renderPage();
 
     expect(screen.getByText("FLR-001")).toBeTruthy();
     expect(
@@ -125,7 +134,7 @@ describe("InventoryStockPage permissions", () => {
       "inventory.stock.adjust",
     ]);
 
-    render(<InventoryStockPage />);
+    renderPage();
 
     expect(
       screen.getByRole("button", {
@@ -150,7 +159,7 @@ describe("InventoryStockPage permissions", () => {
       "inventory.stock.issue",
     ]);
 
-    const { unmount } = render(<InventoryStockPage />);
+    const { unmount } = renderPage();
 
     expect(
       screen.queryByRole("button", {
@@ -166,7 +175,7 @@ describe("InventoryStockPage permissions", () => {
       "inventory.stock.receive",
     ]);
 
-    render(<InventoryStockPage />);
+    renderPage();
 
     expect(
       screen.getByRole("button", {
@@ -175,14 +184,14 @@ describe("InventoryStockPage permissions", () => {
     ).toBeTruthy();
   });
 
-  it("shows the New stock action only with the receive permission", () => {
+  it("shows Add and opening stock import only with the receive permission", () => {
     permissionState.permissions = new Set(["inventory.stock.read"]);
 
-    const { unmount } = render(<InventoryStockPage />);
+    const { unmount } = renderPage();
 
-    expect(
-      screen.queryByRole("button", { name: "New stock" }),
-    ).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Actions" }));
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent))
+      .toEqual(["Export", "Refresh"]);
 
     unmount();
 
@@ -191,17 +200,19 @@ describe("InventoryStockPage permissions", () => {
       "inventory.stock.receive",
     ]);
 
-    render(<InventoryStockPage />);
+    renderPage();
 
-    expect(
-      screen.getByRole("button", { name: "New stock" }),
-    ).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Actions" }));
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent))
+      .toEqual(["Add", "Import", "Export", "Refresh"]);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Import" }));
+    expect(screen.getByRole("dialog", { name: "Import opening stock" })).toBeTruthy();
   });
 
   it("shows the stock card action only with the stock card permission", () => {
     permissionState.permissions = new Set(["inventory.stock.read"]);
 
-    const { unmount } = render(<InventoryStockPage />);
+    const { unmount } = renderPage();
 
     expect(
       screen.queryByRole("button", {
@@ -216,7 +227,7 @@ describe("InventoryStockPage permissions", () => {
       "inventory.stock-card.read",
     ]);
 
-    render(<InventoryStockPage />);
+    renderPage();
 
     expect(
       screen.getByRole("button", {

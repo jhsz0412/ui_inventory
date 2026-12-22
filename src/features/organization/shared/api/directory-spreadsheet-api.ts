@@ -1,5 +1,5 @@
 import { apiDownload, apiRequest } from "@/services/api-client";
-import { downloadOrganizationExport } from "@/features/organization/shared/api/organization-export-download";
+import { downloadSpreadsheetExport } from "@/services/spreadsheet-download";
 
 export type DirectoryResource = "groups" | "departments" | "positions";
 
@@ -15,12 +15,6 @@ export type DirectoryImportResult = {
   unchanged: number;
 };
 
-export type DirectoryImportRowError = {
-  rowNumber: number;
-  column: string;
-  message: string;
-};
-
 export function exportDirectory(
   resource: DirectoryResource,
   filters: DirectoryExportFilters,
@@ -31,7 +25,7 @@ export function exportDirectory(
   if (filters.status !== "all") params.set("status", filters.status);
   const query = params.toString();
 
-  return downloadOrganizationExport(
+  return downloadSpreadsheetExport(
     `/api/${resource}/export${query ? `?${query}` : ""}`,
     resource,
     filters.status,
@@ -50,18 +44,4 @@ export function importDirectory(resource: DirectoryResource, file: File) {
     method: "POST",
     body,
   });
-}
-
-export function getDirectoryRowErrors(details: unknown): DirectoryImportRowError[] {
-  if (!details || typeof details !== "object" || !("errors" in details) ||
-    !Array.isArray(details.errors)) {
-    return [];
-  }
-
-  return details.errors.filter((error): error is DirectoryImportRowError =>
-    error != null &&
-    typeof error.rowNumber === "number" &&
-    typeof error.column === "string" &&
-    typeof error.message === "string",
-  );
 }

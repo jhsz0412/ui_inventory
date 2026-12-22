@@ -4,7 +4,7 @@ import { Download, Plus, RefreshCw, Settings, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-type OrganizationActionsMenuProps = {
+type RecordActionsMenuProps = {
   onAdd?: () => void;
   onImport?: () => void;
   onExport?: () => void;
@@ -16,14 +16,14 @@ type OrganizationActionsMenuProps = {
 const itemClassName =
   "flex min-h-9 cursor-default items-center gap-2 rounded-md px-2.5 text-sm outline-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0";
 
-export default function OrganizationActionsMenu({
+export default function RecordActionsMenu({
   onAdd,
   onImport,
   onExport,
   onRefresh,
   isExporting,
   isRefreshing,
-}: OrganizationActionsMenuProps) {
+}: RecordActionsMenuProps) {
   return (
     <Menu.Root modal={false}>
       <Menu.Trigger render={<Button className="h-10 gap-2 px-4" />}>

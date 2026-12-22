@@ -12,8 +12,6 @@ import {
   Package,
   PackageCheck,
   PackageX,
-  Plus,
-  RefreshCw,
   Search,
   SlidersHorizontal,
   TriangleAlert,
@@ -45,7 +43,7 @@ import StatusBadge from "@/features/organization/shared/components/StatusBadge";
 import { formatDateTime } from "@/features/organization/shared/utils/date";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
+import InventorySpreadsheetActions from "@/features/inventory/components/InventorySpreadsheetActions";
 
 type StockStatusFilter = "all" | InventoryStockStatus;
 
@@ -219,33 +217,16 @@ export default function InventoryStockPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {canReceive && (
-            <Button
-              type="button"
-              onClick={() => setIsCreateOpen(true)}
-              className="h-10 px-4"
-            >
-              <Plus className="size-4" aria-hidden="true" />
-              New stock
-            </Button>
-          )}
-
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => void stockQuery.refetch()}
-            disabled={stockQuery.isFetching}
-            className="h-10 px-4"
-          >
-            <RefreshCw
-              className={cn(
-                "size-4",
-                stockQuery.isFetching && "animate-spin",
-              )}
-              aria-hidden="true"
-            />
-            {stockQuery.isFetching ? "Refreshing..." : "Refresh"}
-          </Button>
+          <InventorySpreadsheetActions
+            resource="stock"
+            filters={{ search, status: statusFilter }}
+            canExport={hasPermission(INVENTORY_PERMISSIONS.stockRead)}
+            canImport={hasPermission(INVENTORY_PERMISSIONS.stockRead) && canReceive}
+            onAdd={canReceive ? () => setIsCreateOpen(true) : undefined}
+            onRefresh={() => void stockQuery.refetch()}
+            isRefreshing={stockQuery.isFetching}
+            onSuccess={setSuccessMessage}
+          />
         </div>
       </div>
 

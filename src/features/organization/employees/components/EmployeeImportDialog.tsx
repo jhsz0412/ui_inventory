@@ -17,7 +17,7 @@ import {
   type EmployeeImportRowError,
 } from "@/features/organization/employees/api/employee-import-export-api";
 import { employeesQueryKey } from "@/features/organization/employees/hooks/use-employees";
-import { saveBlobAsFile } from "@/features/organization/employees/utils/download-file";
+import { saveBlobAsFile } from "@/lib/download-file";
 import { ApiError } from "@/services/api-error";
 import { Button } from "@/components/ui/button";
 import {
