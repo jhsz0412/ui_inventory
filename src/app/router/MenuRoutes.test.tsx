@@ -1,6 +1,7 @@
 import type { ReactNode } from "react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { render, screen } from "@testing-library/react"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 
 import AppRouter from "@/app/router/AppRouter"
 import { AuthContext } from "@/features/auth/hooks/auth-context"
@@ -82,7 +83,11 @@ function renderAt(path: string, permissions: string[]) {
     )
   }
 
-  return render(<Wrapper><AppRouter /></Wrapper>)
+  return render(
+    <QueryClientProvider client={new QueryClient()}>
+      <Wrapper><AppRouter /></Wrapper>
+    </QueryClientProvider>,
+  )
 }
 
 beforeEach(() => {
@@ -96,6 +101,7 @@ describe("menu administration route protection", () => {
     expect(
       await screen.findByRole("heading", { name: "Menu Items" }),
     ).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Actions" })).toBeTruthy()
   })
 
   it("shows Forbidden instead of login for a user without the read permission", () => {

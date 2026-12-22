@@ -6,7 +6,6 @@ import {
   LoaderCircle,
   Pencil,
   Plus,
-  RefreshCw,
   Search,
   ShieldCheck,
   Trash2,
@@ -33,7 +32,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
+import IdentitySpreadsheetActions from "@/features/organization/shared/components/IdentitySpreadsheetActions";
 
 export default function PermissionsPage() {
   const authPermissions = useTokenPermissions();
@@ -152,29 +151,15 @@ export default function PermissionsPage() {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          {canManagePermissions && (
-            <Button onClick={openCreateDialog} className="h-10 px-4">
-              <Plus className="size-4" aria-hidden="true" />
-              Add permission
-            </Button>
-          )}
-
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => void permissionsQuery.refetch()}
-            disabled={permissionsQuery.isFetching}
-            className="h-10 px-4"
-          >
-            <RefreshCw
-              className={cn(
-                "size-4",
-                permissionsQuery.isFetching && "animate-spin",
-              )}
-              aria-hidden="true"
-            />
-            {permissionsQuery.isFetching ? "Refreshing..." : "Refresh"}
-          </Button>
+          <IdentitySpreadsheetActions
+            resource="permissions"
+            search={search}
+            canManage={canManagePermissions}
+            onAdd={canManagePermissions ? openCreateDialog : undefined}
+            onRefresh={() => void permissionsQuery.refetch()}
+            isRefreshing={permissionsQuery.isFetching}
+            onSuccess={setSuccessMessage}
+          />
         </div>
       </div>
 

@@ -14,6 +14,7 @@ import {
   type CreateMenuItemRequest,
   type UpdateMenuItemRequest,
 } from "@/features/menu/api/menu-api"
+import { exportMenuWorkbook, importMenuWorkbook } from "@/features/menu/api/menu-spreadsheet-api"
 
 const API_BASE_URL = "http://localhost:5067"
 const fetchMock = vi.fn<typeof fetch>()
@@ -22,6 +23,8 @@ function makeResponse(body: unknown = [], status = 200): Response {
   return {
     status,
     ok: status >= 200 && status < 300,
+    headers: new Headers(),
+    blob: async () => new Blob([]),
     text: async () => (body === undefined ? "" : JSON.stringify(body)),
   } as Response
 }
@@ -47,6 +50,20 @@ beforeEach(() => {
 })
 
 describe("menu API contract", () => {
+  it("exports the filtered menu catalog and uploads its template as multipart data", async () => {
+    await exportMenuWorkbook(" inventory ", "active")
+    expect(lastRequest().url).toBe(
+      `${API_BASE_URL}/api/menu-items/export?search=inventory&status=active`,
+    )
+
+    const file = new File(["menus"], "menu-items.xlsx")
+    await importMenuWorkbook(file)
+    const [url, request] = fetchMock.mock.calls.at(-1)!
+    expect(url).toBe(`${API_BASE_URL}/api/menu-items/import`)
+    expect(request?.method).toBe("POST")
+    expect((request?.body as FormData).get("file")).toBe(file)
+  })
+
   it("loads the employee-visible menus from /api/menu-items", async () => {
     await getMenuItems()
 

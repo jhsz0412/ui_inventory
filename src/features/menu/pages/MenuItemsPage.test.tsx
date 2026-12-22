@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { render, screen } from "@testing-library/react"
+import { fireEvent, render, screen } from "@testing-library/react"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { MemoryRouter } from "react-router-dom"
 
 import MenuItemsPage from "@/features/menu/pages/MenuItemsPage"
@@ -82,9 +83,11 @@ vi.mock("@/features/menu/hooks/use-menu-items", () => ({
 
 function renderPage() {
   return render(
-    <MemoryRouter>
-      <MenuItemsPage />
-    </MemoryRouter>,
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <MenuItemsPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
   )
 }
 
@@ -108,9 +111,9 @@ describe("MenuItemsPage permission visibility", () => {
     expect(
       screen.getByRole("button", { name: "View details for Items" }),
     ).toBeTruthy()
-    expect(
-      screen.queryByRole("button", { name: "Add menu item" }),
-    ).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "Actions" }))
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent))
+      .toEqual(["Export", "Refresh"])
     expect(screen.queryByRole("button", { name: "Edit Items" })).toBeNull()
     expect(
       screen.queryByRole("button", { name: "Deactivate Items" }),
@@ -125,9 +128,9 @@ describe("MenuItemsPage permission visibility", () => {
 
     renderPage()
 
-    expect(
-      screen.getByRole("button", { name: "Add menu item" }),
-    ).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: "Actions" }))
+    expect(screen.getByRole("menuitem", { name: "Add" })).toBeTruthy()
+    expect(screen.queryByRole("menuitem", { name: "Import" })).toBeNull()
     expect(screen.queryByRole("button", { name: "Edit Items" })).toBeNull()
     expect(
       screen.queryByRole("button", { name: "Deactivate Items" }),
@@ -143,9 +146,9 @@ describe("MenuItemsPage permission visibility", () => {
     expect(
       screen.getByRole("button", { name: "Reactivate Legacy" }),
     ).toBeTruthy()
-    expect(
-      screen.queryByRole("button", { name: "Add menu item" }),
-    ).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "Actions" }))
+    expect(screen.queryByRole("menuitem", { name: "Add" })).toBeNull()
+    expect(screen.queryByRole("menuitem", { name: "Import" })).toBeNull()
     expect(
       screen.queryByRole("button", { name: "Deactivate Items" }),
     ).toBeNull()
@@ -163,8 +166,19 @@ describe("MenuItemsPage permission visibility", () => {
     expect(
       screen.queryByRole("button", { name: "Reactivate Legacy" }),
     ).toBeNull()
-    expect(
-      screen.queryByRole("button", { name: "Add menu item" }),
-    ).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "Actions" }))
+    expect(screen.queryByRole("menuitem", { name: "Add" })).toBeNull()
+  })
+
+  it("shows import with create and update permissions", () => {
+    grantOnly("navigation.menus.read", "navigation.menus.create", "navigation.menus.update")
+    renderPage()
+
+    fireEvent.click(screen.getByRole("button", { name: "Actions" }))
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent))
+      .toEqual(["Add", "Import", "Export", "Refresh"])
+    fireEvent.click(screen.getByRole("menuitem", { name: "Import" }))
+    expect(screen.getByRole("dialog", { name: "Import menu items" })).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Download template" })).toBeTruthy()
   })
 })

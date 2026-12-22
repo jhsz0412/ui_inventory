@@ -30,6 +30,11 @@ import {
 } from "@/features/organization/users/api/user-role-api"
 import { createPermission } from "@/features/organization/permissions/api/permission-api"
 import { exportDirectory } from "@/features/organization/shared/api/directory-spreadsheet-api"
+import {
+  downloadIdentityTemplate,
+  exportIdentityWorkbook,
+  importIdentityWorkbook,
+} from "@/features/organization/shared/api/identity-spreadsheet-api"
 
 const API_BASE_URL = "http://localhost:5067"
 const fetchMock = vi.fn<typeof fetch>()
@@ -65,6 +70,26 @@ beforeEach(() => {
 })
 
 describe("organization API contract", () => {
+  it("exports filtered users and uploads existing-user workbooks as multipart data", async () => {
+    await exportIdentityWorkbook("users", " EMP-001 ", "inactive")
+    expect(lastRequest().url).toBe(
+      `${API_BASE_URL}/api/identity/users/export?search=EMP-001&status=inactive`,
+    )
+
+    const file = new File(["users"], "users.xlsx")
+    await importIdentityWorkbook("users", file)
+    const [url, request] = fetchMock.mock.calls.at(-1)!
+    expect(url).toBe(`${API_BASE_URL}/api/identity/users/import`)
+    expect(request?.method).toBe("POST")
+    expect((request?.body as FormData).get("file")).toBe(file)
+  })
+
+  it.each(["roles", "permissions"] as const)("downloads the %s template", async (resource) => {
+    const template = await downloadIdentityTemplate(resource)
+    expect(lastRequest().url).toBe(`${API_BASE_URL}/api/identity/${resource}/import-template`)
+    expect(template.fileName).toBe(`${resource}-import-template.xlsx`)
+  })
+
   it("replaces user roles with PUT and a roleIds payload", async () => {
     await replaceUserRoles("user-1", ["role-1", "role-2"])
 
