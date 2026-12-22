@@ -3,16 +3,10 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   BriefcaseBusiness,
   CheckCircle2,
-  Eye,
   LoaderCircle,
-  Pencil,
   Plus,
-  Power,
   Search,
-  ShieldCheck,
   User as UserIcon,
-  UserCheck,
-  UserX,
 } from "lucide-react";
 
 import EditUserDialog from "@/features/organization/users/components/EditUserDialog";
@@ -21,6 +15,7 @@ import ManageUserRolesDialog, {
 } from "@/features/organization/users/components/ManageUserRolesDialog";
 import UserDetailsDialog from "@/features/organization/users/components/UserDetailsDialog";
 import UserForm from "@/features/organization/users/components/UserForm";
+import UserRowActionsMenu from "@/features/organization/users/components/UserRowActionsMenu";
 import UserStatusDialog from "@/features/organization/users/components/UserStatusDialog";
 import EmployeeImage from "@/features/organization/employees/components/EmployeeImage";
 import { getEmployeeInitials } from "@/features/organization/employees/utils/employee-utils";
@@ -28,7 +23,6 @@ import { useUsers } from "@/features/organization/users/hooks/use-users";
 import { useEmployees } from "@/features/organization/employees/hooks/use-employees";
 import { usePermissions } from "@/features/auth/hooks/use-permissions";
 import { ORGANIZATION_PERMISSIONS } from "@/features/organization/shared/permissions";
-import StatCard from "@/features/organization/shared/components/StatCard";
 import StatusBadge from "@/features/organization/shared/components/StatusBadge";
 import { AccountAccessBadge } from "@/features/organization/shared/components/AccountStatusBadge";
 import { formatDateTime } from "@/features/organization/shared/utils/date";
@@ -44,11 +38,15 @@ import {
 import { Input } from "@/components/ui/input";
 import IdentitySpreadsheetActions from "@/features/organization/shared/components/IdentitySpreadsheetActions";
 import type { User as UserType } from "@/features/organization/users/types/user";
+import { cn } from "@/lib/utils";
 
 type StatusFilter = "all" | "active" | "inactive";
 
-const filterSelectClassName =
-  "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto";
+const statusTabs: { value: StatusFilter; label: string }[] = [
+  { value: "all", label: "All" },
+  { value: "active", label: "Active" },
+  { value: "inactive", label: "Inactive" },
+];
 
 export default function UsersPage() {
   const { hasPermission } = usePermissions();
@@ -125,6 +123,11 @@ export default function UsersPage() {
     [users],
   );
   const inactiveCount = users.length - activeCount;
+  const statusCounts: Record<StatusFilter, number> = {
+    all: users.length,
+    active: activeCount,
+    inactive: inactiveCount,
+  };
   const hasFilters = search.trim() !== "" || statusFilter !== "all";
 
   useEffect(() => {
@@ -252,48 +255,38 @@ export default function UsersPage() {
     : "";
 
   return (
-    <section className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <section className="space-y-5">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <p className="text-sm font-medium text-primary">ORGANIZATION</p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight">Users</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Manage user accounts, credentials, and record status.
+            Manage user accounts, credentials, role assignments, and access.
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {canManageUsers && (
+            <Button
+              type="button"
+              onClick={openCreateDialog}
+              className="h-10 gap-2 px-4"
+            >
+              <Plus className="size-4" aria-hidden="true" />
+              Add user
+            </Button>
+          )}
+
           <IdentitySpreadsheetActions
             resource="users"
             search={search}
             status={statusFilter}
             canManage={canManageUsers}
-            onAdd={canManageUsers ? openCreateDialog : undefined}
             onRefresh={() => void usersQuery.refetch()}
             isRefreshing={isRefreshing}
             onSuccess={setSuccessMessage}
           />
         </div>
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-3">
-        <StatCard
-          label="Total users"
-          value={usersQuery.isSuccess ? users.length : "—"}
-          icon={UserIcon}
-        />
-        <StatCard
-          label="Active"
-          value={usersQuery.isSuccess ? activeCount : "—"}
-          icon={UserCheck}
-          valueClassName="text-emerald-700 dark:text-emerald-400"
-        />
-        <StatCard
-          label="Inactive"
-          value={usersQuery.isSuccess ? inactiveCount : "—"}
-          icon={UserX}
-          valueClassName="text-muted-foreground"
-        />
       </div>
 
       {successMessage && (
@@ -336,19 +329,10 @@ export default function UsersPage() {
       )}
 
       <div className="rounded-xl border border-border bg-card">
-        <div className="border-b border-border p-4">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <h2 className="font-semibold">User directory</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {usersQuery.isPending
-                  ? "Loading users..."
-                  : `${filteredUsers.length} of ${users.length} users`}
-              </p>
-            </div>
-
-            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-              <div className="relative">
+        <div className="space-y-4 border-b border-border p-4">
+          <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <div className="relative sm:w-80">
                 <label htmlFor="user-search" className="sr-only">
                   Search users by username, email, or employee
                 </label>
@@ -361,29 +345,64 @@ export default function UsersPage() {
                   type="search"
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Search username, email, or employee..."
-                  className="h-10 pl-9 sm:w-64"
+                  placeholder="Search username, email, employee..."
+                  className="h-10 pl-9"
                 />
               </div>
 
-              <div>
-                <label htmlFor="user-status-filter" className="sr-only">
-                  Filter users by user account status
-                </label>
-                <select
-                  id="user-status-filter"
-                  value={statusFilter}
-                  onChange={(event) =>
-                    setStatusFilter(event.target.value as StatusFilter)
-                  }
-                  className={filterSelectClassName}
+              {hasFilters && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={clearFilters}
+                  className="h-9 self-start px-3 text-muted-foreground"
                 >
-                  <option value="all">All user statuses</option>
-                  <option value="active">Active users</option>
-                  <option value="inactive">Inactive users</option>
-                </select>
-              </div>
+                  Clear filters
+                </Button>
+              )}
             </div>
+
+            <p className="text-sm text-muted-foreground">
+              {usersQuery.isPending
+                ? "Loading users..."
+                : `${filteredUsers.length} of ${users.length} users`}
+            </p>
+          </div>
+
+          <div
+            className="flex flex-wrap items-center gap-1.5"
+            aria-label="Filter users by account status"
+          >
+            {statusTabs.map((tab) => {
+              const isSelected = statusFilter === tab.value;
+
+              return (
+                <button
+                  key={tab.value}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => setStatusFilter(tab.value)}
+                  className={cn(
+                    "inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium transition-colors",
+                    isSelected
+                      ? "border-primary/30 bg-primary/10 text-primary"
+                      : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
+                  )}
+                >
+                  {tab.label}
+                  <span
+                    className={cn(
+                      "rounded-full px-1.5 py-0.5 text-[11px]",
+                      isSelected
+                        ? "bg-primary/15 text-primary"
+                        : "bg-muted text-muted-foreground",
+                    )}
+                  >
+                    {usersQuery.isSuccess ? statusCounts[tab.value] : "—"}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -420,7 +439,7 @@ export default function UsersPage() {
             </p>
             <p className="mt-1 max-w-sm text-sm text-muted-foreground">
               {hasFilters
-                ? "Try adjusting your search or filters."
+                ? "Try adjusting your search or status filter."
                 : "Add your first user to start managing accounts."}
             </p>
             {hasFilters ? (
@@ -442,19 +461,13 @@ export default function UsersPage() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
+              <thead className="bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
                   <th
                     scope="col"
                     className="whitespace-nowrap px-4 py-3 font-medium"
                   >
-                    Username
-                  </th>
-                  <th
-                    scope="col"
-                    className="whitespace-nowrap px-4 py-3 font-medium"
-                  >
-                    Email
+                    User
                   </th>
                   <th
                     scope="col"
@@ -466,13 +479,7 @@ export default function UsersPage() {
                     scope="col"
                     className="whitespace-nowrap px-4 py-3 font-medium"
                   >
-                    User status
-                  </th>
-                  <th
-                    scope="col"
-                    className="whitespace-nowrap px-4 py-3 font-medium"
-                  >
-                    Employee status
+                    Status
                   </th>
                   <th
                     scope="col"
@@ -501,53 +508,62 @@ export default function UsersPage() {
 
                   return (
                     <tr key={user.id} className="hover:bg-muted/30">
-                      <td className="whitespace-nowrap px-4 py-3 font-medium">
-                        {user.userName}
-                      </td>
-
                       <td className="px-4 py-3">
-                        <a
-                          href={`mailto:${user.email}`}
-                          className="text-primary hover:underline"
-                        >
-                          {user.email}
-                        </a>
+                        <div className="flex items-center gap-3">
+                          {employee?.hasProfilePicture ? (
+                            <EmployeeImage
+                              employeeId={employee.id}
+                              kind="profile-picture"
+                              updatedAt={employee.profilePictureUpdatedAtUtc}
+                              alt={`${employee.firstName} ${employee.lastName} profile picture`}
+                              className="size-8 shrink-0 rounded-full object-cover"
+                              fallback={
+                                <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-border bg-muted/40 text-xs font-semibold text-muted-foreground">
+                                  {getEmployeeInitials(employee)}
+                                </span>
+                              }
+                            />
+                          ) : (
+                            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-muted/40 text-muted-foreground">
+                              <UserIcon className="size-4" aria-hidden="true" />
+                            </span>
+                          )}
+                          <div className="min-w-0">
+                            <p className="truncate font-medium">
+                              {user.userName}
+                            </p>
+                            <a
+                              href={`mailto:${user.email}`}
+                              className="mt-0.5 block truncate text-xs text-primary hover:underline"
+                            >
+                              {user.email}
+                            </a>
+                          </div>
+                        </div>
                       </td>
 
                       <td className="px-4 py-3">
                         {employee ? (
-                          <button
-                            type="button"
-                            onClick={() => viewEmployeeRecord(employee.id)}
-                            className="flex items-center gap-2 text-left text-primary hover:underline"
-                            title="View employee record"
-                          >
-                            {employee.hasProfilePicture ? (
-                              <EmployeeImage
-                                employeeId={employee.id}
-                                kind="profile-picture"
-                                updatedAt={
-                                  employee.profilePictureUpdatedAtUtc
-                                }
-                                alt={`${employee.firstName} ${employee.lastName} profile picture`}
-                                className="size-6 shrink-0 rounded-full object-cover"
-                                fallback={
-                                  <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-[10px] font-semibold text-muted-foreground">
-                                    {getEmployeeInitials(employee)}
-                                  </span>
-                                }
-                              />
-                            ) : (
+                          <div className="space-y-0.5">
+                            <button
+                              type="button"
+                              onClick={() => viewEmployeeRecord(employee.id)}
+                              className="inline-flex items-center gap-1.5 text-left text-primary hover:underline"
+                              title="View employee record"
+                            >
                               <BriefcaseBusiness
-                                className="size-4 shrink-0"
+                                className="size-3.5 shrink-0"
                                 aria-hidden="true"
                               />
-                            )}
-                            <span className="whitespace-nowrap">
-                              {employee.employeeNumber} — {employee.lastName},{" "}
-                              {employee.firstName}
-                            </span>
-                          </button>
+                              <span className="whitespace-nowrap">
+                                {employee.employeeNumber} — {employee.lastName},{" "}
+                                {employee.firstName}
+                              </span>
+                            </button>
+                            <p className="text-xs text-muted-foreground">
+                              Employee: {employee.isActive ? "Active" : "Inactive"}
+                            </p>
+                          </div>
                         ) : employeeLookupUnavailable ? (
                           <span className="text-sm text-muted-foreground">
                             Unavailable
@@ -565,24 +581,6 @@ export default function UsersPage() {
 
                       <td className="whitespace-nowrap px-4 py-3">
                         <StatusBadge isActive={user.isActive} />
-                      </td>
-
-                      <td className="whitespace-nowrap px-4 py-3">
-                        {employee ? (
-                          <StatusBadge isActive={employee.isActive} />
-                        ) : employeeLookupUnavailable ? (
-                          <span className="text-sm text-muted-foreground">
-                            Unavailable
-                          </span>
-                        ) : employeesQuery.isPending ? (
-                          <span className="text-sm text-muted-foreground">
-                            Loading...
-                          </span>
-                        ) : (
-                          <span className="text-sm text-muted-foreground">
-                            —
-                          </span>
-                        )}
                       </td>
 
                       <td className="whitespace-nowrap px-4 py-3">
@@ -614,75 +612,23 @@ export default function UsersPage() {
                       </td>
 
                       <td className="whitespace-nowrap px-4 py-3">
-                        <div className="flex items-center justify-end gap-1">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => openDetailsDialog(user.id)}
-                            aria-label={`View details for ${user.userName}`}
-                            title="View details"
-                            className="text-muted-foreground"
-                          >
-                            <Eye className="size-4" aria-hidden="true" />
-                          </Button>
-
-                          {canManageUsers && (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => openEditDialog(user.id)}
-                              aria-label={`Edit ${user.userName}`}
-                              title="Edit user"
-                              className="text-muted-foreground"
-                            >
-                              <Pencil className="size-4" aria-hidden="true" />
-                            </Button>
-                          )}
-
-                          {canManageUserRoles && (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => openRolesDialog(user)}
-                              aria-label={`Manage roles for ${user.userName}`}
-                              title="Manage roles"
-                              className="text-muted-foreground"
-                            >
-                              <ShieldCheck
-                                className="size-4"
-                                aria-hidden="true"
-                              />
-                            </Button>
-                          )}
-
-                          {canManageUsers && (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => openStatusDialog(user)}
-                              aria-label={
-                                user.isActive
-                                  ? `Deactivate ${user.userName}`
-                                  : `Activate ${user.userName}`
+                        <div className="flex justify-end">
+                          <UserRowActionsMenu
+                            userLabel={user.userName}
+                            isActive={user.isActive}
+                            hasLinkedEmployee={Boolean(employee)}
+                            canManageUsers={canManageUsers}
+                            canManageUserRoles={canManageUserRoles}
+                            onViewDetails={() => openDetailsDialog(user.id)}
+                            onViewEmployee={() => {
+                              if (employee) {
+                                viewEmployeeRecord(employee.id);
                               }
-                              title={
-                                user.isActive
-                                  ? "Deactivate user"
-                                  : "Activate user"
-                              }
-                              className={
-                                user.isActive
-                                  ? "text-destructive hover:bg-destructive/10 hover:text-destructive"
-                                  : "text-emerald-700 hover:bg-emerald-500/10 hover:text-emerald-700 dark:text-emerald-400 dark:hover:text-emerald-400"
-                              }
-                            >
-                              <Power className="size-4" aria-hidden="true" />
-                            </Button>
-                          )}
+                            }}
+                            onManageRoles={() => openRolesDialog(user)}
+                            onEdit={() => openEditDialog(user.id)}
+                            onToggleStatus={() => openStatusDialog(user)}
+                          />
                         </div>
                       </td>
                     </tr>
@@ -694,7 +640,7 @@ export default function UsersPage() {
         )}
       </div>
 
-      {isCreateOpen && (
+      {canManageUsers && isCreateOpen && (
         <Dialog
           open
           onOpenChange={(open) => {
@@ -731,9 +677,11 @@ export default function UsersPage() {
           onClose={closeDetailsDialog}
           onEdit={openEditDialog}
           onStatusChange={openStatusDialog}
+          onManageRoles={openRolesDialog}
           onViewEmployee={viewEmployeeRecord}
           canEdit={canManageUsers}
           canChangeStatus={canManageUsers}
+          canManageRoles={canManageUserRoles}
         />
       )}
 
