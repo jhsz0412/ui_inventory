@@ -70,6 +70,12 @@ vi.mock(
         error: null,
         refetch: vi.fn(),
       }),
+      useInventoryItem: () => ({
+        data: fixtures.item,
+        isPending: false,
+        isError: false,
+        refetch: vi.fn(),
+      }),
     };
   },
 );
@@ -150,15 +156,13 @@ describe("InventoryItemsPage permissions and stock number", () => {
     fireEvent.click(screen.getByRole("button", { name: "Actions" }));
     expect(screen.getAllByRole("menuitem").map((item) => item.textContent))
       .toEqual(["Export", "Refresh"]);
-    expect(
-      screen.queryByRole("button", { name: /edit flour/i }),
-    ).toBeNull();
-    expect(
-      screen.queryByRole("button", { name: /deactivate flour/i }),
-    ).toBeNull();
-    expect(
-      screen.getByRole("button", { name: /view details for flour/i }),
-    ).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Actions" }));
+    fireEvent.click(screen.getByRole("button", { name: /open menu actions for flour/i }));
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent))
+      .toEqual(["View details"]);
+    fireEvent.click(screen.getByRole("menuitem", { name: "View details" }));
+    expect(screen.getByRole("dialog", { name: "Inventory item details" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Close panel" })).toBeTruthy();
   });
 
   it("shows the create and update actions when granted", () => {
@@ -171,15 +175,25 @@ describe("InventoryItemsPage permissions and stock number", () => {
 
     renderPage();
 
+    expect(screen.getByRole("button", { name: "Add item" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Actions" }));
     expect(screen.getAllByRole("menuitem").map((item) => item.textContent))
-      .toEqual(["Add", "Import", "Export", "Refresh"]);
-    expect(
-      screen.getByRole("button", { name: /edit flour/i }),
-    ).toBeTruthy();
-    expect(
-      screen.getByRole("button", { name: /deactivate flour/i }),
-    ).toBeTruthy();
+      .toEqual(["Import", "Export", "Refresh"]);
+    fireEvent.click(screen.getByRole("button", { name: "Actions" }));
+    fireEvent.click(screen.getByRole("button", { name: /open menu actions for flour/i }));
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent))
+      .toEqual(["View details", "Edit item", "Deactivate item"]);
+  });
+
+  it("filters by status and clears the selection", () => {
+    permissionState.permissions = new Set(["inventory.items.read"]);
+    renderPage();
+
+    fireEvent.click(screen.getByRole("button", { name: "Inactive 0" }));
+    expect(screen.queryByText("FLR-001")).toBeNull();
+    expect(screen.getByRole("button", { name: "Inactive 0" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getAllByRole("button", { name: "Clear filters" })[0]);
+    expect(screen.getByText("FLR-001")).toBeTruthy();
   });
 
   it("shows a locked state when items read is missing", () => {
