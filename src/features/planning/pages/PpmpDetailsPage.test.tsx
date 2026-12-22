@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 
@@ -168,11 +169,13 @@ vi.mock("@/features/organization/departments/hooks/use-departments", () => ({
 
 function renderPage() {
   return render(
-    <MemoryRouter initialEntries={["/planning/ppmps/ppmp-1"]}>
-      <Routes>
-        <Route path="/planning/ppmps/:ppmpId" element={<PpmpDetailsPage />} />
-      </Routes>
-    </MemoryRouter>,
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={["/planning/ppmps/ppmp-1"]}>
+        <Routes>
+          <Route path="/planning/ppmps/:ppmpId" element={<PpmpDetailsPage />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
 }
 

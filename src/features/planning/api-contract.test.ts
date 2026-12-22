@@ -24,6 +24,12 @@ import {
   updatePpmp,
   updatePpmpItem,
 } from "@/features/planning/api/ppmp-api";
+import {
+  exportFiscalYears,
+  exportPpmp,
+  exportPpmps,
+  importPlanningWorkbook,
+} from "@/features/planning/api/planning-spreadsheet-api";
 
 const API_BASE_URL = "http://localhost:5067";
 const fetchMock = vi.fn<typeof fetch>();
@@ -32,6 +38,8 @@ function makeResponse(body: unknown = []): Response {
   return {
     status: 200,
     ok: true,
+    headers: new Headers(),
+    blob: async () => new Blob([]),
     text: async () => JSON.stringify(body),
   } as Response;
 }
@@ -56,7 +64,45 @@ beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock);
 });
 
+describe("planning spreadsheet API contract", () => {
+  it("exports PPMP lists with their filters and exports individual plans by ID", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-22T12:00:00Z"));
+    try {
+      const result = await exportPpmps({
+        fiscalYearId: "fy-1",
+        departmentId: "dept-1",
+        status: "ReturnedForRevision",
+      });
+      expect(lastRequest().url).toBe(
+        `${API_BASE_URL}/api/planning/ppmps/export?fiscalYearId=fy-1&departmentId=dept-1&status=ReturnedForRevision`,
+      );
+      expect(result.fileName).toBe("ppmps-returned-for-revision-12-22-2026.xlsx");
+
+      await exportPpmp("ppmp-1", "Approved");
+      expect(lastRequest().url).toBe(`${API_BASE_URL}/api/planning/ppmps/ppmp-1/export`);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("uploads a planning workbook as multipart form data", async () => {
+    const file = new File(["workbook"], "ppmps.xlsx");
+    await importPlanningWorkbook("ppmps", file);
+
+    const [url, request] = fetchMock.mock.calls.at(-1)!;
+    expect(url).toBe(`${API_BASE_URL}/api/planning/ppmps/import`);
+    expect(request?.method).toBe("POST");
+    expect((request?.body as FormData).get("file")).toBe(file);
+  });
+});
+
 describe("fiscal year API contract", () => {
+  it("passes fiscal year search and status to the spreadsheet export", async () => {
+    await exportFiscalYears(" 2026 ", "open");
+    expect(lastRequest().url).toBe(`${API_BASE_URL}/api/planning/fiscal-years/export?search=2026&status=open`);
+  });
+
   it("uses the planning fiscal year list and detail endpoints", async () => {
     await getFiscalYears();
 

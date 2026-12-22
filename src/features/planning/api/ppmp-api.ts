@@ -40,7 +40,7 @@ export type PpmpApprovalActionRequest = {
   comments: string | null;
 };
 
-function buildFilterQuery(filter: PpmpFilter) {
+export function buildFilterQuery(filter: PpmpFilter) {
   const params = new URLSearchParams();
 
   if (filter.fiscalYearId) {

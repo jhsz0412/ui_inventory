@@ -1,8 +1,10 @@
 import { useMemo, useState, type ReactNode } from "react";
+import { useMutation } from "@tanstack/react-query";
 import {
   ArrowLeft,
   CheckCircle2,
   ClipboardList,
+  Download,
   LoaderCircle,
   Pencil,
   Plus,
@@ -14,6 +16,7 @@ import {
 } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 
+import { exportPpmp } from "@/features/planning/api/planning-spreadsheet-api";
 import AddPpmpItemForm from "@/features/planning/components/AddPpmpItemForm";
 import EditPpmpForm from "@/features/planning/components/EditPpmpForm";
 import EditPpmpItemForm from "@/features/planning/components/EditPpmpItemForm";
@@ -34,6 +37,7 @@ import { getApiErrorMessage } from "@/features/planning/shared/utils/errors";
 import type {
   PpmpApprovalAction,
   PpmpItem,
+  PpmpStatus,
 } from "@/features/planning/types/ppmp";
 import { usePermissions } from "@/features/auth/hooks/use-permissions";
 import { useAuth } from "@/features/auth/hooks/use-auth";
@@ -41,6 +45,7 @@ import { usePpmpApproval } from "@/features/approvals/hooks/use-approvals";
 import { useDepartments } from "@/features/organization/departments/hooks/use-departments";
 import StatCard from "@/features/organization/shared/components/StatCard";
 import { ApiError } from "@/services/api-error";
+import { saveBlobAsFile } from "@/lib/download-file";
 import { formatDateTime } from "@/features/organization/shared/utils/date";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -102,6 +107,10 @@ export default function PpmpDetailsPage() {
   const [successMessage, setSuccessMessage] = useState("");
 
   const ppmp = ppmpQuery.data;
+  const exportMutation = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: PpmpStatus }) => exportPpmp(id, status),
+    onSuccess: ({ blob, fileName }) => saveBlobAsFile(blob, fileName),
+  });
 
   // The approval chain is only meaningful while a PPMP is waiting for a
   // decision. Loading it lets the screen show who must act and prevents an
@@ -268,6 +277,18 @@ export default function PpmpDetailsPage() {
         </div>
 
         <div className="flex flex-wrap gap-2">
+          {hasPermission(PLANNING_PERMISSIONS.ppmpRead) && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={exportMutation.isPending}
+              onClick={() => exportMutation.mutate({ id: ppmp.id, status: ppmp.status })}
+              className="h-10 px-4"
+            >
+              <Download className="size-4" aria-hidden="true" />
+              {exportMutation.isPending ? "Exporting..." : "Export"}
+            </Button>
+          )}
           {ppmp.status === "Approved" && canViewUtilization && (
             <Link
               to={`/planning/ppmps/${ppmp.id}/utilization`}
@@ -352,6 +373,12 @@ export default function PpmpDetailsPage() {
           )}
         </div>
       </div>
+
+      {exportMutation.isError && (
+        <p role="alert" className="rounded-md border border-destructive/30 p-3 text-sm text-destructive">
+          {getApiErrorMessage(exportMutation.error, "Unable to export this PPMP.")}
+        </p>
+      )}
 
       {successMessage && (
         <div
