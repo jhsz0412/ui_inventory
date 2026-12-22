@@ -2,14 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import {
   CalendarDays,
   CheckCircle2,
-  CircleOff,
-  Eye,
   LoaderCircle,
-  Lock,
-  Pencil,
-  Search,
-  Trash2,
-  Unlock,
+  Plus,
 } from "lucide-react";
 
 import EditFiscalYearDialog from "@/features/planning/components/EditFiscalYearDialog";
@@ -18,14 +12,17 @@ import FiscalYearActionDialog, {
 } from "@/features/planning/components/FiscalYearActionDialog";
 import FiscalYearDetailsDialog from "@/features/planning/components/FiscalYearDetailsDialog";
 import FiscalYearForm from "@/features/planning/components/FiscalYearForm";
+import FiscalYearRowActionsMenu from "@/features/planning/components/FiscalYearRowActionsMenu";
 import FiscalYearStatusBadge from "@/features/planning/components/FiscalYearStatusBadge";
+import PlanningCatalogToolbar from "@/features/planning/components/PlanningCatalogToolbar";
+import PlanningSpreadsheetActions from "@/features/planning/components/PlanningSpreadsheetActions";
+import { exportFiscalYears } from "@/features/planning/api/planning-spreadsheet-api";
 import { useFiscalYears } from "@/features/planning/hooks/use-fiscal-years";
 import { PLANNING_PERMISSIONS } from "@/features/planning/shared/permissions";
 import { formatDateOnly } from "@/features/planning/shared/utils/format";
 import { getApiErrorMessage } from "@/features/planning/shared/utils/errors";
 import type { FiscalYear } from "@/features/planning/types/fiscal-year";
 import { usePermissions } from "@/features/auth/hooks/use-permissions";
-import StatCard from "@/features/organization/shared/components/StatCard";
 import StatusBadge from "@/features/organization/shared/components/StatusBadge";
 import { formatDateTime } from "@/features/organization/shared/utils/date";
 import { Button } from "@/components/ui/button";
@@ -36,14 +33,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { exportFiscalYears } from "@/features/planning/api/planning-spreadsheet-api";
-import PlanningSpreadsheetActions from "@/features/planning/components/PlanningSpreadsheetActions";
 
 type StatusFilter = "all" | "open" | "closed";
-
-const filterSelectClassName =
-  "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto";
 
 const actionSuccessMessages: Record<FiscalYearAction, string> = {
   open: "Fiscal year opened successfully.",
@@ -143,7 +134,7 @@ export default function FiscalYearsPage() {
     : "";
 
   return (
-    <section className="space-y-6">
+    <section className="space-y-5">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-sm font-medium text-primary">PLANNING</p>
@@ -155,37 +146,29 @@ export default function FiscalYearsPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {canCreate && (
+            <Button
+              type="button"
+              onClick={() => setIsCreateOpen(true)}
+              className="h-10 gap-2 px-4"
+            >
+              <Plus className="size-4" aria-hidden="true" />
+              Add fiscal year
+            </Button>
+          )}
+
           <PlanningSpreadsheetActions
             resource="fiscal-years"
-            exportFile={canRead ? () => exportFiscalYears(search, statusFilter) : undefined}
+            exportFile={
+              canRead ? () => exportFiscalYears(search, statusFilter) : undefined
+            }
             canImport={canRead && canCreate && canUpdate}
-            onAdd={canCreate ? () => setIsCreateOpen(true) : undefined}
             onRefresh={() => void fiscalYearsQuery.refetch()}
             isRefreshing={fiscalYearsQuery.isFetching}
             onSuccess={setSuccessMessage}
           />
         </div>
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-3">
-        <StatCard
-          label="Total fiscal years"
-          value={fiscalYearsQuery.isSuccess ? fiscalYears.length : "—"}
-          icon={CalendarDays}
-        />
-        <StatCard
-          label="Open"
-          value={fiscalYearsQuery.isSuccess ? openCount : "—"}
-          icon={CheckCircle2}
-          valueClassName="text-emerald-700 dark:text-emerald-400"
-        />
-        <StatCard
-          label="Closed"
-          value={fiscalYearsQuery.isSuccess ? closedCount : "—"}
-          icon={CircleOff}
-          valueClassName="text-muted-foreground"
-        />
       </div>
 
       {successMessage && (
@@ -202,56 +185,36 @@ export default function FiscalYearsPage() {
       )}
 
       <div className="rounded-xl border border-border bg-card">
-        <div className="border-b border-border p-4">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <h2 className="font-semibold">Fiscal year directory</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {fiscalYearsQuery.isPending
-                  ? "Loading fiscal years..."
-                  : `${filteredFiscalYears.length} of ${fiscalYears.length} fiscal years`}
-              </p>
-            </div>
-
-            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-              <div className="relative">
-                <label htmlFor="fiscal-year-search" className="sr-only">
-                  Search fiscal years by code or name
-                </label>
-                <Search
-                  className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-                  aria-hidden="true"
-                />
-                <Input
-                  id="fiscal-year-search"
-                  type="search"
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Search code or name..."
-                  className="h-10 pl-9 sm:w-64"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="fiscal-year-status" className="sr-only">
-                  Filter fiscal years by status
-                </label>
-                <select
-                  id="fiscal-year-status"
-                  value={statusFilter}
-                  onChange={(event) =>
-                    setStatusFilter(event.target.value as StatusFilter)
-                  }
-                  className={filterSelectClassName}
-                >
-                  <option value="all">All statuses</option>
-                  <option value="open">Open</option>
-                  <option value="closed">Closed</option>
-                </select>
-              </div>
-            </div>
-          </div>
-        </div>
+        <PlanningCatalogToolbar
+          label="fiscal years"
+          placeholder="Search code or name..."
+          search={search}
+          onSearchChange={setSearch}
+          status={statusFilter}
+          onStatusChange={setStatusFilter}
+          statusOptions={[
+            {
+              value: "all",
+              label: "All",
+              count: fiscalYearsQuery.isSuccess ? fiscalYears.length : undefined,
+            },
+            {
+              value: "open",
+              label: "Open",
+              count: fiscalYearsQuery.isSuccess ? openCount : undefined,
+            },
+            {
+              value: "closed",
+              label: "Closed",
+              count: fiscalYearsQuery.isSuccess ? closedCount : undefined,
+            },
+          ]}
+          filtered={filteredFiscalYears.length}
+          total={fiscalYears.length}
+          isPending={fiscalYearsQuery.isPending}
+          hasFilters={hasFilters}
+          onClear={clearFilters}
+        />
 
         {fiscalYearsQuery.isPending ? (
           <div
@@ -286,7 +249,7 @@ export default function FiscalYearsPage() {
             </p>
             <p className="mt-1 max-w-sm text-sm text-muted-foreground">
               {hasFilters
-                ? "Try adjusting your search or filters."
+                ? "Try adjusting your search or status filter."
                 : "Create a fiscal year before preparing department PPMPS."}
             </p>
             {hasFilters ? (
@@ -298,6 +261,15 @@ export default function FiscalYearsPage() {
               >
                 Clear filters
               </Button>
+            ) : canCreate ? (
+              <Button
+                type="button"
+                onClick={() => setIsCreateOpen(true)}
+                className="mt-4 h-10 gap-2 px-4"
+              >
+                <Plus className="size-4" aria-hidden="true" />
+                Add fiscal year
+              </Button>
             ) : null}
           </div>
         ) : (
@@ -305,28 +277,40 @@ export default function FiscalYearsPage() {
             <table className="w-full text-left text-sm">
               <thead className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
-                  <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
-                    Code
+                  <th
+                    scope="col"
+                    className="whitespace-nowrap px-4 py-3 font-medium"
+                  >
+                    Fiscal year
                   </th>
-                  <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
-                    Name
+                  <th
+                    scope="col"
+                    className="whitespace-nowrap px-4 py-3 font-medium"
+                  >
+                    Period
                   </th>
-                  <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
-                    Start date
-                  </th>
-                  <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
-                    End date
-                  </th>
-                  <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
+                  <th
+                    scope="col"
+                    className="whitespace-nowrap px-4 py-3 font-medium"
+                  >
                     Status
                   </th>
-                  <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
+                  <th
+                    scope="col"
+                    className="whitespace-nowrap px-4 py-3 font-medium"
+                  >
                     Active
                   </th>
-                  <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
-                    Created
+                  <th
+                    scope="col"
+                    className="whitespace-nowrap px-4 py-3 font-medium"
+                  >
+                    Created date
                   </th>
-                  <th scope="col" className="whitespace-nowrap px-4 py-3 text-right font-medium">
+                  <th
+                    scope="col"
+                    className="whitespace-nowrap px-4 py-3 text-right font-medium"
+                  >
                     Actions
                   </th>
                 </tr>
@@ -338,14 +322,21 @@ export default function FiscalYearsPage() {
 
                   return (
                     <tr key={fiscalYear.id} className="hover:bg-muted/30">
-                      <td className="whitespace-nowrap px-4 py-3 font-medium">
-                        {fiscalYear.code}
-                      </td>
-                      <td className="px-4 py-3">{fiscalYear.name}</td>
+                      <th scope="row" className="px-4 py-3 text-left font-normal">
+                        <div className="flex min-w-48 items-center gap-3">
+                          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                            <CalendarDays className="size-4" aria-hidden="true" />
+                          </span>
+                          <div className="min-w-0">
+                            <p className="font-medium">{fiscalYear.name}</p>
+                            <p className="mt-0.5 font-mono text-xs text-muted-foreground">
+                              {fiscalYear.code}
+                            </p>
+                          </div>
+                        </div>
+                      </th>
                       <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
-                        {formatDateOnly(fiscalYear.startDate)}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
+                        {formatDateOnly(fiscalYear.startDate)} –{" "}
                         {formatDateOnly(fiscalYear.endDate)}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3">
@@ -358,86 +349,28 @@ export default function FiscalYearsPage() {
                         {formatDateTime(fiscalYear.createdAtUtc)}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3">
-                        <div className="flex items-center justify-end gap-1">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => setDetailsFiscalYearId(fiscalYear.id)}
-                            aria-label={`View details for ${fiscalYear.name}`}
-                            title="View details"
-                            className="text-muted-foreground"
-                          >
-                            <Eye className="size-4" aria-hidden="true" />
-                          </Button>
-
-                          {canUpdate && (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => setEditFiscalYearId(fiscalYear.id)}
-                              aria-label={`Edit ${fiscalYear.name}`}
-                              title="Edit fiscal year"
-                              className="text-muted-foreground"
-                            >
-                              <Pencil className="size-4" aria-hidden="true" />
-                            </Button>
-                          )}
-
-                          {canUpdate && (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              onClick={() =>
-                                setPendingAction({
-                                  fiscalYear,
-                                  action: isOpen ? "close" : "open",
-                                })
-                              }
-                              aria-label={
-                                isOpen
-                                  ? `Close ${fiscalYear.name}`
-                                  : `Open ${fiscalYear.name}`
-                              }
-                              title={
-                                isOpen
-                                  ? "Close fiscal year"
-                                  : "Open fiscal year"
-                              }
-                              className={
-                                isOpen
-                                  ? "text-amber-700 hover:bg-amber-500/10 hover:text-amber-700 dark:text-amber-400"
-                                  : "text-emerald-700 hover:bg-emerald-500/10 hover:text-emerald-700 dark:text-emerald-400"
-                              }
-                            >
-                              {isOpen ? (
-                                <Lock className="size-4" aria-hidden="true" />
-                              ) : (
-                                <Unlock className="size-4" aria-hidden="true" />
-                              )}
-                            </Button>
-                          )}
-
-                          {canDelete && (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              onClick={() =>
-                                setPendingAction({
-                                  fiscalYear,
-                                  action: "delete",
-                                })
-                              }
-                              aria-label={`Delete ${fiscalYear.name}`}
-                              title="Delete fiscal year"
-                              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                            >
-                              <Trash2 className="size-4" aria-hidden="true" />
-                            </Button>
-                          )}
+                        <div className="flex justify-end">
+                          <FiscalYearRowActionsMenu
+                            fiscalYearLabel={fiscalYear.name}
+                            isOpen={isOpen}
+                            canUpdate={canUpdate}
+                            canDelete={canDelete}
+                            onViewDetails={() =>
+                              setDetailsFiscalYearId(fiscalYear.id)
+                            }
+                            onEdit={() =>
+                              setEditFiscalYearId(fiscalYear.id)
+                            }
+                            onToggleStatus={() =>
+                              setPendingAction({
+                                fiscalYear,
+                                action: isOpen ? "close" : "open",
+                              })
+                            }
+                            onDelete={() =>
+                              setPendingAction({ fiscalYear, action: "delete" })
+                            }
+                          />
                         </div>
                       </td>
                     </tr>
@@ -449,7 +382,7 @@ export default function FiscalYearsPage() {
         )}
       </div>
 
-      {isCreateOpen && (
+      {canCreate && isCreateOpen && (
         <Dialog
           open
           onOpenChange={(open) => {
@@ -472,7 +405,7 @@ export default function FiscalYearsPage() {
         </Dialog>
       )}
 
-      {editFiscalYearId && (
+      {canUpdate && editFiscalYearId && (
         <EditFiscalYearDialog
           fiscalYearId={editFiscalYearId}
           onClose={() => setEditFiscalYearId(null)}

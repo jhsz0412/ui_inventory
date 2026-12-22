@@ -3,15 +3,12 @@ import {
   Archive,
   CheckCircle2,
   CircleAlert,
-  CircleOff,
-  Eye,
   LoaderCircle,
   Lock,
   Package,
   Pencil,
   Plus,
   RotateCcw,
-  Search,
   Trash2,
 } from "lucide-react";
 
@@ -28,7 +25,6 @@ import { INVENTORY_PERMISSIONS } from "@/features/inventory/permissions";
 import type { InventoryItem } from "@/features/inventory/types/inventory-item";
 import { getInventoryErrorMessage } from "@/features/inventory/utils/errors";
 import { usePermissions } from "@/features/auth/hooks/use-permissions";
-import StatCard from "@/features/organization/shared/components/StatCard";
 import StatusBadge from "@/features/organization/shared/components/StatusBadge";
 import { Button } from "@/components/ui/button";
 import {
@@ -38,13 +34,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import InventorySpreadsheetActions from "@/features/inventory/components/InventorySpreadsheetActions";
-
-type StatusFilter = "all" | "active" | "inactive";
-
-const filterSelectClassName =
-  "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto";
+import InventoryCatalogRowActions from "@/features/inventory/components/InventoryCatalogRowActions";
+import InventoryCatalogToolbar, { type InventoryCatalogStatus } from "@/features/inventory/components/InventoryCatalogToolbar";
 
 const actionSuccessMessages: Record<InventoryItemAction, string> = {
   deactivate: "Inventory item deactivated successfully.",
@@ -64,7 +56,7 @@ export default function InventoryItemsPage() {
   );
 
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [statusFilter, setStatusFilter] = useState<InventoryCatalogStatus>("all");
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editItem, setEditItem] = useState<InventoryItem | null>(null);
   const [detailsItemId, setDetailsItemId] = useState<string | null>(null);
@@ -128,7 +120,6 @@ export default function InventoryItemsPage() {
     () => items.filter((item) => item.isActive).length,
     [items],
   );
-  const inactiveCount = items.length - activeCount;
   const hasFilters = search.trim() !== "" || statusFilter !== "all";
   const metadataError = categoriesQuery.isError || unitsQuery.isError;
 
@@ -183,7 +174,7 @@ export default function InventoryItemsPage() {
 
   if (!canRead) {
     return (
-      <section className="space-y-6">
+      <section className="space-y-5">
         <div>
           <p className="text-sm font-medium text-primary">INVENTORY</p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight">
@@ -211,7 +202,7 @@ export default function InventoryItemsPage() {
   }
 
   return (
-    <section className="space-y-6">
+    <section className="space-y-5">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-sm font-medium text-primary">INVENTORY</p>
@@ -223,38 +214,23 @@ export default function InventoryItemsPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {canCreate && (
+            <Button type="button" onClick={() => setIsCreateOpen(true)} className="h-10 gap-2 px-4">
+              <Plus className="size-4" aria-hidden="true" />
+              Add item
+            </Button>
+          )}
           <InventorySpreadsheetActions
             resource="items"
             filters={{ search, status: statusFilter }}
             canExport={hasPermission(INVENTORY_PERMISSIONS.itemsRead)}
             canImport={hasPermission(INVENTORY_PERMISSIONS.itemsRead) && canCreate && canUpdate}
-            onAdd={canCreate ? () => setIsCreateOpen(true) : undefined}
             onRefresh={() => void itemsQuery.refetch()}
             isRefreshing={itemsQuery.isFetching}
             onSuccess={setSuccessMessage}
           />
         </div>
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-3">
-        <StatCard
-          label="Total items"
-          value={itemsQuery.isSuccess ? items.length : "—"}
-          icon={Package}
-        />
-        <StatCard
-          label="Active"
-          value={itemsQuery.isSuccess ? activeCount : "—"}
-          icon={CheckCircle2}
-          valueClassName="text-emerald-700 dark:text-emerald-400"
-        />
-        <StatCard
-          label="Inactive"
-          value={itemsQuery.isSuccess ? inactiveCount : "—"}
-          icon={CircleOff}
-          valueClassName="text-muted-foreground"
-        />
       </div>
 
       {successMessage && (
@@ -297,56 +273,20 @@ export default function InventoryItemsPage() {
       )}
 
       <div className="rounded-xl border border-border bg-card">
-        <div className="border-b border-border p-4">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <h2 className="font-semibold">Item directory</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {itemsQuery.isPending
-                  ? "Loading inventory..."
-                  : `${filteredItems.length} of ${items.length} items`}
-              </p>
-            </div>
-
-            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-              <div className="relative">
-                <label htmlFor="inventory-item-search" className="sr-only">
-                  Search inventory items
-                </label>
-                <Search
-                  className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-                  aria-hidden="true"
-                />
-                <Input
-                  id="inventory-item-search"
-                  type="search"
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Search code, name, category..."
-                  className="h-10 pl-9 sm:w-72"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="inventory-item-status" className="sr-only">
-                  Filter inventory items by status
-                </label>
-                <select
-                  id="inventory-item-status"
-                  value={statusFilter}
-                  onChange={(event) =>
-                    setStatusFilter(event.target.value as StatusFilter)
-                  }
-                  className={filterSelectClassName}
-                >
-                  <option value="all">All statuses</option>
-                  <option value="active">Active</option>
-                  <option value="inactive">Inactive</option>
-                </select>
-              </div>
-            </div>
-          </div>
-        </div>
+        <InventoryCatalogToolbar
+          label="items"
+          placeholder="Search code, name, or category..."
+          search={search}
+          onSearchChange={setSearch}
+          status={statusFilter}
+          onStatusChange={setStatusFilter}
+          total={items.length}
+          active={activeCount}
+          filtered={filteredItems.length}
+          isPending={itemsQuery.isPending}
+          hasFilters={hasFilters}
+          onClear={clearFilters}
+        />
 
         {itemsQuery.isPending ? (
           <div
@@ -413,13 +353,7 @@ export default function InventoryItemsPage() {
                     scope="col"
                     className="whitespace-nowrap px-4 py-3 font-medium"
                   >
-                    Item code
-                  </th>
-                  <th
-                    scope="col"
-                    className="whitespace-nowrap px-4 py-3 font-medium"
-                  >
-                    Name
+                    Item
                   </th>
                   <th
                     scope="col"
@@ -461,23 +395,18 @@ export default function InventoryItemsPage() {
 
                   return (
                     <tr key={item.id} className="hover:bg-muted/30">
-                      <td className="whitespace-nowrap px-4 py-3">
-                        <p className="font-medium">{item.itemCode}</p>
-                        <p className="mt-0.5 text-xs text-muted-foreground">
-                          Stock no. {item.stockNumber}
-                        </p>
-                      </td>
-                      <td className="px-4 py-3">
-                        <p>{item.name}</p>
-                        {item.description && (
-                          <p
-                            className="mt-0.5 max-w-xs truncate text-xs text-muted-foreground"
-                            title={item.description}
-                          >
-                            {item.description}
-                          </p>
-                        )}
-                      </td>
+                      <th scope="row" className="px-4 py-3 text-left font-normal">
+                        <div className="flex min-w-48 items-center gap-3">
+                          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                            <Package className="size-4" aria-hidden="true" />
+                          </span>
+                          <div className="min-w-0">
+                            <p className="font-medium">{item.name}</p>
+                            <p className="mt-0.5 font-mono text-xs text-muted-foreground">{item.itemCode}</p>
+                            <p className="mt-0.5 text-xs text-muted-foreground">Stock no. {item.stockNumber}</p>
+                          </div>
+                        </div>
+                      </th>
                       <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
                         <span
                           title={
@@ -503,92 +432,17 @@ export default function InventoryItemsPage() {
                         <StatusBadge isActive={item.isActive} />
                       </td>
                       <td className="whitespace-nowrap px-4 py-3">
-                        <div className="flex items-center justify-end gap-1">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => setDetailsItemId(item.id)}
-                            aria-label={`View details for ${item.name}`}
-                            title="View details"
-                            className="text-muted-foreground"
-                          >
-                            <Eye className="size-4" aria-hidden="true" />
-                          </Button>
-
-                          {canUpdate && (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => setEditItem(item)}
-                              aria-label={`Edit ${item.name}`}
-                              title="Edit item"
-                              className="text-muted-foreground"
-                            >
-                              <Pencil className="size-4" aria-hidden="true" />
-                            </Button>
-                          )}
-
-                          {item.isActive && canDeactivate && (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              onClick={() =>
-                                setPendingAction({
-                                  item,
-                                  action: "deactivate",
-                                })
-                              }
-                              aria-label={`Deactivate ${item.name}`}
-                              title="Deactivate item"
-                              className="text-amber-700 hover:bg-amber-500/10 hover:text-amber-700 dark:text-amber-400"
-                            >
-                              <Archive className="size-4" aria-hidden="true" />
-                            </Button>
-                          )}
-
-                          {!item.isActive && canRestore && (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              onClick={() =>
-                                setPendingAction({
-                                  item,
-                                  action: "restore",
-                                })
-                              }
-                              aria-label={`Restore ${item.name}`}
-                              title="Restore item"
-                              className="text-emerald-700 hover:bg-emerald-500/10 hover:text-emerald-700 dark:text-emerald-400"
-                            >
-                              <RotateCcw
-                                className="size-4"
-                                aria-hidden="true"
-                              />
-                            </Button>
-                          )}
-
-                          {!item.isActive && canPermanentlyDelete && (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              onClick={() =>
-                                setPendingAction({
-                                  item,
-                                  action: "permanent-delete",
-                                })
-                              }
-                              aria-label={`Permanently delete ${item.name}`}
-                              title="Permanently delete item"
-                              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                            >
-                              <Trash2 className="size-4" aria-hidden="true" />
-                            </Button>
-                          )}
+                        <div className="flex justify-end">
+                          <InventoryCatalogRowActions
+                            name={item.name}
+                            onView={() => setDetailsItemId(item.id)}
+                            actions={[
+                              canUpdate && { label: "Edit item", icon: Pencil, onSelect: () => setEditItem(item) },
+                              item.isActive && canDeactivate && { label: "Deactivate item", icon: Archive, destructive: true, onSelect: () => setPendingAction({ item, action: "deactivate" }) },
+                              !item.isActive && canRestore && { label: "Restore item", icon: RotateCcw, onSelect: () => setPendingAction({ item, action: "restore" }) },
+                              !item.isActive && canPermanentlyDelete && { label: "Permanently delete item", icon: Trash2, destructive: true, onSelect: () => setPendingAction({ item, action: "permanent-delete" }) },
+                            ]}
+                          />
                         </div>
                       </td>
                     </tr>
@@ -600,7 +454,7 @@ export default function InventoryItemsPage() {
         )}
       </div>
 
-      {isCreateOpen && (
+      {canCreate && isCreateOpen && (
         <Dialog
           open
           onOpenChange={(open) => {
@@ -624,7 +478,7 @@ export default function InventoryItemsPage() {
         </Dialog>
       )}
 
-      {editItem && (
+      {canUpdate && editItem && (
         <Dialog
           open
           onOpenChange={(open) => {
