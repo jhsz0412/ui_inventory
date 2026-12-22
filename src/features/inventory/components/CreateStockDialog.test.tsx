@@ -172,6 +172,7 @@ beforeEach(() => {
   createStockMock.mockResolvedValue({
     inventoryItemId: ITEM_ID,
     itemCode: "FLR-001",
+    stockNumber: "000001",
     itemName: "Flour",
     quantityOnHand: 50,
     reorderLevel: 10,

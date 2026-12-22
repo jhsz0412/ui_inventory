@@ -16,6 +16,7 @@ vi.mock("@/features/inventory/hooks/use-inventory-stock", () => ({
 const item: InventoryStockBalanceSummary = {
   inventoryItemId: "item-1",
   itemCode: "FLR-001",
+  stockNumber: "000001",
   itemName: "Flour",
   quantityOnHand: 10,
   reorderLevel: 5,

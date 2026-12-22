@@ -14,6 +14,7 @@ const LOCATION_B = "22222222-2222-4222-8222-222222222222";
 const stockItem: InventoryStockBalanceSummary = {
   inventoryItemId: "item-1",
   itemCode: "FLR-001",
+  stockNumber: "000001",
   itemName: "Flour",
   quantityOnHand: 14,
   reorderLevel: 5,

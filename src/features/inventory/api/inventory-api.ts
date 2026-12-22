@@ -329,6 +329,13 @@ export function getInventoryStockSummaries(
   );
 }
 
+/** Looks up a stock record by its six-digit stock number barcode. */
+export function getInventoryStockByBarcode(barcode: string) {
+  return apiRequest<InventoryStockBalanceSummary>(
+    `/api/inventory/stock/by-barcode/${encodeURIComponent(barcode.trim())}`,
+  );
+}
+
 /** Aggregate balance across every storage location. */
 export function getInventoryStockBalance(inventoryItemId: string) {
   return apiRequest<InventoryStockBalance>(

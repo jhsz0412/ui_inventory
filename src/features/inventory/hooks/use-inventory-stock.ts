@@ -1,7 +1,8 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import {
   getInventoryLocationStockBalances,
   getInventoryStockBalance,
+  getInventoryStockByBarcode,
   getInventoryStockCard,
   getInventoryStockSummaries,
   getInventoryStockTransactions,
@@ -38,6 +39,12 @@ export function useInventoryStockSummaries(
         status: options.status,
       }),
     enabled: options.enabled ?? true,
+  });
+}
+
+export function useLookupInventoryStockByBarcode() {
+  return useMutation({
+    mutationFn: (barcode: string) => getInventoryStockByBarcode(barcode),
   });
 }
 

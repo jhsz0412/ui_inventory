@@ -6,6 +6,7 @@ export type InventoryStockStatus =
 export type InventoryStockBalanceSummary = {
   inventoryItemId: string;
   itemCode: string;
+  stockNumber: string;
   itemName: string;
   quantityOnHand: number;
   reorderLevel: number;
