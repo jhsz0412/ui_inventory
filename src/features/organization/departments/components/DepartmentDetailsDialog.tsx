@@ -1,5 +1,12 @@
 import type { ReactNode } from "react";
-import { Building2, CalendarDays, LoaderCircle } from "lucide-react";
+import {
+  Building2,
+  CalendarDays,
+  LoaderCircle,
+  Pencil,
+  Power,
+  Star,
+} from "lucide-react";
 
 import { useDepartment } from "@/features/organization/departments/hooks/use-departments";
 import type { Department } from "@/features/organization/departments/types/department";
@@ -8,13 +15,14 @@ import { formatDateTime } from "@/features/organization/shared/utils/date";
 import { ApiError } from "@/services/api-error";
 import { Button } from "@/components/ui/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  Sheet,
+  SheetBody,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 
 type DepartmentDetailsDialogProps = {
   departmentId: string;
@@ -70,30 +78,30 @@ export default function DepartmentDetailsDialog({
   const department = departmentQuery.data;
 
   return (
-    <Dialog
+    <Sheet
       open
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
     >
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Department details</DialogTitle>
-          <DialogDescription>
-            View department information and record status.
-          </DialogDescription>
-        </DialogHeader>
+      <SheetContent className="max-w-2xl">
+        <SheetHeader>
+          <p className="text-xs font-semibold uppercase tracking-wide text-primary">
+            Organization
+          </p>
+          <SheetTitle className="mt-1">Department details</SheetTitle>
+          <SheetDescription className="mt-1">
+            Review department information, processing designation, and status.
+          </SheetDescription>
+        </SheetHeader>
 
         {departmentQuery.isPending ? (
-          <div
-            role="status"
-            className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground"
-          >
+          <SheetBody className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
             <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
             Loading department details...
-          </div>
+          </SheetBody>
         ) : departmentQuery.isError ? (
-          <div className="space-y-4 py-4 text-center">
+          <SheetBody className="space-y-4 text-center">
             <p className="font-medium">Unable to load department details</p>
             <p className="text-sm text-muted-foreground">
               {getLoadErrorMessage(departmentQuery.error)}
@@ -107,36 +115,38 @@ export default function DepartmentDetailsDialog({
               >
                 Try again
               </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={onClose}
-                className="h-10 px-4"
-              >
-                Close
-              </Button>
             </div>
-          </div>
+          </SheetBody>
         ) : department ? (
-          <>
+          <SheetBody className="space-y-5">
             <div className="flex items-start gap-4 rounded-xl border border-border bg-muted/30 p-4">
               <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
                 <Building2 className="size-5" aria-hidden="true" />
               </span>
 
-              <div className="min-w-0">
-                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              <div className="min-w-0 flex-1">
+                <p className="font-mono text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   {department.code}
                 </p>
                 <p className="mt-0.5 truncate text-base font-semibold">
                   {department.name}
                 </p>
-                <StatusBadge isActive={department.isActive} className="mt-2" />
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <StatusBadge isActive={department.isActive} />
+                  {department.isProcessingDepartment && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                      <Star className="size-3" aria-hidden="true" />
+                      Processing department
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
 
             <dl className="grid gap-3 sm:grid-cols-2">
-              <DetailItem label="Department code">{department.code}</DetailItem>
+              <DetailItem label="Department code">
+                <span className="font-mono text-xs">{department.code}</span>
+              </DetailItem>
               <DetailItem label="Department name">{department.name}</DetailItem>
 
               <DetailItem label="Status">
@@ -154,54 +164,49 @@ export default function DepartmentDetailsDialog({
               </DetailItem>
             </dl>
 
-            <div className="rounded-lg border border-border bg-background p-3 text-xs leading-5 text-muted-foreground">
+            <div className="rounded-lg border border-border bg-muted/20 p-3 text-xs leading-5 text-muted-foreground">
               Deactivating a department does not delete it. Inactive
               departments cannot be selected for new employee assignments.
             </div>
-
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={onClose}
-                className="h-10 px-4"
-              >
-                Close
-              </Button>
-              {canChangeStatus && (
-                <Button
-                  type="button"
-                  variant={department.isActive ? "destructive" : "default"}
-                  onClick={() => onStatusChange(department)}
-                  className="h-10 px-4"
-                >
-                  {department.isActive ? "Deactivate" : "Activate"}
-                </Button>
-              )}
-              {canEdit && (
-                <Button
-                  type="button"
-                  onClick={() => onEdit(department.id)}
-                  className="h-10 px-4"
-                >
-                  Edit department
-                </Button>
-              )}
-            </DialogFooter>
-          </>
+          </SheetBody>
         ) : (
-          <DialogFooter>
+          <SheetBody className="text-sm text-muted-foreground">
+            This department could not be loaded.
+          </SheetBody>
+        )}
+
+        <SheetFooter>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onClose}
+            className="h-10 px-4"
+          >
+            Close
+          </Button>
+          {canChangeStatus && department && (
             <Button
               type="button"
-              variant="outline"
-              onClick={onClose}
+              variant={department.isActive ? "destructive" : "secondary"}
+              onClick={() => onStatusChange(department)}
               className="h-10 px-4"
             >
-              Close
+              <Power className="size-4" aria-hidden="true" />
+              {department.isActive ? "Deactivate" : "Activate"}
             </Button>
-          </DialogFooter>
-        )}
-      </DialogContent>
-    </Dialog>
+          )}
+          {canEdit && department && (
+            <Button
+              type="button"
+              onClick={() => onEdit(department.id)}
+              className="h-10 px-4"
+            >
+              <Pencil className="size-4" aria-hidden="true" />
+              Edit department
+            </Button>
+          )}
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
   );
 }
