@@ -194,7 +194,7 @@ export default function AppSidebar({
       }
 
       if (!item.route && branchActive) {
-        return "flex min-w-0 flex-1 items-center gap-3 rounded-lg bg-primary px-3 py-2.5 text-sm font-medium text-foreground transition-colors";
+        return "flex min-w-0 flex-1 items-center gap-3 rounded-lg bg-primary px-3 py-2.5 text-sm font-medium text-primary-foreground transition-colors";
       }
 
       return "flex min-w-0 flex-1 items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground";

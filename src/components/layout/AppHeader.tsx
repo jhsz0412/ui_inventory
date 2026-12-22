@@ -12,6 +12,7 @@ import { useAuth } from "@/features/auth/hooks/use-auth";
 import EmployeeImage from "@/features/organization/employees/components/EmployeeImage";
 import { useCurrentEmployee } from "@/features/organization/employees/hooks/use-employees";
 import ChangePasswordForm from "@/features/organization/users/components/ChangePasswordForm";
+import ThemeToggle from "@/components/layout/ThemeToggle";
 import {
   Dialog,
   DialogContent,
@@ -173,6 +174,8 @@ export default function AppHeader({ onMenuClick }: AppHeaderProps) {
         <NotificationBell />
 
         <div className="hidden h-8 w-px bg-border sm:block" />
+
+        <ThemeToggle />
 
         <div className="relative">
           <button

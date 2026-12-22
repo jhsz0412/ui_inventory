@@ -37,7 +37,7 @@ export default function ApiHealthCard() {
           </>
         ) : (
           <>
-            <CheckCircle2 className="size-4 text-green-600" />
+            <CheckCircle2 className="size-4 text-green-600 dark:text-emerald-400" />
             <span>Connected — {data.status}</span>
           </>
         )}
