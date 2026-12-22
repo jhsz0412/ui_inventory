@@ -20,17 +20,23 @@ import {
 import type { Role } from "@/features/organization/roles/types/role";
 import { usePermissions } from "@/features/organization/permissions/hooks/use-permissions";
 import type { Permission } from "@/features/organization/permissions/types/permission";
+import {
+  getPermissionModuleKey,
+  getPermissionModuleLabel,
+} from "@/features/organization/permissions/utils/permission-utils";
 import { ApiError } from "@/services/api-error";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import {
+  Sheet,
+  SheetBody,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import { cn } from "@/lib/utils";
 
 type RolePermissionsDialogProps = {
   role: Role;
@@ -50,23 +56,6 @@ type SaveVariables = {
   addedCount: number;
   removedCount: number;
 };
-
-function getModuleKey(code: string) {
-  const [moduleName] = code.trim().split(".");
-  return (moduleName || "general").toLowerCase();
-}
-
-function getModuleLabel(key: string) {
-  const words = key
-    .replace(/[._-]+/g, " ")
-    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
-    .replace(/\s+/g, " ")
-    .trim();
-
-  if (!words) return "General";
-
-  return words.replace(/\b\w/g, (character) => character.toUpperCase());
-}
 
 function setsEqual(first: Set<string>, second: Set<string>) {
   if (first.size !== second.size) return false;
@@ -129,6 +118,7 @@ export default function RolePermissionsDialog({
 }: RolePermissionsDialogProps) {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
+  const [moduleFilter, setModuleFilter] = useState("all");
   const [selectedIds, setSelectedIds] = useState<Set<string> | null>(null);
   const [confirmingRemoval, setConfirmingRemoval] = useState(false);
 
@@ -154,11 +144,40 @@ export default function RolePermissionsDialog({
   const selected = selectedIds ?? assignedIds;
   const selectedCount = selected.size;
 
+  const moduleOptions = useMemo(() => {
+    const counts = new Map<string, { total: number; selected: number }>();
+
+    for (const permission of catalog) {
+      const key = getPermissionModuleKey(permission.code);
+      const current = counts.get(key) ?? { total: 0, selected: 0 };
+      current.total += 1;
+      if (selected.has(permission.id)) {
+        current.selected += 1;
+      }
+      counts.set(key, current);
+    }
+
+    return [...counts.entries()]
+      .map(([key, countsForModule]) => ({
+        key,
+        label: getPermissionModuleLabel(key),
+        total: countsForModule.total,
+        selected: countsForModule.selected,
+      }))
+      .sort((first, second) => first.label.localeCompare(second.label));
+  }, [catalog, selected]);
+
   const groups = useMemo(() => {
     const query = search.trim().toLowerCase();
     const grouped = new Map<string, Permission[]>();
 
     for (const permission of catalog) {
+      const key = getPermissionModuleKey(permission.code);
+
+      if (moduleFilter !== "all" && key !== moduleFilter) {
+        continue;
+      }
+
       const matches =
         !query ||
         [permission.code, permission.name, permission.description ?? ""].some(
@@ -167,7 +186,6 @@ export default function RolePermissionsDialog({
 
       if (!matches) continue;
 
-      const key = getModuleKey(permission.code);
       const permissions = grouped.get(key) ?? [];
       permissions.push(permission);
       grouped.set(key, permissions);
@@ -176,7 +194,7 @@ export default function RolePermissionsDialog({
     return [...grouped.entries()]
       .map(([key, permissions]) => ({
         key,
-        label: getModuleLabel(key),
+        label: getPermissionModuleLabel(key),
         permissions: [...permissions].sort((first, second) =>
           first.code.localeCompare(second.code),
         ),
@@ -185,7 +203,9 @@ export default function RolePermissionsDialog({
         ).length,
       }))
       .sort((first, second) => first.label.localeCompare(second.label));
-  }, [catalog, search, selected]);
+  }, [catalog, moduleFilter, search, selected]);
+
+  const hasFilters = search.trim() !== "" || moduleFilter !== "all";
 
   const visiblePermissions = useMemo(
     () => groups.flatMap((group) => group.permissions),
@@ -305,7 +325,7 @@ export default function RolePermissionsDialog({
     : "";
 
   return (
-    <Dialog
+    <Sheet
       open
       disablePointerDismissal={isSaving}
       onOpenChange={(open) => {
@@ -314,47 +334,55 @@ export default function RolePermissionsDialog({
         }
       }}
     >
-      <DialogContent showCloseButton={!isSaving}>
-        <DialogHeader>
-          <DialogTitle>Manage permissions</DialogTitle>
-          <DialogDescription>
+      <SheetContent showCloseButton={!isSaving} className="max-w-3xl">
+        <SheetHeader>
+          <p className="text-xs font-semibold uppercase tracking-wide text-primary">
+            Identity
+          </p>
+          <SheetTitle className="mt-1">Manage permissions</SheetTitle>
+          <SheetDescription className="mt-1">
             Choose the permissions granted to the role &quot;{role.name}&quot;.
             Saving replaces the role&apos;s current permission assignments.
-          </DialogDescription>
-        </DialogHeader>
+          </SheetDescription>
+        </SheetHeader>
 
-        <div className="flex items-start gap-4 rounded-xl border border-border bg-muted/30 p-4">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-            <ShieldCheck className="size-5" aria-hidden="true" />
-          </span>
-          <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              Selected role
-            </p>
-            <p className="mt-0.5 truncate text-base font-semibold">
-              {role.name}
-            </p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {role.description || "No description provided."}
-            </p>
+        <SheetBody className="space-y-5">
+          <div className="flex items-start gap-4 rounded-xl border border-border bg-muted/30 p-4">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+              <ShieldCheck className="size-5" aria-hidden="true" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                Selected role
+              </p>
+              <p className="mt-0.5 truncate text-base font-semibold">
+                {role.name}
+              </p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {role.description || "No description provided."}
+              </p>
+            </div>
+            {!isLoading && !loadError && (
+              <span className="shrink-0 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary">
+                {selectedCount} of {catalog.length} selected
+              </span>
+            )}
           </div>
-        </div>
 
-        {isLoading ? (
-          <div
-            role="status"
-            className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground"
-          >
-            <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-            Loading permissions...
-          </div>
-        ) : loadError ? (
-          <div className="space-y-4 py-8 text-center">
-            <p className="font-medium">Unable to load permissions</p>
-            <p className="text-sm text-muted-foreground">
-              {getLoadErrorMessage(loadError)}
-            </p>
-            <div className="flex flex-wrap justify-center gap-2">
+          {isLoading ? (
+            <div
+              role="status"
+              className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground"
+            >
+              <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+              Loading permissions...
+            </div>
+          ) : loadError ? (
+            <div className="space-y-4 py-8 text-center">
+              <p className="font-medium">Unable to load permissions</p>
+              <p className="text-sm text-muted-foreground">
+                {getLoadErrorMessage(loadError)}
+              </p>
               <Button
                 type="button"
                 variant="outline"
@@ -366,19 +394,9 @@ export default function RolePermissionsDialog({
               >
                 Try again
               </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={onClose}
-                className="h-10 px-4"
-              >
-                Close
-              </Button>
             </div>
-          </div>
-        ) : (
-          <>
-            <div className="space-y-3">
+          ) : (
+            <div className="space-y-4">
               <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                 <div className="relative flex-1">
                   <label
@@ -396,17 +414,13 @@ export default function RolePermissionsDialog({
                     type="search"
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
-                    placeholder="Search permissions by code, name, or description..."
+                    placeholder="Search code, name, description..."
                     className="h-10 pl-9"
                     disabled={isSaving}
                   />
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary">
-                    {selectedCount} of {catalog.length} selected
-                  </span>
-
                   <Button
                     type="button"
                     variant="outline"
@@ -418,7 +432,7 @@ export default function RolePermissionsDialog({
                     }
                     className="h-9 px-3"
                     title={
-                      search.trim()
+                      hasFilters
                         ? "Select all matching permissions"
                         : "Select all permissions"
                     }
@@ -439,6 +453,68 @@ export default function RolePermissionsDialog({
                   </Button>
                 </div>
               </div>
+
+              {moduleOptions.length > 1 && (
+                <div
+                  className="flex flex-wrap items-center gap-1.5"
+                  aria-label="Filter permissions by module"
+                >
+                  <button
+                    type="button"
+                    aria-pressed={moduleFilter === "all"}
+                    onClick={() => setModuleFilter("all")}
+                    className={cn(
+                      "inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors",
+                      moduleFilter === "all"
+                        ? "border-primary/30 bg-primary/10 text-primary"
+                        : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
+                    )}
+                  >
+                    All modules
+                    <span
+                      className={cn(
+                        "rounded-full px-1.5 py-0.5 text-[11px]",
+                        moduleFilter === "all"
+                          ? "bg-primary/15 text-primary"
+                          : "bg-muted text-muted-foreground",
+                      )}
+                    >
+                      {selectedCount}/{catalog.length}
+                    </span>
+                  </button>
+
+                  {moduleOptions.map((moduleOption) => {
+                    const isSelected = moduleFilter === moduleOption.key;
+
+                    return (
+                      <button
+                        key={moduleOption.key}
+                        type="button"
+                        aria-pressed={isSelected}
+                        onClick={() => setModuleFilter(moduleOption.key)}
+                        className={cn(
+                          "inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors",
+                          isSelected
+                            ? "border-primary/30 bg-primary/10 text-primary"
+                            : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
+                        )}
+                      >
+                        {moduleOption.label}
+                        <span
+                          className={cn(
+                            "rounded-full px-1.5 py-0.5 text-[11px]",
+                            isSelected
+                              ? "bg-primary/15 text-primary"
+                              : "bg-muted text-muted-foreground",
+                          )}
+                        >
+                          {moduleOption.selected}/{moduleOption.total}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
 
               {saveError && (
                 <div
@@ -502,22 +578,25 @@ export default function RolePermissionsDialog({
                     aria-hidden="true"
                   />
                   <p className="mt-3 font-medium">
-                    No permissions match your search
+                    No permissions match your filters
                   </p>
                   <p className="mt-1 text-sm text-muted-foreground">
-                    Try a different code, name, or description.
+                    Try adjusting your search or module filter.
                   </p>
                   <Button
                     type="button"
                     variant="outline"
-                    onClick={() => setSearch("")}
+                    onClick={() => {
+                      setSearch("");
+                      setModuleFilter("all");
+                    }}
                     className="mt-4 h-9 px-3"
                   >
-                    Clear search
+                    Clear filters
                   </Button>
                 </div>
               ) : (
-                <div className="max-h-[46vh] space-y-3 overflow-y-auto pr-1">
+                <div className="space-y-3">
                   {groups.map((group) => (
                     <section
                       key={group.key}
@@ -583,72 +662,81 @@ export default function RolePermissionsDialog({
                 </div>
               )}
             </div>
+          )}
+        </SheetBody>
 
-            <DialogFooter>
-              {confirmingRemoval && removedPermissions.length > 0 ? (
-                <>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setConfirmingRemoval(false)}
-                    disabled={isSaving}
-                    className="h-10 px-4"
-                  >
-                    Keep editing
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="destructive"
-                    onClick={handleSave}
-                    disabled={isSaving}
-                    className="h-10 px-4"
-                  >
-                    {isSaving ? (
-                      <LoaderCircle
-                        className="size-4 animate-spin"
-                        aria-hidden="true"
-                      />
-                    ) : (
-                      <Save className="size-4" aria-hidden="true" />
-                    )}
-                    {isSaving
-                      ? "Saving..."
-                      : `Remove ${removedPermissions.length} and save`}
-                  </Button>
-                </>
-              ) : (
-                <>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={onClose}
-                    disabled={isSaving}
-                    className="h-10 px-4"
-                  >
-                    Cancel
-                  </Button>
-                  <Button
-                    type="button"
-                    onClick={handleSave}
-                    disabled={isSaving || !hasChanges}
-                    className="h-10 px-4"
-                  >
-                    {isSaving ? (
-                      <LoaderCircle
-                        className="size-4 animate-spin"
-                        aria-hidden="true"
-                      />
-                    ) : (
-                      <Save className="size-4" aria-hidden="true" />
-                    )}
-                    {isSaving ? "Saving..." : "Save changes"}
-                  </Button>
-                </>
-              )}
-            </DialogFooter>
-          </>
-        )}
-      </DialogContent>
-    </Dialog>
+        <SheetFooter>
+          {isLoading || loadError ? (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onClose}
+              className="h-10 px-4"
+            >
+              Close
+            </Button>
+          ) : confirmingRemoval && removedPermissions.length > 0 ? (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setConfirmingRemoval(false)}
+                disabled={isSaving}
+                className="h-10 px-4"
+              >
+                Keep editing
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                onClick={handleSave}
+                disabled={isSaving}
+                className="h-10 px-4"
+              >
+                {isSaving ? (
+                  <LoaderCircle
+                    className="size-4 animate-spin"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <Save className="size-4" aria-hidden="true" />
+                )}
+                {isSaving
+                  ? "Saving..."
+                  : `Remove ${removedPermissions.length} and save`}
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={onClose}
+                disabled={isSaving}
+                className="h-10 px-4"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                onClick={handleSave}
+                disabled={isSaving || !hasChanges}
+                className="h-10 px-4"
+              >
+                {isSaving ? (
+                  <LoaderCircle
+                    className="size-4 animate-spin"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <Save className="size-4" aria-hidden="true" />
+                )}
+                {isSaving ? "Saving..." : "Save changes"}
+              </Button>
+            </>
+          )}
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
   );
 }

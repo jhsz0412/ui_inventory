@@ -8,13 +8,14 @@ import { formatDateTime } from "@/features/organization/shared/utils/date";
 import { ApiError } from "@/services/api-error";
 import { Button } from "@/components/ui/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  Sheet,
+  SheetBody,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 
 type RoleAssignedUsersDialogProps = {
   role: Role;
@@ -53,53 +54,56 @@ export default function RoleAssignedUsersDialog({
   const users = useMemo(() => usersQuery.data ?? [], [usersQuery.data]);
 
   return (
-    <Dialog
+    <Sheet
       open
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
     >
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Assigned users</DialogTitle>
-          <DialogDescription>
+      <SheetContent className="max-w-2xl">
+        <SheetHeader>
+          <p className="text-xs font-semibold uppercase tracking-wide text-primary">
+            Identity
+          </p>
+          <SheetTitle className="mt-1">Assigned users</SheetTitle>
+          <SheetDescription className="mt-1">
             User accounts that currently hold the role &quot;{role.name}&quot;.
             Role assignments are managed from the Users screen.
-          </DialogDescription>
-        </DialogHeader>
+          </SheetDescription>
+        </SheetHeader>
 
-        <div className="flex items-start gap-4 rounded-xl border border-border bg-muted/30 p-4">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-            <ShieldCheck className="size-5" aria-hidden="true" />
-          </span>
-          <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              Selected role
-            </p>
-            <p className="mt-0.5 truncate text-base font-semibold">
-              {role.name}
-            </p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {role.description || "No description provided."}
-            </p>
+        <SheetBody className="space-y-5">
+          <div className="flex items-start gap-4 rounded-xl border border-border bg-muted/30 p-4">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+              <ShieldCheck className="size-5" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                Selected role
+              </p>
+              <p className="mt-0.5 truncate text-base font-semibold">
+                {role.name}
+              </p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {role.description || "No description provided."}
+              </p>
+            </div>
           </div>
-        </div>
 
-        {usersQuery.isPending ? (
-          <div
-            role="status"
-            className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground"
-          >
-            <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-            Loading assigned users...
-          </div>
-        ) : usersQuery.isError ? (
-          <div className="space-y-4 py-8 text-center">
-            <p className="font-medium">Unable to load assigned users</p>
-            <p className="text-sm text-muted-foreground">
-              {getLoadErrorMessage(usersQuery.error)}
-            </p>
-            <div className="flex flex-wrap justify-center gap-2">
+          {usersQuery.isPending ? (
+            <div
+              role="status"
+              className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground"
+            >
+              <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+              Loading assigned users...
+            </div>
+          ) : usersQuery.isError ? (
+            <div className="space-y-4 py-6 text-center">
+              <p className="font-medium">Unable to load assigned users</p>
+              <p className="text-sm text-muted-foreground">
+                {getLoadErrorMessage(usersQuery.error)}
+              </p>
               <Button
                 type="button"
                 variant="outline"
@@ -108,114 +112,90 @@ export default function RoleAssignedUsersDialog({
               >
                 Try again
               </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={onClose}
-                className="h-10 px-4"
-              >
-                Close
-              </Button>
             </div>
-          </div>
-        ) : users.length === 0 ? (
-          <div className="flex flex-col items-center rounded-xl border border-dashed border-border p-8 text-center">
-            <span className="flex size-11 items-center justify-center rounded-full bg-muted text-muted-foreground">
-              <Users className="size-5" aria-hidden="true" />
-            </span>
-            <p className="mt-3 font-medium">No users assigned</p>
-            <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-              No user accounts currently hold this role. Assign the role from
-              the Users screen using Manage roles.
-            </p>
-          </div>
-        ) : (
-          <div className="overflow-hidden rounded-xl border border-border">
-            <header className="flex items-center justify-between gap-2 border-b border-border bg-muted/40 px-4 py-2.5">
-              <h3 className="text-sm font-semibold">User accounts</h3>
-              <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
-                {users.length} {users.length === 1 ? "user" : "users"}
+          ) : users.length === 0 ? (
+            <div className="flex flex-col items-center rounded-xl border border-dashed border-border p-8 text-center">
+              <span className="flex size-11 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                <Users className="size-5" aria-hidden="true" />
               </span>
-            </header>
-
-            <div className="max-h-[50vh] overflow-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="sticky top-0 bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
-                  <tr>
-                    <th
-                      scope="col"
-                      className="whitespace-nowrap px-4 py-3 font-medium"
-                    >
-                      Username
-                    </th>
-                    <th
-                      scope="col"
-                      className="whitespace-nowrap px-4 py-3 font-medium"
-                    >
-                      Email
-                    </th>
-                    <th
-                      scope="col"
-                      className="whitespace-nowrap px-4 py-3 font-medium"
-                    >
-                      Employee ID
-                    </th>
-                    <th
-                      scope="col"
-                      className="whitespace-nowrap px-4 py-3 font-medium"
-                    >
-                      Status
-                    </th>
-                    <th
-                      scope="col"
-                      className="whitespace-nowrap px-4 py-3 font-medium"
-                    >
-                      Date created
-                    </th>
-                  </tr>
-                </thead>
-
-                <tbody className="divide-y divide-border">
-                  {users.map((user) => (
-                    <tr key={user.id} className="hover:bg-muted/30">
-                      <td className="whitespace-nowrap px-4 py-3 font-medium">
-                        {user.userName}
-                      </td>
-
-                      <td className="px-4 py-3">
-                        <a
-                          href={`mailto:${user.email}`}
-                          className="text-primary hover:underline"
-                        >
-                          {user.email}
-                        </a>
-                      </td>
-
-                      <td className="whitespace-nowrap px-4 py-3">
-                        <span
-                          className="font-mono text-xs text-muted-foreground"
-                          title={user.employeeId}
-                        >
-                          {user.employeeId}
-                        </span>
-                      </td>
-
-                      <td className="whitespace-nowrap px-4 py-3">
-                        <StatusBadge isActive={user.isActive} />
-                      </td>
-
-                      <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
-                        {formatDateTime(user.createdUtc)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <p className="mt-3 font-medium">No users assigned</p>
+              <p className="mt-1 max-w-sm text-sm text-muted-foreground">
+                No user accounts currently hold this role. Assign the role from
+                the Users screen using Manage roles.
+              </p>
             </div>
-          </div>
-        )}
+          ) : (
+            <div className="overflow-hidden rounded-xl border border-border">
+              <header className="flex items-center justify-between gap-2 border-b border-border bg-muted/40 px-4 py-2.5">
+                <h3 className="text-sm font-semibold">User accounts</h3>
+                <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+                  {users.length} {users.length === 1 ? "user" : "users"}
+                </span>
+              </header>
 
-        <DialogFooter>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
+                    <tr>
+                      <th
+                        scope="col"
+                        className="whitespace-nowrap px-4 py-3 font-medium"
+                      >
+                        User
+                      </th>
+                      <th
+                        scope="col"
+                        className="whitespace-nowrap px-4 py-3 font-medium"
+                      >
+                        Status
+                      </th>
+                      <th
+                        scope="col"
+                        className="whitespace-nowrap px-4 py-3 font-medium"
+                      >
+                        Date created
+                      </th>
+                    </tr>
+                  </thead>
+
+                  <tbody className="divide-y divide-border">
+                    {users.map((user) => (
+                      <tr key={user.id} className="hover:bg-muted/30">
+                        <td className="px-4 py-3">
+                          <div className="min-w-0">
+                            <p className="font-medium">{user.userName}</p>
+                            <a
+                              href={`mailto:${user.email}`}
+                              className="mt-0.5 block truncate text-xs text-primary hover:underline"
+                            >
+                              {user.email}
+                            </a>
+                            <p
+                              className="mt-0.5 font-mono text-[11px] text-muted-foreground"
+                              title={user.employeeId}
+                            >
+                              {user.employeeId}
+                            </p>
+                          </div>
+                        </td>
+
+                        <td className="whitespace-nowrap px-4 py-3">
+                          <StatusBadge isActive={user.isActive} />
+                        </td>
+
+                        <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
+                          {formatDateTime(user.createdUtc)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </SheetBody>
+
+        <SheetFooter>
           <Button
             type="button"
             variant="outline"
@@ -224,8 +204,8 @@ export default function RoleAssignedUsersDialog({
           >
             Close
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
   );
 }
