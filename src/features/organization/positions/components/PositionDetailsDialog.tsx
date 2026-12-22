@@ -1,5 +1,11 @@
 import type { ReactNode } from "react";
-import { Briefcase, CalendarDays, LoaderCircle } from "lucide-react";
+import {
+  Briefcase,
+  CalendarDays,
+  LoaderCircle,
+  Pencil,
+  Power,
+} from "lucide-react";
 
 import { usePosition } from "@/features/organization/positions/hooks/use-positions";
 import type { Position } from "@/features/organization/positions/types/position";
@@ -8,13 +14,14 @@ import { formatDateTime } from "@/features/organization/shared/utils/date";
 import { ApiError } from "@/services/api-error";
 import { Button } from "@/components/ui/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  Sheet,
+  SheetBody,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 
 type PositionDetailsDialogProps = {
   positionId: string;
@@ -70,30 +77,30 @@ export default function PositionDetailsDialog({
   const position = positionQuery.data;
 
   return (
-    <Dialog
+    <Sheet
       open
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
     >
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Position details</DialogTitle>
-          <DialogDescription>
-            View position information and record status.
-          </DialogDescription>
-        </DialogHeader>
+      <SheetContent className="max-w-2xl">
+        <SheetHeader>
+          <p className="text-xs font-semibold uppercase tracking-wide text-primary">
+            Organization
+          </p>
+          <SheetTitle className="mt-1">Position details</SheetTitle>
+          <SheetDescription className="mt-1">
+            Review position information and record status.
+          </SheetDescription>
+        </SheetHeader>
 
         {positionQuery.isPending ? (
-          <div
-            role="status"
-            className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground"
-          >
+          <SheetBody className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
             <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
             Loading position details...
-          </div>
+          </SheetBody>
         ) : positionQuery.isError ? (
-          <div className="space-y-4 py-4 text-center">
+          <SheetBody className="space-y-4 text-center">
             <p className="font-medium">Unable to load position details</p>
             <p className="text-sm text-muted-foreground">
               {getLoadErrorMessage(positionQuery.error)}
@@ -107,25 +114,17 @@ export default function PositionDetailsDialog({
               >
                 Try again
               </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={onClose}
-                className="h-10 px-4"
-              >
-                Close
-              </Button>
             </div>
-          </div>
+          </SheetBody>
         ) : position ? (
-          <>
+          <SheetBody className="space-y-5">
             <div className="flex items-start gap-4 rounded-xl border border-border bg-muted/30 p-4">
               <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
                 <Briefcase className="size-5" aria-hidden="true" />
               </span>
 
-              <div className="min-w-0">
-                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              <div className="min-w-0 flex-1">
+                <p className="font-mono text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   {position.code}
                 </p>
                 <p className="mt-0.5 truncate text-base font-semibold">
@@ -136,7 +135,9 @@ export default function PositionDetailsDialog({
             </div>
 
             <dl className="grid gap-3 sm:grid-cols-2">
-              <DetailItem label="Position code">{position.code}</DetailItem>
+              <DetailItem label="Position code">
+                <span className="font-mono text-xs">{position.code}</span>
+              </DetailItem>
               <DetailItem label="Position name">{position.name}</DetailItem>
 
               <DetailItem label="Status">
@@ -154,54 +155,49 @@ export default function PositionDetailsDialog({
               </DetailItem>
             </dl>
 
-            <div className="rounded-lg border border-border bg-background p-3 text-xs leading-5 text-muted-foreground">
+            <div className="rounded-lg border border-border bg-muted/20 p-3 text-xs leading-5 text-muted-foreground">
               Deactivating a position does not delete it. Inactive positions
               cannot be selected for new employee assignments.
             </div>
-
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={onClose}
-                className="h-10 px-4"
-              >
-                Close
-              </Button>
-              {canChangeStatus && (
-                <Button
-                  type="button"
-                  variant={position.isActive ? "destructive" : "default"}
-                  onClick={() => onStatusChange(position)}
-                  className="h-10 px-4"
-                >
-                  {position.isActive ? "Deactivate" : "Activate"}
-                </Button>
-              )}
-              {canEdit && (
-                <Button
-                  type="button"
-                  onClick={() => onEdit(position.id)}
-                  className="h-10 px-4"
-                >
-                  Edit position
-                </Button>
-              )}
-            </DialogFooter>
-          </>
+          </SheetBody>
         ) : (
-          <DialogFooter>
+          <SheetBody className="text-sm text-muted-foreground">
+            This position could not be loaded.
+          </SheetBody>
+        )}
+
+        <SheetFooter>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onClose}
+            className="h-10 px-4"
+          >
+            Close
+          </Button>
+          {canChangeStatus && position && (
             <Button
               type="button"
-              variant="outline"
-              onClick={onClose}
+              variant={position.isActive ? "destructive" : "secondary"}
+              onClick={() => onStatusChange(position)}
               className="h-10 px-4"
             >
-              Close
+              <Power className="size-4" aria-hidden="true" />
+              {position.isActive ? "Deactivate" : "Activate"}
             </Button>
-          </DialogFooter>
-        )}
-      </DialogContent>
-    </Dialog>
+          )}
+          {canEdit && position && (
+            <Button
+              type="button"
+              onClick={() => onEdit(position.id)}
+              className="h-10 px-4"
+            >
+              <Pencil className="size-4" aria-hidden="true" />
+              Edit position
+            </Button>
+          )}
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
   );
 }

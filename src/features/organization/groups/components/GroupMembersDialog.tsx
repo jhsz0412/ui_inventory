@@ -23,15 +23,16 @@ import { useEmployees } from "@/features/organization/employees/hooks/use-employ
 import StatusBadge from "@/features/organization/shared/components/StatusBadge";
 import { ApiError } from "@/services/api-error";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import {
+  Sheet,
+  SheetBody,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 
 type GroupMembersDialogProps = {
   group: Group;
@@ -164,267 +165,277 @@ export default function GroupMembersDialog({
   }
 
   return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
-    >
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Group members</DialogTitle>
-          <DialogDescription>
-            {group.name} ({group.code})
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-muted-foreground">
-            {membersQuery.isPending
-              ? "Loading members..."
-              : `${members.length} member${members.length === 1 ? "" : "s"}`}
-            {employeesQuery.isSuccess && members.length > 0
-              ? ` · ${activeMemberCount} active`
-              : ""}
-          </p>
-
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setIsCopyOpen(true)}
-              className="h-9 px-3"
-            >
-              <Copy className="size-4" aria-hidden="true" />
-              Copy members
-            </Button>
-            <Button
-              type="button"
-              onClick={() => setIsAddOpen(true)}
-              className="h-9 px-3"
-            >
-              <UserPlus className="size-4" aria-hidden="true" />
-              Add members
-            </Button>
-          </div>
-        </div>
-
-        {successMessage && (
-          <div
-            role="status"
-            className="rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-400"
-          >
-            {successMessage}
-          </div>
-        )}
-
-        {membersQuery.isPending ? (
-          <div
-            role="status"
-            className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground"
-          >
-            <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-            Loading members...
-          </div>
-        ) : membersQuery.isError ? (
-          <div className="space-y-4 py-6 text-center">
-            <p className="font-medium">Unable to load group members</p>
-            <p className="text-sm text-muted-foreground">
-              {getMembersErrorMessage(membersQuery.error)}
+    <>
+      <Sheet
+        open
+        onOpenChange={(open) => {
+          if (!open) onClose();
+        }}
+      >
+        <SheetContent className="max-w-3xl">
+          <SheetHeader>
+            <p className="text-xs font-semibold uppercase tracking-wide text-primary">
+              Organization
             </p>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => void membersQuery.refetch()}
-              className="h-10 px-4"
-            >
-              Try again
-            </Button>
-          </div>
-        ) : members.length === 0 ? (
-          <div className="flex flex-col items-center p-10 text-center">
-            <span className="flex size-11 items-center justify-center rounded-full bg-muted text-muted-foreground">
-              <Users className="size-5" aria-hidden="true" />
-            </span>
-            <p className="mt-3 font-medium">No members yet</p>
-            <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-              Add employees individually, by department, or include all active
-              employees.
-            </p>
-            <Button
-              type="button"
-              onClick={() => setIsAddOpen(true)}
-              className="mt-4 h-10 px-4"
-            >
-              <UserPlus className="size-4" aria-hidden="true" />
-              Add members
-            </Button>
-          </div>
-        ) : (
-          <div className="space-y-3">
-            <div className="relative">
-              <label htmlFor="group-member-search" className="sr-only">
-                Search group members
-              </label>
-              <Search
-                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-                aria-hidden="true"
-              />
-              <Input
-                id="group-member-search"
-                type="search"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search number, name, or department..."
-                className="h-10 pl-9"
-              />
+            <SheetTitle className="mt-1">Group members</SheetTitle>
+            <SheetDescription className="mt-1">
+              {group.name} ({group.code})
+            </SheetDescription>
+          </SheetHeader>
+
+          <SheetBody className="space-y-4">
+            <div className="flex flex-col gap-3 rounded-xl border border-border bg-muted/30 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-3">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                  <Users className="size-5" aria-hidden="true" />
+                </span>
+                <div>
+                  <p className="font-semibold">{group.name}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {membersQuery.isPending
+                      ? "Loading members..."
+                      : `${members.length} member${members.length === 1 ? "" : "s"}`}
+                    {employeesQuery.isSuccess && members.length > 0
+                      ? ` · ${activeMemberCount} active`
+                      : ""}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setIsCopyOpen(true)}
+                  className="h-9 px-3"
+                >
+                  <Copy className="size-4" aria-hidden="true" />
+                  Copy members
+                </Button>
+                <Button
+                  type="button"
+                  onClick={() => setIsAddOpen(true)}
+                  className="h-9 px-3"
+                >
+                  <UserPlus className="size-4" aria-hidden="true" />
+                  Add members
+                </Button>
+              </div>
             </div>
 
-            {filteredMembers.length === 0 ? (
-              <p className="rounded-lg border border-border p-6 text-center text-sm text-muted-foreground">
-                No members match your search.
-              </p>
-            ) : (
-              <div className="overflow-x-auto rounded-lg border border-border">
-                <table className="w-full text-left text-sm">
-                  <thead className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
-                    <tr>
-                      <th
-                        scope="col"
-                        className="whitespace-nowrap px-3 py-2.5 font-medium"
-                      >
-                        Employee number
-                      </th>
-                      <th
-                        scope="col"
-                        className="whitespace-nowrap px-3 py-2.5 font-medium"
-                      >
-                        Employee name
-                      </th>
-                      <th
-                        scope="col"
-                        className="whitespace-nowrap px-3 py-2.5 font-medium"
-                      >
-                        Department
-                      </th>
-                      <th
-                        scope="col"
-                        className="whitespace-nowrap px-3 py-2.5 font-medium"
-                      >
-                        Status
-                      </th>
-                      <th
-                        scope="col"
-                        className="whitespace-nowrap px-3 py-2.5 text-right font-medium"
-                      >
-                        Actions
-                      </th>
-                    </tr>
-                  </thead>
-
-                  <tbody className="divide-y divide-border">
-                    {filteredMembers.map((member) => {
-                      const employee = employeeMap.get(member.employeeId);
-                      const departmentName = departmentNames.get(
-                        member.departmentId,
-                      );
-
-                      return (
-                        <tr key={member.employeeId} className="hover:bg-muted/30">
-                          <td className="whitespace-nowrap px-3 py-2.5 font-medium">
-                            {member.employeeNumber}
-                          </td>
-
-                          <td className="px-3 py-2.5">
-                            <div className="flex items-center gap-2.5">
-                              <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-muted-foreground">
-                                {getGroupMemberInitials(member)}
-                              </span>
-                              <span className="whitespace-nowrap font-medium">
-                                {getGroupMemberName(member)}
-                              </span>
-                            </div>
-                          </td>
-
-                          <td className="whitespace-nowrap px-3 py-2.5">
-                            {departmentName ?? "—"}
-                          </td>
-
-                          <td className="whitespace-nowrap px-3 py-2.5">
-                            {employee ? (
-                              <StatusBadge isActive={employee.isActive} />
-                            ) : (
-                              <span className="text-muted-foreground">—</span>
-                            )}
-                          </td>
-
-                          <td className="whitespace-nowrap px-3 py-2.5">
-                            <div className="flex items-center justify-end">
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                onClick={() => setMemberToRemove(member)}
-                                aria-label={`Remove ${getGroupMemberName(
-                                  member,
-                                )} from the group`}
-                                title="Remove member"
-                                className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                              >
-                                <UserMinus
-                                  className="size-4"
-                                  aria-hidden="true"
-                                />
-                              </Button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+            {successMessage && (
+              <div
+                role="status"
+                className="rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-400"
+              >
+                {successMessage}
               </div>
             )}
-          </div>
-        )}
 
-        <DialogFooter>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onClose}
-            className="h-10 px-4"
-          >
-            Close
-          </Button>
-        </DialogFooter>
+            {membersQuery.isPending ? (
+              <div
+                role="status"
+                className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground"
+              >
+                <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+                Loading members...
+              </div>
+            ) : membersQuery.isError ? (
+              <div className="space-y-4 py-6 text-center">
+                <p className="font-medium">Unable to load group members</p>
+                <p className="text-sm text-muted-foreground">
+                  {getMembersErrorMessage(membersQuery.error)}
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => void membersQuery.refetch()}
+                  className="h-10 px-4"
+                >
+                  Try again
+                </Button>
+              </div>
+            ) : members.length === 0 ? (
+              <div className="flex flex-col items-center rounded-xl border border-dashed border-border p-10 text-center">
+                <span className="flex size-11 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                  <Users className="size-5" aria-hidden="true" />
+                </span>
+                <p className="mt-3 font-medium">No members yet</p>
+                <p className="mt-1 max-w-sm text-sm text-muted-foreground">
+                  Add employees individually, by department, or include all active
+                  employees.
+                </p>
+                <Button
+                  type="button"
+                  onClick={() => setIsAddOpen(true)}
+                  className="mt-4 h-10 px-4"
+                >
+                  <UserPlus className="size-4" aria-hidden="true" />
+                  Add members
+                </Button>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div className="relative">
+                  <label htmlFor="group-member-search" className="sr-only">
+                    Search group members
+                  </label>
+                  <Search
+                    className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                  <Input
+                    id="group-member-search"
+                    type="search"
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    placeholder="Search number, name, or department..."
+                    className="h-10 pl-9"
+                  />
+                </div>
 
-        {isAddOpen && (
-          <AddGroupMembersDialog
-            groupId={group.id}
-            memberIds={memberIds}
-            onClose={() => setIsAddOpen(false)}
-            onSuccess={handleAddSuccess}
-          />
-        )}
+                {filteredMembers.length === 0 ? (
+                  <p className="rounded-lg border border-border p-6 text-center text-sm text-muted-foreground">
+                    No members match your search.
+                  </p>
+                ) : (
+                  <div className="overflow-x-auto rounded-xl border border-border">
+                    <table className="w-full text-left text-sm">
+                      <thead className="bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
+                        <tr>
+                          <th
+                            scope="col"
+                            className="whitespace-nowrap px-4 py-3 font-medium"
+                          >
+                            Member
+                          </th>
+                          <th
+                            scope="col"
+                            className="whitespace-nowrap px-4 py-3 font-medium"
+                          >
+                            Department
+                          </th>
+                          <th
+                            scope="col"
+                            className="whitespace-nowrap px-4 py-3 font-medium"
+                          >
+                            Status
+                          </th>
+                          <th
+                            scope="col"
+                            className="whitespace-nowrap px-4 py-3 text-right font-medium"
+                          >
+                            Actions
+                          </th>
+                        </tr>
+                      </thead>
 
-        {isCopyOpen && (
-          <CopyGroupMembersDialog
-            groupId={group.id}
-            onClose={() => setIsCopyOpen(false)}
-            onSuccess={handleCopySuccess}
-          />
-        )}
+                      <tbody className="divide-y divide-border">
+                        {filteredMembers.map((member) => {
+                          const employee = employeeMap.get(member.employeeId);
+                          const departmentName = departmentNames.get(
+                            member.departmentId,
+                          );
 
-        {memberToRemove && (
-          <RemoveGroupMemberDialog
-            groupId={group.id}
-            member={memberToRemove}
-            onClose={() => setMemberToRemove(null)}
-            onSuccess={handleRemoveSuccess}
-          />
-        )}
-      </DialogContent>
-    </Dialog>
+                          return (
+                            <tr key={member.employeeId} className="hover:bg-muted/30">
+                              <td className="px-4 py-3">
+                                <div className="flex items-center gap-2.5">
+                                  <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-muted-foreground">
+                                    {getGroupMemberInitials(member)}
+                                  </span>
+                                  <div className="min-w-0">
+                                    <p className="truncate font-medium">
+                                      {getGroupMemberName(member)}
+                                    </p>
+                                    <p className="font-mono text-xs text-muted-foreground">
+                                      {member.employeeNumber}
+                                    </p>
+                                  </div>
+                                </div>
+                              </td>
+
+                              <td className="whitespace-nowrap px-4 py-3">
+                                {departmentName ?? "—"}
+                              </td>
+
+                              <td className="whitespace-nowrap px-4 py-3">
+                                {employee ? (
+                                  <StatusBadge isActive={employee.isActive} />
+                                ) : (
+                                  <span className="text-muted-foreground">—</span>
+                                )}
+                              </td>
+
+                              <td className="whitespace-nowrap px-4 py-3">
+                                <div className="flex items-center justify-end">
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={() => setMemberToRemove(member)}
+                                    aria-label={`Remove ${getGroupMemberName(
+                                      member,
+                                    )} from the group`}
+                                    title="Remove member"
+                                    className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                  >
+                                    <UserMinus
+                                      className="size-4"
+                                      aria-hidden="true"
+                                    />
+                                  </Button>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            )}
+          </SheetBody>
+
+          <SheetFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onClose}
+              className="h-10 px-4"
+            >
+              Close
+            </Button>
+          </SheetFooter>
+        </SheetContent>
+      </Sheet>
+
+      {isAddOpen && (
+        <AddGroupMembersDialog
+          groupId={group.id}
+          memberIds={memberIds}
+          onClose={() => setIsAddOpen(false)}
+          onSuccess={handleAddSuccess}
+        />
+      )}
+
+      {isCopyOpen && (
+        <CopyGroupMembersDialog
+          groupId={group.id}
+          onClose={() => setIsCopyOpen(false)}
+          onSuccess={handleCopySuccess}
+        />
+      )}
+
+      {memberToRemove && (
+        <RemoveGroupMemberDialog
+          groupId={group.id}
+          member={memberToRemove}
+          onClose={() => setMemberToRemove(null)}
+          onSuccess={handleRemoveSuccess}
+        />
+      )}
+    </>
   );
 }

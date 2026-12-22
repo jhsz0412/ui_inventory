@@ -4,16 +4,11 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   CheckCircle2,
   CircleAlert,
-  Eye,
   LoaderCircle,
-  Pencil,
   Plus,
-  Power,
   Search,
-  UserCheck,
   UserRound,
   Users,
-  UserX,
 } from "lucide-react";
 
 import EditEmployeeDialog from "@/features/organization/employees/components/EditEmployeeDialog";
@@ -21,13 +16,13 @@ import EmployeeDetailsDialog from "@/features/organization/employees/components/
 import EmployeeForm from "@/features/organization/employees/components/EmployeeForm";
 import EmployeeImage from "@/features/organization/employees/components/EmployeeImage";
 import EmployeeImportDialog from "@/features/organization/employees/components/EmployeeImportDialog";
+import EmployeeRowActionsMenu from "@/features/organization/employees/components/EmployeeRowActionsMenu";
 import EmployeeStatusDialog from "@/features/organization/employees/components/EmployeeStatusDialog";
 import {
   exportEmployees,
   type EmployeeImportResult,
 } from "@/features/organization/employees/api/employee-import-export-api";
 import { saveBlobAsFile } from "@/lib/download-file";
-import StatCard from "@/features/organization/shared/components/StatCard";
 import StatusBadge from "@/features/organization/shared/components/StatusBadge";
 import { EmployeeAccountBadge } from "@/features/organization/shared/components/AccountStatusBadge";
 import { useDepartments } from "@/features/organization/departments/hooks/use-departments";
@@ -52,8 +47,15 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import RecordActionsMenu from "@/components/RecordActionsMenu";
+import { cn } from "@/lib/utils";
 
 type StatusFilter = "all" | "active" | "inactive";
+
+const statusTabs: { value: StatusFilter; label: string }[] = [
+  { value: "all", label: "All" },
+  { value: "active", label: "Active" },
+  { value: "inactive", label: "Inactive" },
+];
 
 const filterSelectClassName =
   "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto";
@@ -181,10 +183,21 @@ export default function EmployeesPage() {
     [employees],
   );
   const inactiveCount = employees.length - activeCount;
+  const statusCounts: Record<StatusFilter, number> = {
+    all: employees.length,
+    active: activeCount,
+    inactive: inactiveCount,
+  };
   const hasFilters =
     search.trim() !== "" ||
     statusFilter !== "all" ||
     departmentFilter !== "all";
+
+  function clearFilters() {
+    setSearch("");
+    setStatusFilter("all");
+    setDepartmentFilter("all");
+  }
 
   useEffect(() => {
     if (!successMessage) return;
@@ -329,8 +342,8 @@ export default function EmployeesPage() {
     : accountInfoError;
 
   return (
-    <section className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <section className="space-y-5">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <p className="text-sm font-medium text-primary">ORGANIZATION</p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight">Employees</h1>
@@ -340,9 +353,19 @@ export default function EmployeesPage() {
           </p>
         </div>
 
-        <div>
+        <div className="flex flex-wrap items-center gap-2">
+          {canManageEmployees && (
+            <Button
+              type="button"
+              onClick={openCreateDialog}
+              className="h-10 gap-2 px-4"
+            >
+              <Plus className="size-4" aria-hidden="true" />
+              Add employee
+            </Button>
+          )}
+
           <RecordActionsMenu
-            onAdd={canManageEmployees ? openCreateDialog : undefined}
             onImport={canManageEmployees ? () => setIsImportOpen(true) : undefined}
             onExport={canExportEmployees ? handleExport : undefined}
             onRefresh={handleRefresh}
@@ -350,26 +373,6 @@ export default function EmployeesPage() {
             isRefreshing={isRefreshing}
           />
         </div>
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-3">
-        <StatCard
-          label="Total employees"
-          value={employeesQuery.isSuccess ? employees.length : "—"}
-          icon={Users}
-        />
-        <StatCard
-          label="Active"
-          value={employeesQuery.isSuccess ? activeCount : "—"}
-          icon={UserCheck}
-          valueClassName="text-emerald-700 dark:text-emerald-400"
-        />
-        <StatCard
-          label="Inactive"
-          value={employeesQuery.isSuccess ? inactiveCount : "—"}
-          icon={UserX}
-          valueClassName="text-muted-foreground"
-        />
       </div>
 
       {successMessage && (
@@ -475,19 +478,10 @@ export default function EmployeesPage() {
       )}
 
       <div className="rounded-xl border border-border bg-card">
-        <div className="border-b border-border p-4">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <h2 className="font-semibold">Employee directory</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {employeesQuery.isPending
-                  ? "Loading employees..."
-                  : `${filteredEmployees.length} of ${employees.length} employees`}
-              </p>
-            </div>
-
+        <div className="space-y-4 border-b border-border p-4">
+          <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
             <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-              <div className="relative">
+              <div className="relative sm:w-80">
                 <label htmlFor="employee-search" className="sr-only">
                   Search employees by number or name
                 </label>
@@ -501,26 +495,8 @@ export default function EmployeesPage() {
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
                   placeholder="Search number or name..."
-                  className="h-10 pl-9 sm:w-64"
+                  className="h-10 pl-9"
                 />
-              </div>
-
-              <div>
-                <label htmlFor="employee-status-filter" className="sr-only">
-                  Filter employees by status
-                </label>
-                <select
-                  id="employee-status-filter"
-                  value={statusFilter}
-                  onChange={(event) =>
-                    setStatusFilter(event.target.value as StatusFilter)
-                  }
-                  className={filterSelectClassName}
-                >
-                  <option value="all">All statuses</option>
-                  <option value="active">Active</option>
-                  <option value="inactive">Inactive</option>
-                </select>
               </div>
 
               <div>
@@ -550,7 +526,60 @@ export default function EmployeesPage() {
                   ))}
                 </select>
               </div>
+
+              {hasFilters && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={clearFilters}
+                  className="h-9 self-start px-3 text-muted-foreground sm:self-auto"
+                >
+                  Clear filters
+                </Button>
+              )}
             </div>
+
+            <p className="text-sm text-muted-foreground">
+              {employeesQuery.isPending
+                ? "Loading employees..."
+                : `${filteredEmployees.length} of ${employees.length} employees`}
+            </p>
+          </div>
+
+          <div
+            className="flex flex-wrap items-center gap-1.5"
+            aria-label="Filter employees by status"
+          >
+            {statusTabs.map((tab) => {
+              const isSelected = statusFilter === tab.value;
+
+              return (
+                <button
+                  key={tab.value}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => setStatusFilter(tab.value)}
+                  className={cn(
+                    "inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium transition-colors",
+                    isSelected
+                      ? "border-primary/30 bg-primary/10 text-primary"
+                      : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
+                  )}
+                >
+                  {tab.label}
+                  <span
+                    className={cn(
+                      "rounded-full px-1.5 py-0.5 text-[11px]",
+                      isSelected
+                        ? "bg-primary/15 text-primary"
+                        : "bg-muted text-muted-foreground",
+                    )}
+                  >
+                    {employeesQuery.isSuccess ? statusCounts[tab.value] : "—"}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -596,11 +625,7 @@ export default function EmployeesPage() {
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => {
-                  setSearch("");
-                  setStatusFilter("all");
-                  setDepartmentFilter("all");
-                }}
+                onClick={clearFilters}
                 className="mt-4 h-10 px-4"
               >
                 Clear filters
@@ -615,28 +640,19 @@ export default function EmployeesPage() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
+              <thead className="bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
                   <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
-                    Employee number
+                    Employee
                   </th>
                   <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
-                    Employee name
+                    Assignment
                   </th>
                   <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
-                    Department
+                    Contact
                   </th>
                   <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
-                    Position
-                  </th>
-                  <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
-                    Work email
-                  </th>
-                  <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
-                    Contact number
-                  </th>
-                  <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
-                    Employment status
+                    Status
                   </th>
                   <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
                     User account
@@ -660,10 +676,6 @@ export default function EmployeesPage() {
 
                   return (
                     <tr key={employee.id} className="hover:bg-muted/30">
-                      <td className="whitespace-nowrap px-4 py-3 font-medium">
-                        {employee.employeeNumber}
-                      </td>
-
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-3">
                           {employee.hasProfilePicture ? (
@@ -684,44 +696,51 @@ export default function EmployeesPage() {
                               {getEmployeeInitials(employee)}
                             </span>
                           )}
-                          <span className="whitespace-nowrap font-medium">
-                            {displayName}
-                          </span>
+                          <div className="min-w-0">
+                            <p className="truncate font-medium">
+                              {displayName}
+                            </p>
+                            <p className="mt-0.5 font-mono text-xs text-muted-foreground">
+                              {employee.employeeNumber}
+                            </p>
+                          </div>
                         </div>
                       </td>
 
-                      <td className="whitespace-nowrap px-4 py-3">
-                        {departmentName ?? "—"}
-                      </td>
-
-                      <td className="whitespace-nowrap px-4 py-3">
-                        {positionName ?? "—"}
+                      <td className="px-4 py-3">
+                        <div className="min-w-0">
+                          <p className="truncate font-medium">
+                            {departmentName ?? "—"}
+                          </p>
+                          <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                            {positionName ?? "No position assigned"}
+                          </p>
+                        </div>
                       </td>
 
                       <td className="px-4 py-3">
-                        {employee.workEmail ? (
-                          <a
-                            href={`mailto:${employee.workEmail}`}
-                            className="text-primary hover:underline"
-                          >
-                            {employee.workEmail}
-                          </a>
-                        ) : (
-                          <span className="text-muted-foreground">—</span>
-                        )}
-                      </td>
-
-                      <td className="whitespace-nowrap px-4 py-3">
-                        {employee.contactNumber ? (
-                          <a
-                            href={`tel:${employee.contactNumber}`}
-                            className="text-primary hover:underline"
-                          >
-                            {employee.contactNumber}
-                          </a>
-                        ) : (
-                          <span className="text-muted-foreground">—</span>
-                        )}
+                        <div className="space-y-0.5">
+                          {employee.workEmail ? (
+                            <a
+                              href={`mailto:${employee.workEmail}`}
+                              className="block truncate text-xs text-primary hover:underline"
+                            >
+                              {employee.workEmail}
+                            </a>
+                          ) : (
+                            <span className="block text-xs text-muted-foreground">
+                              —
+                            </span>
+                          )}
+                          {employee.contactNumber && (
+                            <a
+                              href={`tel:${employee.contactNumber}`}
+                              className="block whitespace-nowrap text-xs text-muted-foreground hover:text-primary hover:underline"
+                            >
+                              {employee.contactNumber}
+                            </a>
+                          )}
+                        </div>
                       </td>
 
                       <td className="whitespace-nowrap px-4 py-3">
@@ -752,58 +771,23 @@ export default function EmployeesPage() {
                       </td>
 
                       <td className="whitespace-nowrap px-4 py-3">
-                        <div className="flex items-center justify-end gap-1">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => openDetailsDialog(employee.id)}
-                            aria-label={`View details for ${displayName}`}
-                            title="View details"
-                            className="text-muted-foreground"
-                          >
-                            <Eye className="size-4" aria-hidden="true" />
-                          </Button>
-
-                          {canManageEmployees && (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => openEditDialog(employee.id)}
-                              aria-label={`Edit ${displayName}`}
-                              title="Edit employee"
-                              className="text-muted-foreground"
-                            >
-                              <Pencil className="size-4" aria-hidden="true" />
-                            </Button>
-                          )}
-
-                          {canManageEmployees && (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => openStatusDialog(employee)}
-                              aria-label={
-                                employee.isActive
-                                  ? `Deactivate ${displayName}`
-                                  : `Activate ${displayName}`
+                        <div className="flex justify-end">
+                          <EmployeeRowActionsMenu
+                            employeeLabel={displayName}
+                            isActive={employee.isActive}
+                            hasLinkedUser={Boolean(
+                              linkedUser && !accountsUnavailable,
+                            )}
+                            canManageEmployees={canManageEmployees}
+                            onViewDetails={() => openDetailsDialog(employee.id)}
+                            onViewUserAccount={() => {
+                              if (linkedUser) {
+                                viewUserAccount(linkedUser.id);
                               }
-                              title={
-                                employee.isActive
-                                  ? "Deactivate employee"
-                                  : "Activate employee"
-                              }
-                              className={
-                                employee.isActive
-                                  ? "text-destructive hover:bg-destructive/10 hover:text-destructive"
-                                  : "text-emerald-700 hover:bg-emerald-500/10 hover:text-emerald-700 dark:text-emerald-400 dark:hover:text-emerald-400"
-                              }
-                            >
-                              <Power className="size-4" aria-hidden="true" />
-                            </Button>
-                          )}
+                            }}
+                            onEdit={() => openEditDialog(employee.id)}
+                            onToggleStatus={() => openStatusDialog(employee)}
+                          />
                         </div>
                       </td>
                     </tr>
@@ -815,7 +799,7 @@ export default function EmployeesPage() {
         )}
       </div>
 
-      {isCreateOpen && (
+      {canManageEmployees && isCreateOpen && (
         <Dialog
           open
           onOpenChange={(open) => {

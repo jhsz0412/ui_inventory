@@ -1,14 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   CheckCircle2,
-  CircleOff,
-  Eye,
   LoaderCircle,
-  Pencil,
   Plus,
-  Power,
   Search,
-  UserCog,
   Users,
 } from "lucide-react";
 
@@ -16,13 +11,13 @@ import EditGroupDialog from "@/features/organization/groups/components/EditGroup
 import GroupDetailsDialog from "@/features/organization/groups/components/GroupDetailsDialog";
 import GroupForm from "@/features/organization/groups/components/GroupForm";
 import GroupMembersDialog from "@/features/organization/groups/components/GroupMembersDialog";
+import GroupRowActionsMenu from "@/features/organization/groups/components/GroupRowActionsMenu";
 import GroupStatusDialog from "@/features/organization/groups/components/GroupStatusDialog";
 import { groupsQueryKey, useGroups } from "@/features/organization/groups/hooks/use-groups";
 import DirectorySpreadsheetActions from "@/features/organization/shared/components/DirectorySpreadsheetActions";
 import type { Group } from "@/features/organization/groups/types/group";
 import { usePermissions } from "@/features/auth/hooks/use-permissions";
 import { ORGANIZATION_PERMISSIONS } from "@/features/organization/shared/permissions";
-import StatCard from "@/features/organization/shared/components/StatCard";
 import StatusBadge from "@/features/organization/shared/components/StatusBadge";
 import { formatDateTime } from "@/features/organization/shared/utils/date";
 import { ApiError } from "@/services/api-error";
@@ -35,11 +30,15 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 
 type StatusFilter = "all" | "active" | "inactive";
 
-const filterSelectClassName =
-  "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto";
+const statusTabs: { value: StatusFilter; label: string }[] = [
+  { value: "all", label: "All" },
+  { value: "active", label: "Active" },
+  { value: "inactive", label: "Inactive" },
+];
 
 export default function GroupsPage() {
   const { hasPermission } = usePermissions();
@@ -87,6 +86,11 @@ export default function GroupsPage() {
     [groups],
   );
   const inactiveCount = groups.length - activeCount;
+  const statusCounts: Record<StatusFilter, number> = {
+    all: groups.length,
+    active: activeCount,
+    inactive: inactiveCount,
+  };
   const hasFilters = search.trim() !== "" || statusFilter !== "all";
 
   useEffect(() => {
@@ -157,8 +161,8 @@ export default function GroupsPage() {
     : "";
 
   return (
-    <section className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <section className="space-y-5">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <p className="text-sm font-medium text-primary">ORGANIZATION</p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight">Groups</h1>
@@ -167,39 +171,29 @@ export default function GroupsPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {canManageGroups && (
+            <Button
+              type="button"
+              onClick={openCreateDialog}
+              className="h-10 gap-2 px-4"
+            >
+              <Plus className="size-4" aria-hidden="true" />
+              Add group
+            </Button>
+          )}
+
           <DirectorySpreadsheetActions
             resource="groups"
             queryKey={groupsQueryKey}
             filters={{ search, status: statusFilter }}
             canExport={hasPermission(ORGANIZATION_PERMISSIONS.groupsRead)}
             canImport={canManageGroups}
-            onAdd={canManageGroups ? openCreateDialog : undefined}
             onRefresh={() => void groupsQuery.refetch()}
             isRefreshing={isRefreshing}
             onSuccess={setSuccessMessage}
           />
         </div>
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-3">
-        <StatCard
-          label="Total groups"
-          value={groupsQuery.isSuccess ? groups.length : "—"}
-          icon={Users}
-        />
-        <StatCard
-          label="Active"
-          value={groupsQuery.isSuccess ? activeCount : "—"}
-          icon={CheckCircle2}
-          valueClassName="text-emerald-700 dark:text-emerald-400"
-        />
-        <StatCard
-          label="Inactive"
-          value={groupsQuery.isSuccess ? inactiveCount : "—"}
-          icon={CircleOff}
-          valueClassName="text-muted-foreground"
-        />
       </div>
 
       {successMessage && (
@@ -216,19 +210,10 @@ export default function GroupsPage() {
       )}
 
       <div className="rounded-xl border border-border bg-card">
-        <div className="border-b border-border p-4">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <h2 className="font-semibold">Group directory</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {groupsQuery.isPending
-                  ? "Loading groups..."
-                  : `${filteredGroups.length} of ${groups.length} groups`}
-              </p>
-            </div>
-
-            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-              <div className="relative">
+        <div className="space-y-4 border-b border-border p-4">
+          <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <div className="relative sm:w-80">
                 <label htmlFor="group-search" className="sr-only">
                   Search groups by code or name
                 </label>
@@ -242,28 +227,63 @@ export default function GroupsPage() {
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
                   placeholder="Search code or name..."
-                  className="h-10 pl-9 sm:w-64"
+                  className="h-10 pl-9"
                 />
               </div>
 
-              <div>
-                <label htmlFor="group-status-filter" className="sr-only">
-                  Filter groups by status
-                </label>
-                <select
-                  id="group-status-filter"
-                  value={statusFilter}
-                  onChange={(event) =>
-                    setStatusFilter(event.target.value as StatusFilter)
-                  }
-                  className={filterSelectClassName}
+              {hasFilters && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={clearFilters}
+                  className="h-9 self-start px-3 text-muted-foreground"
                 >
-                  <option value="all">All statuses</option>
-                  <option value="active">Active</option>
-                  <option value="inactive">Inactive</option>
-                </select>
-              </div>
+                  Clear filters
+                </Button>
+              )}
             </div>
+
+            <p className="text-sm text-muted-foreground">
+              {groupsQuery.isPending
+                ? "Loading groups..."
+                : `${filteredGroups.length} of ${groups.length} groups`}
+            </p>
+          </div>
+
+          <div
+            className="flex flex-wrap items-center gap-1.5"
+            aria-label="Filter groups by status"
+          >
+            {statusTabs.map((tab) => {
+              const isSelected = statusFilter === tab.value;
+
+              return (
+                <button
+                  key={tab.value}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => setStatusFilter(tab.value)}
+                  className={cn(
+                    "inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium transition-colors",
+                    isSelected
+                      ? "border-primary/30 bg-primary/10 text-primary"
+                      : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
+                  )}
+                >
+                  {tab.label}
+                  <span
+                    className={cn(
+                      "rounded-full px-1.5 py-0.5 text-[11px]",
+                      isSelected
+                        ? "bg-primary/15 text-primary"
+                        : "bg-muted text-muted-foreground",
+                    )}
+                  >
+                    {groupsQuery.isSuccess ? statusCounts[tab.value] : "—"}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -322,19 +342,13 @@ export default function GroupsPage() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
+              <thead className="bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
                   <th
                     scope="col"
                     className="whitespace-nowrap px-4 py-3 font-medium"
                   >
-                    Group code
-                  </th>
-                  <th
-                    scope="col"
-                    className="whitespace-nowrap px-4 py-3 font-medium"
-                  >
-                    Group name
+                    Group
                   </th>
                   <th
                     scope="col"
@@ -360,11 +374,19 @@ export default function GroupsPage() {
               <tbody className="divide-y divide-border">
                 {filteredGroups.map((group) => (
                   <tr key={group.id} className="hover:bg-muted/30">
-                    <td className="whitespace-nowrap px-4 py-3 font-medium">
-                      {group.code}
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-3">
+                        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-muted/40 text-muted-foreground">
+                          <Users className="size-4" aria-hidden="true" />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate font-medium">{group.name}</p>
+                          <p className="mt-0.5 font-mono text-xs text-muted-foreground">
+                            {group.code}
+                          </p>
+                        </div>
+                      </div>
                     </td>
-
-                    <td className="px-4 py-3">{group.name}</td>
 
                     <td className="whitespace-nowrap px-4 py-3">
                       <StatusBadge isActive={group.isActive} />
@@ -375,72 +397,16 @@ export default function GroupsPage() {
                     </td>
 
                     <td className="whitespace-nowrap px-4 py-3">
-                      <div className="flex items-center justify-end gap-1">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => openDetailsDialog(group.id)}
-                          aria-label={`View details for ${group.name}`}
-                          title="View details"
-                          className="text-muted-foreground"
-                        >
-                          <Eye className="size-4" aria-hidden="true" />
-                        </Button>
-
-                        {canManageGroups && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => openMembersDialog(group)}
-                            aria-label={`Manage members of ${group.name}`}
-                            title="Manage members"
-                            className="text-muted-foreground"
-                          >
-                            <UserCog className="size-4" aria-hidden="true" />
-                          </Button>
-                        )}
-
-                        {canManageGroups && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => openEditDialog(group.id)}
-                            aria-label={`Edit ${group.name}`}
-                            title="Edit group"
-                            className="text-muted-foreground"
-                          >
-                            <Pencil className="size-4" aria-hidden="true" />
-                          </Button>
-                        )}
-
-                        {canManageGroups && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => openStatusDialog(group)}
-                            aria-label={
-                              group.isActive
-                                ? `Deactivate ${group.name}`
-                                : `Activate ${group.name}`
-                            }
-                            title={
-                              group.isActive
-                                ? "Deactivate group"
-                                : "Activate group"
-                            }
-                            className={
-                              group.isActive
-                                ? "text-destructive hover:bg-destructive/10 hover:text-destructive"
-                                : "text-emerald-700 hover:bg-emerald-500/10 hover:text-emerald-700 dark:text-emerald-400 dark:hover:text-emerald-400"
-                            }
-                          >
-                            <Power className="size-4" aria-hidden="true" />
-                          </Button>
-                        )}
+                      <div className="flex justify-end">
+                        <GroupRowActionsMenu
+                          groupLabel={group.name}
+                          isActive={group.isActive}
+                          canManageGroups={canManageGroups}
+                          onViewDetails={() => openDetailsDialog(group.id)}
+                          onManageMembers={() => openMembersDialog(group)}
+                          onEdit={() => openEditDialog(group.id)}
+                          onToggleStatus={() => openStatusDialog(group)}
+                        />
                       </div>
                     </td>
                   </tr>
@@ -451,7 +417,7 @@ export default function GroupsPage() {
         )}
       </div>
 
-      {isCreateOpen && (
+      {canManageGroups && isCreateOpen && (
         <Dialog
           open
           onOpenChange={(open) => {

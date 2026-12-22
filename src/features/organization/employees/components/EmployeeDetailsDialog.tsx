@@ -3,8 +3,10 @@ import {
   CalendarDays,
   LoaderCircle,
   Mail,
+  Pencil,
   PenLine,
   Phone,
+  Power,
   UserRound,
 } from "lucide-react";
 
@@ -29,13 +31,14 @@ import { formatDateTime } from "@/features/organization/shared/utils/date";
 import { ApiError } from "@/services/api-error";
 import { Button } from "@/components/ui/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  Sheet,
+  SheetBody,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 
 type EmployeeDetailsDialogProps = {
   employeeId: string;
@@ -123,30 +126,31 @@ export default function EmployeeDetailsDialog({
     : "Not assigned";
 
   return (
-    <Dialog
+    <Sheet
       open
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
     >
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Employee details</DialogTitle>
-          <DialogDescription>
-            View employee information, assignment, and record status.
-          </DialogDescription>
-        </DialogHeader>
+      <SheetContent className="max-w-2xl">
+        <SheetHeader>
+          <p className="text-xs font-semibold uppercase tracking-wide text-primary">
+            Organization
+          </p>
+          <SheetTitle className="mt-1">Employee details</SheetTitle>
+          <SheetDescription className="mt-1">
+            Review employee information, assignment, signature, and linked user
+            account.
+          </SheetDescription>
+        </SheetHeader>
 
         {employeeQuery.isPending ? (
-          <div
-            role="status"
-            className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground"
-          >
+          <SheetBody className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
             <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
             Loading employee details...
-          </div>
+          </SheetBody>
         ) : employeeQuery.isError ? (
-          <div className="space-y-4 py-4 text-center">
+          <SheetBody className="space-y-4 text-center">
             <p className="font-medium">Unable to load employee details</p>
             <p className="text-sm text-muted-foreground">
               {getLoadErrorMessage(employeeQuery.error)}
@@ -160,18 +164,10 @@ export default function EmployeeDetailsDialog({
               >
                 Try again
               </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={onClose}
-                className="h-10 px-4"
-              >
-                Close
-              </Button>
             </div>
-          </div>
+          </SheetBody>
         ) : employee ? (
-          <>
+          <SheetBody className="space-y-5">
             <div className="flex items-start gap-4 rounded-xl border border-border bg-muted/30 p-4">
               {employee.hasProfilePicture ? (
                 <EmployeeImage
@@ -192,17 +188,14 @@ export default function EmployeeDetailsDialog({
                 </span>
               )}
 
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <p className="truncate text-base font-semibold">
                   {displayName}
                 </p>
                 <p className="mt-0.5 text-sm text-muted-foreground">
                   {employee.employeeNumber}
                 </p>
-                <StatusBadge
-                  isActive={employee.isActive}
-                  className="mt-2"
-                />
+                <StatusBadge isActive={employee.isActive} className="mt-2" />
               </div>
             </div>
 
@@ -297,9 +290,7 @@ export default function EmployeeDetailsDialog({
                   />
                   User account
                 </h3>
-                {linkedUser && (
-                  <EmployeeAccountBadge user={linkedUser} />
-                )}
+                {linkedUser && <EmployeeAccountBadge user={linkedUser} />}
               </header>
 
               <div className="p-4">
@@ -340,10 +331,7 @@ export default function EmployeeDetailsDialog({
                         onClick={() => onViewUserAccount(linkedUser.id)}
                         className="h-9 px-3"
                       >
-                        <UserRound
-                          className="size-4"
-                          aria-hidden="true"
-                        />
+                        <UserRound className="size-4" aria-hidden="true" />
                         View user account
                       </Button>
                     )}
@@ -360,56 +348,51 @@ export default function EmployeeDetailsDialog({
               </div>
             </section>
 
-            <div className="rounded-lg border border-border bg-background p-3 text-xs leading-5 text-muted-foreground">
+            <div className="rounded-lg border border-border bg-muted/20 p-3 text-xs leading-5 text-muted-foreground">
               Employee records and login accounts are separate. Creating or
               activating an employee does not create or reactivate a user
               account, and employee status changes do not alter user roles or
               permissions.
             </div>
-
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={onClose}
-                className="h-10 px-4"
-              >
-                Close
-              </Button>
-              {canChangeStatus && (
-                <Button
-                  type="button"
-                  variant={employee.isActive ? "destructive" : "default"}
-                  onClick={() => onStatusChange(employee)}
-                  className="h-10 px-4"
-                >
-                  {employee.isActive ? "Deactivate" : "Activate"}
-                </Button>
-              )}
-              {canEdit && (
-                <Button
-                  type="button"
-                  onClick={() => onEdit(employee.id)}
-                  className="h-10 px-4"
-                >
-                  Edit employee
-                </Button>
-              )}
-            </DialogFooter>
-          </>
+          </SheetBody>
         ) : (
-          <DialogFooter>
+          <SheetBody className="text-sm text-muted-foreground">
+            This employee could not be loaded.
+          </SheetBody>
+        )}
+
+        <SheetFooter>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onClose}
+            className="h-10 px-4"
+          >
+            Close
+          </Button>
+          {canChangeStatus && employee && (
             <Button
               type="button"
-              variant="outline"
-              onClick={onClose}
+              variant={employee.isActive ? "destructive" : "secondary"}
+              onClick={() => onStatusChange(employee)}
               className="h-10 px-4"
             >
-              Close
+              <Power className="size-4" aria-hidden="true" />
+              {employee.isActive ? "Deactivate" : "Activate"}
             </Button>
-          </DialogFooter>
-        )}
-      </DialogContent>
-    </Dialog>
+          )}
+          {canEdit && employee && (
+            <Button
+              type="button"
+              onClick={() => onEdit(employee.id)}
+              className="h-10 px-4"
+            >
+              <Pencil className="size-4" aria-hidden="true" />
+              Edit employee
+            </Button>
+          )}
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
   );
 }

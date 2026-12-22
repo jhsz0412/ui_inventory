@@ -86,20 +86,21 @@ describe("DepartmentsPage permission visibility", () => {
     renderPage()
 
     expect(screen.getByText("Finance")).toBeTruthy()
+    expect(screen.queryByRole("button", { name: "Add department" })).toBeNull()
     expect(screen.queryByRole("menu")).toBeNull()
     fireEvent.click(screen.getByRole("button", { name: "Actions" }))
     expect(screen.getAllByRole("menuitem").map((item) => item.textContent))
       .toEqual(["Export", "Refresh"])
-    expect(
-      screen.queryByRole("button", { name: /edit finance/i }),
-    ).toBeNull()
-    expect(
-      screen.queryByRole("button", { name: /deactivate finance/i }),
-    ).toBeNull()
 
     fireEvent.click(screen.getByRole("menuitem", { name: "Refresh" }))
     expect(refetchDepartmentsMock).toHaveBeenCalledOnce()
     expect(screen.queryByRole("menu")).toBeNull()
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Open menu actions for Finance" }),
+    )
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent))
+      .toEqual(["View details"])
   })
 
   it("shows create and update actions when the permissions are granted", () => {
@@ -113,15 +114,21 @@ describe("DepartmentsPage permission visibility", () => {
 
     renderPage()
 
+    expect(screen.getByRole("button", { name: "Add department" })).toBeTruthy()
     fireEvent.click(screen.getByRole("button", { name: "Actions" }))
     expect(screen.getAllByRole("menuitem").map((item) => item.textContent))
-      .toEqual(["Add", "Import", "Export", "Refresh"])
-    expect(
-      screen.getByRole("button", { name: /edit finance/i }),
-    ).toBeTruthy()
-    expect(
-      screen.getByRole("button", { name: /deactivate finance/i }),
-    ).toBeTruthy()
+      .toEqual(["Import", "Export", "Refresh"])
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" })
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Open menu actions for Finance" }),
+    )
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent))
+      .toEqual([
+        "View details",
+        "Edit department",
+        "Deactivate department",
+      ])
   })
 
   it("shows row errors and refreshes departments after a successful retry", async () => {
