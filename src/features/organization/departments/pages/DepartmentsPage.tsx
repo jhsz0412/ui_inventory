@@ -8,7 +8,6 @@ import {
   Pencil,
   Plus,
   Power,
-  RefreshCw,
   Search,
   Star,
   StarOff,
@@ -19,7 +18,8 @@ import DepartmentForm from "@/features/organization/departments/components/Depar
 import DepartmentStatusDialog from "@/features/organization/departments/components/DepartmentStatusDialog";
 import EditDepartmentDialog from "@/features/organization/departments/components/EditDepartmentDialog";
 import ProcessingDepartmentDialog from "@/features/organization/departments/components/ProcessingDepartmentDialog";
-import { useDepartments } from "@/features/organization/departments/hooks/use-departments";
+import { departmentsQueryKey, useDepartments } from "@/features/organization/departments/hooks/use-departments";
+import DirectorySpreadsheetActions from "@/features/organization/shared/components/DirectorySpreadsheetActions";
 import type { Department } from "@/features/organization/departments/types/department";
 import { usePermissions } from "@/features/auth/hooks/use-permissions";
 import { ORGANIZATION_PERMISSIONS } from "@/features/organization/shared/permissions";
@@ -36,7 +36,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
 
 type StatusFilter = "all" | "active" | "inactive";
 
@@ -206,26 +205,17 @@ export default function DepartmentsPage() {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          {canCreate && (
-            <Button onClick={openCreateDialog} className="h-10 px-4">
-              <Plus className="size-4" aria-hidden="true" />
-              Add department
-            </Button>
-          )}
-
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => void departmentsQuery.refetch()}
-            disabled={isRefreshing}
-            className="h-10 px-4"
-          >
-            <RefreshCw
-              className={cn("size-4", isRefreshing && "animate-spin")}
-              aria-hidden="true"
-            />
-            {isRefreshing ? "Refreshing..." : "Refresh"}
-          </Button>
+          <DirectorySpreadsheetActions
+            resource="departments"
+            queryKey={departmentsQueryKey}
+            filters={{ search, status: statusFilter }}
+            canExport={hasPermission(ORGANIZATION_PERMISSIONS.departmentsRead)}
+            canImport={hasPermission(ORGANIZATION_PERMISSIONS.departmentsRead) && canCreate && canUpdate}
+            onAdd={canCreate ? openCreateDialog : undefined}
+            onRefresh={() => void departmentsQuery.refetch()}
+            isRefreshing={isRefreshing}
+            onSuccess={setSuccessMessage}
+          />
         </div>
       </div>
 

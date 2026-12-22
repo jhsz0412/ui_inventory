@@ -1,11 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { render, screen } from "@testing-library/react"
+import { fireEvent, render, screen } from "@testing-library/react"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 
 import DepartmentsPage from "@/features/organization/departments/pages/DepartmentsPage"
+import { ApiError } from "@/services/api-error"
 
 const hasPermissionMock = vi.hoisted(() =>
   vi.fn<(permission: string) => boolean>(),
 )
+const importDirectoryMock = vi.hoisted(() => vi.fn())
+const refetchDepartmentsMock = vi.hoisted(() => vi.fn())
+
+vi.mock("@/features/organization/shared/api/directory-spreadsheet-api", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/features/organization/shared/api/directory-spreadsheet-api")>(),
+  importDirectory: importDirectoryMock,
+}))
 
 const fixtures = vi.hoisted(() => ({
   department: {
@@ -30,6 +39,7 @@ vi.mock("@/features/auth/hooks/use-permissions", () => ({
 vi.mock(
   "@/features/organization/departments/hooks/use-departments",
   () => ({
+    departmentsQueryKey: ["organization", "departments"],
     useDepartments: () => ({
       data: [fixtures.department],
       isPending: false,
@@ -37,7 +47,7 @@ vi.mock(
       isSuccess: true,
       isFetching: false,
       error: null,
-      refetch: vi.fn(),
+      refetch: refetchDepartmentsMock,
     }),
     useDepartment: () => ({
       data: undefined,
@@ -53,7 +63,19 @@ vi.mock(
 
 beforeEach(() => {
   hasPermissionMock.mockReset()
+  importDirectoryMock.mockReset()
+  refetchDepartmentsMock.mockReset()
 })
+
+function renderPage() {
+  const queryClient = new QueryClient()
+  render(
+    <QueryClientProvider client={queryClient}>
+      <DepartmentsPage />
+    </QueryClientProvider>,
+  )
+  return queryClient
+}
 
 describe("DepartmentsPage permission visibility", () => {
   it("keeps read-only access while hiding create and update actions", () => {
@@ -61,18 +83,23 @@ describe("DepartmentsPage permission visibility", () => {
       (permission) => permission === "departments.read",
     )
 
-    render(<DepartmentsPage />)
+    renderPage()
 
     expect(screen.getByText("Finance")).toBeTruthy()
-    expect(
-      screen.queryByRole("button", { name: /add department/i }),
-    ).toBeNull()
+    expect(screen.queryByRole("menu")).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "Actions" }))
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent))
+      .toEqual(["Export", "Refresh"])
     expect(
       screen.queryByRole("button", { name: /edit finance/i }),
     ).toBeNull()
     expect(
       screen.queryByRole("button", { name: /deactivate finance/i }),
     ).toBeNull()
+
+    fireEvent.click(screen.getByRole("menuitem", { name: "Refresh" }))
+    expect(refetchDepartmentsMock).toHaveBeenCalledOnce()
+    expect(screen.queryByRole("menu")).toBeNull()
   })
 
   it("shows create and update actions when the permissions are granted", () => {
@@ -84,16 +111,46 @@ describe("DepartmentsPage permission visibility", () => {
       ].includes(permission),
     )
 
-    render(<DepartmentsPage />)
+    renderPage()
 
-    expect(
-      screen.getByRole("button", { name: /add department/i }),
-    ).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: "Actions" }))
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent))
+      .toEqual(["Add", "Import", "Export", "Refresh"])
     expect(
       screen.getByRole("button", { name: /edit finance/i }),
     ).toBeTruthy()
     expect(
       screen.getByRole("button", { name: /deactivate finance/i }),
     ).toBeTruthy()
+  })
+
+  it("shows row errors and refreshes departments after a successful retry", async () => {
+    hasPermissionMock.mockReturnValue(true)
+    importDirectoryMock
+      .mockRejectedValueOnce(new ApiError("Check the workbook.", 422, {
+        errors: [{ rowNumber: 3, column: "Status", message: "Invalid status." }],
+      }))
+      .mockResolvedValueOnce({ totalRows: 2, created: 1, updated: 0, unchanged: 1 })
+
+    const queryClient = renderPage()
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries")
+    fireEvent.click(screen.getByRole("button", { name: "Actions" }))
+    fireEvent.click(screen.getByRole("menuitem", { name: "Import" }))
+    expect(screen.queryByRole("menu")).toBeNull()
+    expect(screen.getByRole("button", { name: "Download template" })).toBeTruthy()
+    const file = new File(["workbook"], "departments.xlsx")
+    fireEvent.change(screen.getByLabelText("Excel file (.xlsx)"), {
+      target: { files: [file] },
+    })
+    fireEvent.click(screen.getByRole("button", { name: "Import departments" }))
+
+    expect(await screen.findByText("Invalid status.")).toBeTruthy()
+    expect(invalidate).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole("button", { name: "Import departments" }))
+
+    expect(await screen.findByText("Import complete. 1 created, 0 updated, 1 unchanged.")).toBeTruthy()
+    expect(importDirectoryMock).toHaveBeenCalledWith("departments", file)
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["organization", "departments"] })
   })
 })

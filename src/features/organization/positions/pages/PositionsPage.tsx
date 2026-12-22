@@ -8,7 +8,6 @@ import {
   Pencil,
   Plus,
   Power,
-  RefreshCw,
   Search,
 } from "lucide-react";
 
@@ -16,7 +15,8 @@ import EditPositionDialog from "@/features/organization/positions/components/Edi
 import PositionDetailsDialog from "@/features/organization/positions/components/PositionDetailsDialog";
 import PositionForm from "@/features/organization/positions/components/PositionForm";
 import PositionStatusDialog from "@/features/organization/positions/components/PositionStatusDialog";
-import { usePositions } from "@/features/organization/positions/hooks/use-positions";
+import { positionsQueryKey, usePositions } from "@/features/organization/positions/hooks/use-positions";
+import DirectorySpreadsheetActions from "@/features/organization/shared/components/DirectorySpreadsheetActions";
 import type { Position } from "@/features/organization/positions/types/position";
 import { usePermissions } from "@/features/auth/hooks/use-permissions";
 import { ORGANIZATION_PERMISSIONS } from "@/features/organization/shared/permissions";
@@ -33,7 +33,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
 
 type StatusFilter = "all" | "active" | "inactive";
 
@@ -165,26 +164,17 @@ export default function PositionsPage() {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          {canManagePositions && (
-            <Button onClick={openCreateDialog} className="h-10 px-4">
-              <Plus className="size-4" aria-hidden="true" />
-              Add position
-            </Button>
-          )}
-
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => void positionsQuery.refetch()}
-            disabled={isRefreshing}
-            className="h-10 px-4"
-          >
-            <RefreshCw
-              className={cn("size-4", isRefreshing && "animate-spin")}
-              aria-hidden="true"
-            />
-            {isRefreshing ? "Refreshing..." : "Refresh"}
-          </Button>
+          <DirectorySpreadsheetActions
+            resource="positions"
+            queryKey={positionsQueryKey}
+            filters={{ search, status: statusFilter }}
+            canExport={hasPermission(ORGANIZATION_PERMISSIONS.positionsRead)}
+            canImport={canManagePositions}
+            onAdd={canManagePositions ? openCreateDialog : undefined}
+            onRefresh={() => void positionsQuery.refetch()}
+            isRefreshing={isRefreshing}
+            onSuccess={setSuccessMessage}
+          />
         </div>
       </div>
 

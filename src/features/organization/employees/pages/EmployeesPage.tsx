@@ -4,15 +4,12 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   CheckCircle2,
   CircleAlert,
-  Download,
   Eye,
   LoaderCircle,
   Pencil,
   Plus,
   Power,
-  RefreshCw,
   Search,
-  Upload,
   UserCheck,
   UserRound,
   Users,
@@ -54,7 +51,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
+import OrganizationActionsMenu from "@/features/organization/shared/components/OrganizationActionsMenu";
 
 type StatusFilter = "all" | "active" | "inactive";
 
@@ -251,11 +248,7 @@ export default function EmployeesPage() {
     mutationFn: exportEmployees,
     onSuccess: ({ blob, fileName }) => {
       setExportError("");
-      saveBlobAsFile(
-        blob,
-        fileName ??
-          `employees-${new Date().toISOString().slice(0, 10)}.xlsx`,
-      );
+      saveBlobAsFile(blob, fileName);
     },
     onError: (error) => {
       setExportError(
@@ -347,52 +340,15 @@ export default function EmployeesPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
-          {canManageEmployees && (
-            <Button onClick={openCreateDialog} className="h-10 px-4">
-              <Plus className="size-4" aria-hidden="true" />
-              Add employee
-            </Button>
-          )}
-
-          {canManageEmployees && (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setIsImportOpen(true)}
-              className="h-10 px-4"
-            >
-              <Upload className="size-4" aria-hidden="true" />
-              Import
-            </Button>
-          )}
-
-          {canExportEmployees && (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handleExport}
-              disabled={exportMutation.isPending}
-              className="h-10 px-4"
-            >
-              <Download className="size-4" aria-hidden="true" />
-              {exportMutation.isPending ? "Exporting..." : "Export Excel"}
-            </Button>
-          )}
-
-          <Button
-            type="button"
-            variant="outline"
-            onClick={handleRefresh}
-            disabled={isRefreshing}
-            className="h-10 px-4"
-          >
-            <RefreshCw
-              className={cn("size-4", isRefreshing && "animate-spin")}
-              aria-hidden="true"
-            />
-            {isRefreshing ? "Refreshing..." : "Refresh"}
-          </Button>
+        <div>
+          <OrganizationActionsMenu
+            onAdd={canManageEmployees ? openCreateDialog : undefined}
+            onImport={canManageEmployees ? () => setIsImportOpen(true) : undefined}
+            onExport={canExportEmployees ? handleExport : undefined}
+            onRefresh={handleRefresh}
+            isExporting={exportMutation.isPending}
+            isRefreshing={isRefreshing}
+          />
         </div>
       </div>
 
