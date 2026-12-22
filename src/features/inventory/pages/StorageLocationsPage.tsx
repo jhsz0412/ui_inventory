@@ -2,20 +2,19 @@ import { useEffect, useMemo, useState } from "react";
 import {
   CheckCircle2,
   CircleAlert,
-  CircleOff,
-  Eye,
   LoaderCircle,
   Lock,
   MapPin,
   Pencil,
   Plus,
   Power,
-  Search,
   Trash2,
 } from "lucide-react";
 
 import DeleteStorageLocationDialog from "@/features/inventory/components/DeleteStorageLocationDialog";
 import InventorySpreadsheetActions from "@/features/inventory/components/InventorySpreadsheetActions";
+import InventoryCatalogRowActions from "@/features/inventory/components/InventoryCatalogRowActions";
+import InventoryCatalogToolbar, { type InventoryCatalogStatus } from "@/features/inventory/components/InventoryCatalogToolbar";
 import EditStorageLocationDialog from "@/features/inventory/components/EditStorageLocationDialog";
 import StorageLocationDetailsDialog from "@/features/inventory/components/StorageLocationDetailsDialog";
 import StorageLocationForm from "@/features/inventory/components/StorageLocationForm";
@@ -26,7 +25,6 @@ import { INVENTORY_PERMISSIONS } from "@/features/inventory/permissions";
 import type { StorageLocation } from "@/features/inventory/types/storage-location";
 import { getInventoryErrorMessage } from "@/features/inventory/utils/errors";
 import { usePermissions } from "@/features/auth/hooks/use-permissions";
-import StatCard from "@/features/organization/shared/components/StatCard";
 import StatusBadge from "@/features/organization/shared/components/StatusBadge";
 import { formatDateTime } from "@/features/organization/shared/utils/date";
 import { Button } from "@/components/ui/button";
@@ -37,10 +35,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
-
-type StatusFilter = "all" | "active" | "inactive";
 
 const filterSelectClassName =
   "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto";
@@ -57,7 +51,7 @@ export default function StorageLocationsPage() {
   );
 
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [statusFilter, setStatusFilter] = useState<InventoryCatalogStatus>("all");
   const [warehouseFilter, setWarehouseFilter] = useState("all");
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editLocationId, setEditLocationId] = useState<string | null>(null);
@@ -118,7 +112,6 @@ export default function StorageLocationsPage() {
     () => locations.filter((location) => location.isActive).length,
     [locations],
   );
-  const inactiveCount = locations.length - activeCount;
   const hasFilters =
     search.trim() !== "" ||
     statusFilter !== "all" ||
@@ -190,7 +183,7 @@ export default function StorageLocationsPage() {
 
   if (!canRead) {
     return (
-      <section className="space-y-6">
+      <section className="space-y-5">
         <div>
           <p className="text-sm font-medium text-primary">INVENTORY</p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight">
@@ -219,7 +212,7 @@ export default function StorageLocationsPage() {
 
   if (!canReadWarehouses) {
     return (
-      <section className="space-y-6">
+      <section className="space-y-5">
         <div>
           <p className="text-sm font-medium text-primary">INVENTORY</p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight">
@@ -248,7 +241,7 @@ export default function StorageLocationsPage() {
   }
 
   return (
-    <section className="space-y-6">
+    <section className="space-y-5">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-sm font-medium text-primary">INVENTORY</p>
@@ -260,13 +253,18 @@ export default function StorageLocationsPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {canCreate && (
+            <Button type="button" onClick={() => setIsCreateOpen(true)} className="h-10 gap-2 px-4">
+              <Plus className="size-4" aria-hidden="true" />
+              Add storage location
+            </Button>
+          )}
           <InventorySpreadsheetActions
             resource="storage-locations"
             filters={{ search, status: statusFilter, warehouseCode: warehouseById.get(warehouseFilter)?.code }}
             canExport={hasPermission(INVENTORY_PERMISSIONS.storageLocationsRead)}
             canImport={hasPermission(INVENTORY_PERMISSIONS.storageLocationsRead) && canCreate && canUpdate}
-            onAdd={canCreate ? () => setIsCreateOpen(true) : undefined}
             onRefresh={() => {
               void locationsQuery.refetch();
               void warehousesQuery.refetch();
@@ -275,26 +273,6 @@ export default function StorageLocationsPage() {
             onSuccess={setSuccessMessage}
           />
         </div>
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-3">
-        <StatCard
-          label="Total locations"
-          value={locationsQuery.isSuccess ? locations.length : "—"}
-          icon={MapPin}
-        />
-        <StatCard
-          label="Active"
-          value={locationsQuery.isSuccess ? activeCount : "—"}
-          icon={CheckCircle2}
-          valueClassName="text-emerald-700 dark:text-emerald-400"
-        />
-        <StatCard
-          label="Inactive"
-          value={locationsQuery.isSuccess ? inactiveCount : "—"}
-          icon={CircleOff}
-          valueClassName="text-muted-foreground"
-        />
       </div>
 
       {successMessage && (
@@ -334,85 +312,46 @@ export default function StorageLocationsPage() {
       )}
 
       <div className="rounded-xl border border-border bg-card">
-        <div className="border-b border-border p-4">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <h2 className="font-semibold">Storage location directory</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {locationsQuery.isPending
-                  ? "Loading storage locations..."
-                  : `${filteredLocations.length} of ${locations.length} locations`}
-              </p>
-            </div>
-
-            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-              <div className="relative">
-                <label htmlFor="storage-location-search" className="sr-only">
-                  Search storage locations by code or name
-                </label>
-                <Search
-                  className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-                  aria-hidden="true"
-                />
-                <Input
-                  id="storage-location-search"
-                  type="search"
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Search code or name..."
-                  className="h-10 pl-9 sm:w-64"
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="storage-location-warehouse-filter"
-                  className="sr-only"
-                >
-                  Filter storage locations by warehouse
-                </label>
-                <select
-                  id="storage-location-warehouse-filter"
-                  value={warehouseFilter}
-                  onChange={(event) =>
-                    setWarehouseFilter(event.target.value)
-                  }
-                  disabled={warehousesQuery.isPending}
-                  className={filterSelectClassName}
-                >
-                  <option value="all">All warehouses</option>
-                  {warehouses.map((warehouse) => (
-                    <option key={warehouse.id} value={warehouse.id}>
-                      {warehouse.code} — {warehouse.name}
-                      {warehouse.isActive ? "" : " (Inactive)"}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="storage-location-status-filter"
-                  className="sr-only"
-                >
-                  Filter storage locations by status
-                </label>
-                <select
-                  id="storage-location-status-filter"
-                  value={statusFilter}
-                  onChange={(event) =>
-                    setStatusFilter(event.target.value as StatusFilter)
-                  }
-                  className={filterSelectClassName}
-                >
-                  <option value="all">All statuses</option>
-                  <option value="active">Active</option>
-                  <option value="inactive">Inactive</option>
-                </select>
-              </div>
-            </div>
+        <InventoryCatalogToolbar
+          label="storage locations"
+          placeholder="Search code or name..."
+          search={search}
+          onSearchChange={setSearch}
+          status={statusFilter}
+          onStatusChange={setStatusFilter}
+          total={locations.length}
+          active={activeCount}
+          filtered={filteredLocations.length}
+          isPending={locationsQuery.isPending}
+          hasFilters={hasFilters}
+          onClear={clearFilters}
+        >
+          <div>
+            <label
+              htmlFor="storage-location-warehouse-filter"
+              className="sr-only"
+            >
+              Filter storage locations by warehouse
+            </label>
+            <select
+              id="storage-location-warehouse-filter"
+              value={warehouseFilter}
+              onChange={(event) =>
+                setWarehouseFilter(event.target.value)
+              }
+              disabled={warehousesQuery.isPending}
+              className={filterSelectClassName}
+            >
+              <option value="all">All warehouses</option>
+              {warehouses.map((warehouse) => (
+                <option key={warehouse.id} value={warehouse.id}>
+                  {warehouse.code} — {warehouse.name}
+                  {warehouse.isActive ? "" : " (Inactive)"}
+                </option>
+              ))}
+            </select>
           </div>
-        </div>
+        </InventoryCatalogToolbar>
 
         {locationsQuery.isPending ? (
           <div
@@ -481,13 +420,7 @@ export default function StorageLocationsPage() {
                     scope="col"
                     className="whitespace-nowrap px-4 py-3 font-medium"
                   >
-                    Code
-                  </th>
-                  <th
-                    scope="col"
-                    className="whitespace-nowrap px-4 py-3 font-medium"
-                  >
-                    Name
+                    Storage location
                   </th>
                   <th
                     scope="col"
@@ -528,10 +461,17 @@ export default function StorageLocationsPage() {
 
                   return (
                     <tr key={location.id} className="hover:bg-muted/30">
-                      <td className="whitespace-nowrap px-4 py-3 font-medium">
-                        {location.code}
-                      </td>
-                      <td className="px-4 py-3">{location.name}</td>
+                      <th scope="row" className="px-4 py-3 text-left font-normal">
+                        <div className="flex min-w-48 items-center gap-3">
+                          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                            <MapPin className="size-4" aria-hidden="true" />
+                          </span>
+                          <div className="min-w-0">
+                            <p className="font-medium">{location.name}</p>
+                            <p className="mt-0.5 font-mono text-xs text-muted-foreground">{location.code}</p>
+                          </div>
+                        </div>
+                      </th>
                       <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
                         <span
                           title={
@@ -556,72 +496,16 @@ export default function StorageLocationsPage() {
                         {formatDateTime(location.createdAtUtc)}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3">
-                        <div className="flex items-center justify-end gap-1">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => setDetailsLocationId(location.id)}
-                            aria-label={`View details for ${location.name}`}
-                            title="View details"
-                            className="text-muted-foreground"
-                          >
-                            <Eye className="size-4" aria-hidden="true" />
-                          </Button>
-
-                          {canUpdate && (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => setEditLocationId(location.id)}
-                              aria-label={`Edit ${location.name}`}
-                              title="Edit location"
-                              className="text-muted-foreground"
-                            >
-                              <Pencil className="size-4" aria-hidden="true" />
-                            </Button>
-                          )}
-
-                          {canManage && (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => setStatusLocation(location)}
-                              aria-label={
-                                location.isActive
-                                  ? `Deactivate ${location.name}`
-                                  : `Activate ${location.name}`
-                              }
-                              title={
-                                location.isActive
-                                  ? "Deactivate location"
-                                  : "Activate location"
-                              }
-                              className={cn(
-                                location.isActive
-                                  ? "text-amber-700 hover:bg-amber-500/10 hover:text-amber-700 dark:text-amber-400"
-                                  : "text-emerald-700 hover:bg-emerald-500/10 hover:text-emerald-700 dark:text-emerald-400",
-                              )}
-                            >
-                              <Power className="size-4" aria-hidden="true" />
-                            </Button>
-                          )}
-
-                          {canDelete && (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => setLocationToDelete(location)}
-                              aria-label={`Delete ${location.name}`}
-                              title="Delete location"
-                              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                            >
-                              <Trash2 className="size-4" aria-hidden="true" />
-                            </Button>
-                          )}
+                        <div className="flex justify-end">
+                          <InventoryCatalogRowActions
+                            name={location.name}
+                            onView={() => setDetailsLocationId(location.id)}
+                            actions={[
+                              canUpdate && { label: "Edit location", icon: Pencil, onSelect: () => setEditLocationId(location.id) },
+                              canManage && { label: location.isActive ? "Deactivate location" : "Activate location", icon: Power, destructive: location.isActive, onSelect: () => setStatusLocation(location) },
+                              canDelete && { label: "Delete location", icon: Trash2, destructive: true, onSelect: () => setLocationToDelete(location) },
+                            ]}
+                          />
                         </div>
                       </td>
                     </tr>
@@ -633,7 +517,7 @@ export default function StorageLocationsPage() {
         )}
       </div>
 
-      {isCreateOpen && (
+      {canCreate && isCreateOpen && (
         <Dialog
           open
           onOpenChange={(open) => {
