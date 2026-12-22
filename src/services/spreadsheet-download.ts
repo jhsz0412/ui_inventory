@@ -1,9 +1,9 @@
 import { apiDownload } from "@/services/api-client";
 
-export async function downloadOrganizationExport(
+export async function downloadSpreadsheetExport(
   path: string,
   resource: string,
-  status: "all" | "active" | "inactive" = "all",
+  status = "all",
 ) {
   const { blob, fileName } = await apiDownload(path);
   // Cross-origin downloads can hide Content-Disposition from the browser.

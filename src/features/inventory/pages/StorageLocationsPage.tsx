@@ -10,12 +10,12 @@ import {
   Pencil,
   Plus,
   Power,
-  RefreshCw,
   Search,
   Trash2,
 } from "lucide-react";
 
 import DeleteStorageLocationDialog from "@/features/inventory/components/DeleteStorageLocationDialog";
+import InventorySpreadsheetActions from "@/features/inventory/components/InventorySpreadsheetActions";
 import EditStorageLocationDialog from "@/features/inventory/components/EditStorageLocationDialog";
 import StorageLocationDetailsDialog from "@/features/inventory/components/StorageLocationDetailsDialog";
 import StorageLocationForm from "@/features/inventory/components/StorageLocationForm";
@@ -261,35 +261,19 @@ export default function StorageLocationsPage() {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          {canCreate && (
-            <Button
-              onClick={() => setIsCreateOpen(true)}
-              className="h-10 px-4"
-            >
-              <Plus className="size-4" aria-hidden="true" />
-              Create storage location
-            </Button>
-          )}
-
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
+          <InventorySpreadsheetActions
+            resource="storage-locations"
+            filters={{ search, status: statusFilter, warehouseCode: warehouseById.get(warehouseFilter)?.code }}
+            canExport={hasPermission(INVENTORY_PERMISSIONS.storageLocationsRead)}
+            canImport={hasPermission(INVENTORY_PERMISSIONS.storageLocationsRead) && canCreate && canUpdate}
+            onAdd={canCreate ? () => setIsCreateOpen(true) : undefined}
+            onRefresh={() => {
               void locationsQuery.refetch();
               void warehousesQuery.refetch();
             }}
-            disabled={locationsQuery.isFetching}
-            className="h-10 px-4"
-          >
-            <RefreshCw
-              className={cn(
-                "size-4",
-                locationsQuery.isFetching && "animate-spin",
-              )}
-              aria-hidden="true"
-            />
-            {locationsQuery.isFetching ? "Refreshing..." : "Refresh"}
-          </Button>
+            isRefreshing={locationsQuery.isFetching}
+            onSuccess={setSuccessMessage}
+          />
         </div>
       </div>
 

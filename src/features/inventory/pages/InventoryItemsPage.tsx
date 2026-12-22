@@ -10,7 +10,6 @@ import {
   Package,
   Pencil,
   Plus,
-  RefreshCw,
   RotateCcw,
   Search,
   Trash2,
@@ -40,7 +39,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
+import InventorySpreadsheetActions from "@/features/inventory/components/InventorySpreadsheetActions";
 
 type StatusFilter = "all" | "active" | "inactive";
 
@@ -225,32 +224,16 @@ export default function InventoryItemsPage() {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          {canCreate && (
-            <Button
-              onClick={() => setIsCreateOpen(true)}
-              className="h-10 px-4"
-            >
-              <Plus className="size-4" aria-hidden="true" />
-              Add item
-            </Button>
-          )}
-
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => void itemsQuery.refetch()}
-            disabled={itemsQuery.isFetching}
-            className="h-10 px-4"
-          >
-            <RefreshCw
-              className={cn(
-                "size-4",
-                itemsQuery.isFetching && "animate-spin",
-              )}
-              aria-hidden="true"
-            />
-            {itemsQuery.isFetching ? "Refreshing..." : "Refresh"}
-          </Button>
+          <InventorySpreadsheetActions
+            resource="items"
+            filters={{ search, status: statusFilter }}
+            canExport={hasPermission(INVENTORY_PERMISSIONS.itemsRead)}
+            canImport={hasPermission(INVENTORY_PERMISSIONS.itemsRead) && canCreate && canUpdate}
+            onAdd={canCreate ? () => setIsCreateOpen(true) : undefined}
+            onRefresh={() => void itemsQuery.refetch()}
+            isRefreshing={itemsQuery.isFetching}
+            onSuccess={setSuccessMessage}
+          />
         </div>
       </div>
 

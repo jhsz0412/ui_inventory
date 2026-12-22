@@ -7,7 +7,6 @@ import {
   Lock,
   Pencil,
   Plus,
-  RefreshCw,
   Ruler,
   Search,
   Trash2,
@@ -33,7 +32,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
+import InventorySpreadsheetActions from "@/features/inventory/components/InventorySpreadsheetActions";
 
 export default function UnitsOfMeasurePage() {
   const { hasPermission } = usePermissions();
@@ -146,32 +145,16 @@ export default function UnitsOfMeasurePage() {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          {canCreate && (
-            <Button
-              onClick={() => setIsCreateOpen(true)}
-              className="h-10 px-4"
-            >
-              <Plus className="size-4" aria-hidden="true" />
-              Add unit
-            </Button>
-          )}
-
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => void unitsQuery.refetch()}
-            disabled={unitsQuery.isFetching}
-            className="h-10 px-4"
-          >
-            <RefreshCw
-              className={cn(
-                "size-4",
-                unitsQuery.isFetching && "animate-spin",
-              )}
-              aria-hidden="true"
-            />
-            {unitsQuery.isFetching ? "Refreshing..." : "Refresh"}
-          </Button>
+          <InventorySpreadsheetActions
+            resource="units-of-measure"
+            filters={{ search }}
+            canExport={hasPermission(INVENTORY_PERMISSIONS.unitsRead)}
+            canImport={hasPermission(INVENTORY_PERMISSIONS.unitsRead) && canCreate && canUpdate}
+            onAdd={canCreate ? () => setIsCreateOpen(true) : undefined}
+            onRefresh={() => void unitsQuery.refetch()}
+            isRefreshing={unitsQuery.isFetching}
+            onSuccess={setSuccessMessage}
+          />
         </div>
       </div>
 

@@ -8,13 +8,13 @@ import {
   Pencil,
   Plus,
   Power,
-  RefreshCw,
   Search,
   Trash2,
   Warehouse,
 } from "lucide-react";
 
 import DeleteWarehouseDialog from "@/features/inventory/components/DeleteWarehouseDialog";
+import InventorySpreadsheetActions from "@/features/inventory/components/InventorySpreadsheetActions";
 import EditWarehouseDialog from "@/features/inventory/components/EditWarehouseDialog";
 import WarehouseDetailsDialog from "@/features/inventory/components/WarehouseDetailsDialog";
 import WarehouseForm from "@/features/inventory/components/WarehouseForm";
@@ -187,32 +187,16 @@ export default function WarehousesPage() {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          {canCreate && (
-            <Button
-              onClick={() => setIsCreateOpen(true)}
-              className="h-10 px-4"
-            >
-              <Plus className="size-4" aria-hidden="true" />
-              Create warehouse
-            </Button>
-          )}
-
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => void warehousesQuery.refetch()}
-            disabled={warehousesQuery.isFetching}
-            className="h-10 px-4"
-          >
-            <RefreshCw
-              className={cn(
-                "size-4",
-                warehousesQuery.isFetching && "animate-spin",
-              )}
-              aria-hidden="true"
-            />
-            {warehousesQuery.isFetching ? "Refreshing..." : "Refresh"}
-          </Button>
+          <InventorySpreadsheetActions
+            resource="warehouses"
+            filters={{ search, status: statusFilter }}
+            canExport={hasPermission(INVENTORY_PERMISSIONS.warehousesRead)}
+            canImport={hasPermission(INVENTORY_PERMISSIONS.warehousesRead) && canCreate && canUpdate}
+            onAdd={canCreate ? () => setIsCreateOpen(true) : undefined}
+            onRefresh={() => void warehousesQuery.refetch()}
+            isRefreshing={warehousesQuery.isFetching}
+            onSuccess={setSuccessMessage}
+          />
         </div>
       </div>
 

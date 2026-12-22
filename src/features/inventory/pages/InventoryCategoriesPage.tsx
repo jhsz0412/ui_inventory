@@ -7,7 +7,6 @@ import {
   Lock,
   Pencil,
   Plus,
-  RefreshCw,
   Search,
   Tags,
   Trash2,
@@ -33,7 +32,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
+import InventorySpreadsheetActions from "@/features/inventory/components/InventorySpreadsheetActions";
 
 export default function InventoryCategoriesPage() {
   const { hasPermission } = usePermissions();
@@ -153,32 +152,16 @@ export default function InventoryCategoriesPage() {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          {canCreate && (
-            <Button
-              onClick={() => setIsCreateOpen(true)}
-              className="h-10 px-4"
-            >
-              <Plus className="size-4" aria-hidden="true" />
-              Add category
-            </Button>
-          )}
-
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => void categoriesQuery.refetch()}
-            disabled={categoriesQuery.isFetching}
-            className="h-10 px-4"
-          >
-            <RefreshCw
-              className={cn(
-                "size-4",
-                categoriesQuery.isFetching && "animate-spin",
-              )}
-              aria-hidden="true"
-            />
-            {categoriesQuery.isFetching ? "Refreshing..." : "Refresh"}
-          </Button>
+          <InventorySpreadsheetActions
+            resource="categories"
+            filters={{ search }}
+            canExport={hasPermission(INVENTORY_PERMISSIONS.categoriesRead)}
+            canImport={hasPermission(INVENTORY_PERMISSIONS.categoriesRead) && canCreate && canUpdate}
+            onAdd={canCreate ? () => setIsCreateOpen(true) : undefined}
+            onRefresh={() => void categoriesQuery.refetch()}
+            isRefreshing={categoriesQuery.isFetching}
+            onSuccess={setSuccessMessage}
+          />
         </div>
       </div>
 

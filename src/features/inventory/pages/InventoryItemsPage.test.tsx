@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import InventoryItemsPage from "@/features/inventory/pages/InventoryItemsPage";
 
@@ -123,11 +124,19 @@ beforeEach(() => {
   permissionState.permissions = new Set<string>();
 });
 
+function renderPage() {
+  return render(
+    <QueryClientProvider client={new QueryClient()}>
+      <InventoryItemsPage />
+    </QueryClientProvider>,
+  );
+}
+
 describe("InventoryItemsPage permissions and stock number", () => {
   it("shows the backend-generated stock number", () => {
     permissionState.permissions = new Set(["inventory.items.read"]);
 
-    render(<InventoryItemsPage />);
+    renderPage();
 
     expect(screen.getByText("Stock no. 000123")).toBeTruthy();
     expect(screen.getByText("FLR-001")).toBeTruthy();
@@ -136,11 +145,11 @@ describe("InventoryItemsPage permissions and stock number", () => {
   it("keeps read-only access while hiding create and lifecycle actions", () => {
     permissionState.permissions = new Set(["inventory.items.read"]);
 
-    render(<InventoryItemsPage />);
+    renderPage();
 
-    expect(
-      screen.queryByRole("button", { name: /add item/i }),
-    ).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Actions" }));
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent))
+      .toEqual(["Export", "Refresh"]);
     expect(
       screen.queryByRole("button", { name: /edit flour/i }),
     ).toBeNull();
@@ -160,11 +169,11 @@ describe("InventoryItemsPage permissions and stock number", () => {
       "inventory.items.delete",
     ]);
 
-    render(<InventoryItemsPage />);
+    renderPage();
 
-    expect(
-      screen.getByRole("button", { name: /add item/i }),
-    ).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Actions" }));
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent))
+      .toEqual(["Add", "Import", "Export", "Refresh"]);
     expect(
       screen.getByRole("button", { name: /edit flour/i }),
     ).toBeTruthy();
@@ -174,7 +183,7 @@ describe("InventoryItemsPage permissions and stock number", () => {
   });
 
   it("shows a locked state when items read is missing", () => {
-    render(<InventoryItemsPage />);
+    renderPage();
 
     expect(
       screen.getByText(
