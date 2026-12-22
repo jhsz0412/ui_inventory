@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest"
 
 import type { MenuItem } from "@/features/menu/types/menu-item"
-import { buildMenuTree } from "@/features/menu/utils/menu-utils"
+import {
+  buildMenuTree,
+  collapseMenuRows,
+  flattenMenuItems,
+  getMenuParentIds,
+} from "@/features/menu/utils/menu-utils"
 
 function menuItem(overrides: Partial<MenuItem> & Pick<MenuItem, "id">): MenuItem {
   return {
@@ -76,5 +81,48 @@ describe("buildMenuTree", () => {
 
   it("returns an empty array when no menus are visible", () => {
     expect(buildMenuTree([])).toEqual([])
+  })
+})
+
+describe("getMenuParentIds", () => {
+  it("returns only ids that are referenced by a valid child", () => {
+    const parentIds = getMenuParentIds([
+      menuItem({ id: "parent" }),
+      menuItem({ id: "child", parentMenuItemId: "parent" }),
+      menuItem({ id: "orphan", parentMenuItemId: "missing" }),
+      menuItem({ id: "self", parentMenuItemId: "self" }),
+    ])
+
+    expect([...parentIds]).toEqual(["parent"])
+  })
+})
+
+describe("collapseMenuRows", () => {
+  it("hides descendants of collapsed menu items", () => {
+    const items = [
+      menuItem({ id: "settings", sortOrder: 1 }),
+      menuItem({ id: "users", parentMenuItemId: "settings", route: "/users" }),
+      menuItem({ id: "roles", parentMenuItemId: "settings", route: "/roles" }),
+      menuItem({ id: "reports", route: "/reports", sortOrder: 2 }),
+    ]
+    const rows = flattenMenuItems(items)
+    const parentIds = getMenuParentIds(items)
+
+    expect(
+      collapseMenuRows(rows, parentIds, new Set(["settings"])).map(
+        (row) => row.item.id,
+      ),
+    ).toEqual(["settings", "reports"])
+  })
+
+  it("returns all rows when nothing is collapsed", () => {
+    const rows = flattenMenuItems([
+      menuItem({ id: "parent" }),
+      menuItem({ id: "child", parentMenuItemId: "parent" }),
+    ])
+
+    expect(collapseMenuRows(rows, new Set(["parent"]), new Set())).toEqual(
+      rows,
+    )
   })
 })

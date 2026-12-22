@@ -286,12 +286,6 @@ export default function MenuItemForm({
             onChange={(name) => setValue("icon", name)}
             disabled={isBusy}
           />
-          <p
-            id={`${idPrefix}-icon-hint`}
-            className="text-xs text-muted-foreground"
-          >
-            Optional Lucide icon shown in the sidebar navigation.
-          </p>
           <FieldError
             id={`${idPrefix}-icon-error`}
             message={errors.icon?.message}

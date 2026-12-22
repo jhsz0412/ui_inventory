@@ -181,3 +181,56 @@ export function flattenMenuItems(items: MenuItem[]): FlatMenuItem[] {
 
   return flattened;
 }
+
+/** Returns ids of menu items that have at least one valid child. */
+export function getMenuParentIds(items: MenuItem[]): Set<string> {
+  const knownIds = new Set(items.map((item) => item.id));
+  const parentIds = new Set<string>();
+
+  for (const item of items) {
+    if (
+      item.parentMenuItemId &&
+      item.parentMenuItemId !== item.id &&
+      knownIds.has(item.parentMenuItemId)
+    ) {
+      parentIds.add(item.parentMenuItemId);
+    }
+  }
+
+  return parentIds;
+}
+
+/**
+ * Hides descendants of collapsed menu items while preserving hierarchy order.
+ * Rows must already be flattened with `flattenMenuItems`.
+ */
+export function collapseMenuRows(
+  rows: FlatMenuItem[],
+  parentIds: Set<string>,
+  collapsedIds: Set<string>,
+): FlatMenuItem[] {
+  if (collapsedIds.size === 0) {
+    return rows;
+  }
+
+  const visible: FlatMenuItem[] = [];
+  let hideDeeperThan: number | null = null;
+
+  for (const row of rows) {
+    if (hideDeeperThan !== null) {
+      if (row.depth > hideDeeperThan) {
+        continue;
+      }
+
+      hideDeeperThan = null;
+    }
+
+    visible.push(row);
+
+    if (parentIds.has(row.item.id) && collapsedIds.has(row.item.id)) {
+      hideDeeperThan = row.depth;
+    }
+  }
+
+  return visible;
+}

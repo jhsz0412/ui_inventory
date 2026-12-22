@@ -1,29 +1,31 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import {
   CheckCircle2,
-  CornerDownRight,
-  Eye,
-  Info,
   LoaderCircle,
   Menu as MenuIcon,
-  Pencil,
   Plus,
-  Power,
-  RotateCcw,
   Search,
-  Settings2,
 } from "lucide-react";
 
 import DeactivateMenuItemDialog from "@/features/menu/components/DeactivateMenuItemDialog";
+import MenuHierarchyCell from "@/features/menu/components/MenuHierarchyCell";
 import MenuItemDetailsDialog from "@/features/menu/components/MenuItemDetailsDialog";
 import MenuItemForm from "@/features/menu/components/MenuItemForm";
+import MenuItemRowActionsMenu from "@/features/menu/components/MenuItemRowActionsMenu";
 import MenuStatusBadge from "@/features/menu/components/MenuStatusBadge";
+import MenuWorkspaceNav from "@/features/menu/components/MenuWorkspaceNav";
 import ReactivateMenuItemDialog from "@/features/menu/components/ReactivateMenuItemDialog";
-import { menuItemsQueryKey, useMenuCatalog } from "@/features/menu/hooks/use-menu-items";
+import {
+  menuItemsQueryKey,
+  useMenuCatalog,
+} from "@/features/menu/hooks/use-menu-items";
 import { MENU_PERMISSIONS } from "@/features/menu/permissions";
 import type { MenuItem } from "@/features/menu/types/menu-item";
-import { flattenMenuItems } from "@/features/menu/utils/menu-utils";
+import {
+  collapseMenuRows,
+  flattenMenuItems,
+  getMenuParentIds,
+} from "@/features/menu/utils/menu-utils";
 import { usePermissions } from "@/features/auth/hooks/use-permissions";
 import { ApiError } from "@/services/api-error";
 import { Button } from "@/components/ui/button";
@@ -35,21 +37,17 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import SpreadsheetActions from "@/components/SpreadsheetActions";
 import {
   downloadMenuTemplate,
   exportMenuWorkbook,
   importMenuWorkbook,
 } from "@/features/menu/api/menu-spreadsheet-api";
+import { cn } from "@/lib/utils";
 
 type StatusFilter = "all" | "active" | "inactive";
 
-const selectClassName =
-  "h-10 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-input/30";
-
 export default function MenuItemsPage() {
-  const navigate = useNavigate();
   const { hasPermission } = usePermissions();
 
   const canRead = hasPermission(MENU_PERMISSIONS.read);
@@ -59,6 +57,7 @@ export default function MenuItemsPage() {
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [collapsedIds, setCollapsedIds] = useState<Set<string>>(new Set());
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editItem, setEditItem] = useState<MenuItem | null>(null);
@@ -70,9 +69,24 @@ export default function MenuItemsPage() {
   const menuQuery = useMenuCatalog();
   const items = useMemo(() => menuQuery.data ?? [], [menuQuery.data]);
   const flattenedItems = useMemo(() => flattenMenuItems(items), [items]);
+  const parentIds = useMemo(() => getMenuParentIds(items), [items]);
 
   const activeCount = items.filter((item) => item.isActive).length;
   const inactiveCount = items.length - activeCount;
+  const hasHierarchy = parentIds.size > 0;
+  const allParentsCollapsed =
+    hasHierarchy &&
+    [...parentIds].every((parentId) => collapsedIds.has(parentId));
+
+  const statusTabs: Array<{
+    value: StatusFilter;
+    label: string;
+    count: number;
+  }> = [
+    { value: "all", label: "All", count: items.length },
+    { value: "active", label: "Active", count: activeCount },
+    { value: "inactive", label: "Inactive", count: inactiveCount },
+  ];
 
   const filteredItems = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -97,6 +111,11 @@ export default function MenuItemsPage() {
     });
   }, [flattenedItems, items, search, statusFilter]);
 
+  const visibleItems = useMemo(
+    () => collapseMenuRows(filteredItems, parentIds, collapsedIds),
+    [collapsedIds, filteredItems, parentIds],
+  );
+
   const hasFilters = search.trim() !== "" || statusFilter !== "all";
 
   useEffect(() => {
@@ -109,9 +128,39 @@ export default function MenuItemsPage() {
     return () => window.clearTimeout(timeoutId);
   }, [successMessage]);
 
+  function handleSearchChange(value: string) {
+    setSearch(value);
+
+    if (value.trim()) {
+      setCollapsedIds(new Set());
+    }
+  }
+
   function clearFilters() {
     setSearch("");
     setStatusFilter("all");
+  }
+
+  function toggleCollapse(itemId: string) {
+    setCollapsedIds((current) => {
+      const next = new Set(current);
+
+      if (next.has(itemId)) {
+        next.delete(itemId);
+      } else {
+        next.add(itemId);
+      }
+
+      return next;
+    });
+  }
+
+  function expandAll() {
+    setCollapsedIds(new Set());
+  }
+
+  function collapseAll() {
+    setCollapsedIds(new Set(parentIds));
   }
 
   function openCreateDialog() {
@@ -172,36 +221,44 @@ export default function MenuItemsPage() {
     : "";
 
   return (
-    <section className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <section className="space-y-5">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <p className="text-sm font-medium text-primary">SETTINGS</p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight">Menu Items</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Manage application navigation menus and group visibility.
+            Maintain navigation labels, routes, hierarchy, and active status.
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => navigate("/settings/menu-groups")}
-            className="h-10 px-4"
-          >
-            <Settings2 className="size-4" aria-hidden="true" />
-            Manage group access
-          </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {canCreate && (
+            <Button
+              type="button"
+              onClick={openCreateDialog}
+              className="h-10 gap-2 px-4"
+            >
+              <Plus className="size-4" aria-hidden="true" />
+              Add menu item
+            </Button>
+          )}
 
           <SpreadsheetActions
             resourceLabel="menu items"
             queryKey={menuItemsQueryKey}
-            exportFile={canRead ? () => exportMenuWorkbook(search, statusFilter) : undefined}
-            importFile={canRead && canCreate && canUpdate ? importMenuWorkbook : undefined}
+            exportFile={
+              canRead
+                ? () => exportMenuWorkbook(search, statusFilter)
+                : undefined
+            }
+            importFile={
+              canRead && canCreate && canUpdate
+                ? importMenuWorkbook
+                : undefined
+            }
             downloadTemplate={downloadMenuTemplate}
             instructions="Match items by Menu Name and use Parent Menu Name for the hierarchy. New items require the code of an active access group."
             fileHint="Leave Parent Menu Name blank for a root menu. Initial Group Code only applies to new items."
-            onAdd={canCreate ? openCreateDialog : undefined}
             onRefresh={() => void menuQuery.refetch()}
             isRefreshing={menuQuery.isFetching}
             onSuccess={setSuccessMessage}
@@ -209,28 +266,7 @@ export default function MenuItemsPage() {
         </div>
       </div>
 
-      <div className="flex gap-3 rounded-lg border border-border bg-muted/30 p-3 text-sm">
-        <Info
-          className="mt-0.5 size-4 shrink-0 text-muted-foreground"
-          aria-hidden="true"
-        />
-        <div>
-          <p className="font-medium">Complete menu catalog</p>
-          <p className="mt-1 text-muted-foreground">
-            This catalog includes active and inactive menu items. Deactivating
-            an item does not remove its group assignments; reactivating it
-            restores visibility through those existing assignments. Use{" "}
-            <button
-              type="button"
-              onClick={() => navigate("/settings/menu-groups")}
-              className="font-medium text-primary underline-offset-4 hover:underline"
-            >
-              Menu Items by Group
-            </button>{" "}
-            to manage assignments.
-          </p>
-        </div>
-      </div>
+      <MenuWorkspaceNav />
 
       {successMessage && (
         <div
@@ -255,24 +291,10 @@ export default function MenuItemsPage() {
       )}
 
       <div className="rounded-xl border border-border bg-card">
-        <div className="border-b border-border p-4">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-            <div>
-              <h2 className="font-semibold">Menu item directory</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {menuQuery.isPending
-                  ? "Loading menu items..."
-                  : `${filteredItems.length} of ${items.length} menu items`}
-              </p>
-              {menuQuery.isSuccess && (
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {activeCount} active · {inactiveCount} inactive
-                </p>
-              )}
-            </div>
-
-            <div className="flex w-full flex-col gap-2 sm:flex-row lg:w-auto">
-              <div className="relative flex-1 sm:min-w-64">
+        <div className="space-y-4 border-b border-border p-4">
+          <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <div className="relative sm:w-80">
                 <label htmlFor="menu-item-search" className="sr-only">
                   Search menu items
                 </label>
@@ -284,30 +306,92 @@ export default function MenuItemsPage() {
                   id="menu-item-search"
                   type="search"
                   value={search}
-                  onChange={(event) => setSearch(event.target.value)}
+                  onChange={(event) =>
+                    handleSearchChange(event.target.value)
+                  }
                   placeholder="Search label, name, route, parent..."
                   className="h-10 pl-9"
                 />
               </div>
 
-              <div className="sm:w-40">
-                <Label htmlFor="menu-item-status" className="sr-only">
-                  Filter by status
-                </Label>
-                <select
-                  id="menu-item-status"
-                  value={statusFilter}
-                  onChange={(event) =>
-                    setStatusFilter(event.target.value as StatusFilter)
-                  }
-                  className={selectClassName}
+              {hasFilters && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={clearFilters}
+                  className="h-9 self-start px-3 text-muted-foreground"
                 >
-                  <option value="all">All statuses</option>
-                  <option value="active">Active</option>
-                  <option value="inactive">Inactive</option>
-                </select>
-              </div>
+                  Clear filters
+                </Button>
+              )}
             </div>
+
+            {hasHierarchy && (
+              <div className="flex items-center gap-1">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={expandAll}
+                  disabled={collapsedIds.size === 0}
+                >
+                  Expand all
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={collapseAll}
+                  disabled={allParentsCollapsed}
+                >
+                  Collapse all
+                </Button>
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div
+              className="flex flex-wrap items-center gap-1.5"
+              aria-label="Filter by menu status"
+            >
+              {statusTabs.map((tab) => {
+                const isSelected = statusFilter === tab.value;
+
+                return (
+                  <button
+                    key={tab.value}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => setStatusFilter(tab.value)}
+                    className={cn(
+                      "inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium transition-colors",
+                      isSelected
+                        ? "border-primary/30 bg-primary/10 text-primary"
+                        : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
+                    )}
+                  >
+                    {tab.label}
+                    <span
+                      className={cn(
+                        "rounded-full px-1.5 py-0.5 text-[11px]",
+                        isSelected
+                          ? "bg-primary/15 text-primary"
+                          : "bg-muted text-muted-foreground",
+                      )}
+                    >
+                      {menuQuery.isSuccess ? tab.count : "—"}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <p className="text-sm text-muted-foreground">
+              {menuQuery.isPending
+                ? "Loading menu items..."
+                : `${filteredItems.length} of ${items.length} menu items`}
+            </p>
           </div>
         </div>
 
@@ -364,80 +448,55 @@ export default function MenuItemsPage() {
             ) : null}
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
-                <tr>
-                  <th
-                    scope="col"
-                    className="whitespace-nowrap px-4 py-3 font-medium"
-                  >
-                    Menu item
-                  </th>
-                  <th
-                    scope="col"
-                    className="whitespace-nowrap px-4 py-3 font-medium"
-                  >
-                    Route
-                  </th>
-                  <th
-                    scope="col"
-                    className="whitespace-nowrap px-4 py-3 font-medium"
-                  >
-                    Parent
-                  </th>
-                  <th
-                    scope="col"
-                    className="whitespace-nowrap px-4 py-3 font-medium"
-                  >
-                    Sort order
-                  </th>
-                  <th
-                    scope="col"
-                    className="whitespace-nowrap px-4 py-3 font-medium"
-                  >
-                    Status
-                  </th>
-                  <th
-                    scope="col"
-                    className="whitespace-nowrap px-4 py-3 text-right font-medium"
-                  >
-                    Actions
-                  </th>
-                </tr>
-              </thead>
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
+                  <tr>
+                    <th
+                      scope="col"
+                      className="whitespace-nowrap px-4 py-3 font-medium"
+                    >
+                      Menu item
+                    </th>
+                    <th
+                      scope="col"
+                      className="whitespace-nowrap px-4 py-3 font-medium"
+                    >
+                      Route
+                    </th>
+                    <th
+                      scope="col"
+                      className="whitespace-nowrap px-4 py-3 font-medium"
+                    >
+                      Sort order
+                    </th>
+                    <th
+                      scope="col"
+                      className="whitespace-nowrap px-4 py-3 font-medium"
+                    >
+                      Status
+                    </th>
+                    <th
+                      scope="col"
+                      className="whitespace-nowrap px-4 py-3 text-right font-medium"
+                    >
+                      Actions
+                    </th>
+                  </tr>
+                </thead>
 
-              <tbody className="divide-y divide-border">
-                {filteredItems.map(({ item, depth }) => {
-                  const parentLabel = item.parentMenuItemId
-                    ? (items.find(
-                        (candidate) => candidate.id === item.parentMenuItemId,
-                      )?.label ?? "Unknown parent")
-                    : "Top-level";
-
-                  return (
+                <tbody className="divide-y divide-border">
+                  {visibleItems.map(({ item, depth }) => (
                     <tr key={item.id} className="hover:bg-muted/30">
                       <td className="px-4 py-3">
-                        <div
-                          className="flex items-center gap-2"
-                          style={{ paddingLeft: `${depth * 1.25}rem` }}
-                        >
-                          {depth > 0 && (
-                            <CornerDownRight
-                              className="size-4 shrink-0 text-muted-foreground"
-                              aria-hidden="true"
-                            />
-                          )}
-                          <div className="min-w-0">
-                            <p className="truncate font-medium">
-                              {item.label}
-                            </p>
-                            <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                              {item.name}
-                              {item.icon ? ` · ${item.icon}` : ""}
-                            </p>
-                          </div>
-                        </div>
+                        <MenuHierarchyCell
+                          item={item}
+                          depth={depth}
+                          hasChildren={parentIds.has(item.id)}
+                          isCollapsed={collapsedIds.has(item.id)}
+                          onToggleCollapse={() => toggleCollapse(item.id)}
+                        />
                       </td>
 
                       <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
@@ -451,10 +510,6 @@ export default function MenuItemsPage() {
                       </td>
 
                       <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
-                        {parentLabel}
-                      </td>
-
-                      <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
                         {item.sortOrder}
                       </td>
 
@@ -463,71 +518,30 @@ export default function MenuItemsPage() {
                       </td>
 
                       <td className="whitespace-nowrap px-4 py-3">
-                        <div className="flex items-center justify-end gap-1">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => setDetailsItemId(item.id)}
-                            aria-label={`View details for ${item.label}`}
-                            title="View details"
-                            className="text-muted-foreground"
-                          >
-                            <Eye className="size-4" aria-hidden="true" />
-                          </Button>
-
-                          {canUpdate && (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => openEditDialog(item)}
-                              aria-label={`Edit ${item.label}`}
-                              title="Edit menu item"
-                              className="text-muted-foreground"
-                            >
-                              <Pencil className="size-4" aria-hidden="true" />
-                            </Button>
-                          )}
-
-                          {canDelete && item.isActive && (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => openDeactivateDialog(item)}
-                              aria-label={`Deactivate ${item.label}`}
-                              title="Deactivate menu item"
-                              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                            >
-                              <Power className="size-4" aria-hidden="true" />
-                            </Button>
-                          )}
-
-                          {canUpdate && !item.isActive && (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => openReactivateDialog(item)}
-                              aria-label={`Reactivate ${item.label}`}
-                              title="Reactivate menu item"
-                              className="text-emerald-700 hover:bg-emerald-500/10 hover:text-emerald-700 dark:text-emerald-400 dark:hover:text-emerald-400"
-                            >
-                              <RotateCcw
-                                className="size-4"
-                                aria-hidden="true"
-                              />
-                            </Button>
-                          )}
+                        <div className="flex justify-end">
+                          <MenuItemRowActionsMenu
+                            itemLabel={item.label}
+                            isActive={item.isActive}
+                            canUpdate={canUpdate}
+                            canDelete={canDelete}
+                            onViewDetails={() => setDetailsItemId(item.id)}
+                            onEdit={() => openEditDialog(item)}
+                            onDeactivate={() => openDeactivateDialog(item)}
+                            onReactivate={() => openReactivateDialog(item)}
+                          />
                         </div>
                       </td>
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="border-t border-border bg-muted/20 px-4 py-3 text-xs text-muted-foreground">
+              Inactive menu items keep their group assignments. Reactivating an
+              item restores visibility through those existing assignments.
+            </div>
+          </>
         )}
       </div>
 
@@ -589,17 +603,9 @@ export default function MenuItemsPage() {
           menuItems={items}
           onClose={() => setDetailsItemId(null)}
           canEdit={canUpdate}
-          onEdit={(menuItemId) => {
-            const item = items.find(
-              (candidate) => candidate.id === menuItemId,
-            );
-
-            if (item) {
-              openEditDialog(item);
-            } else {
-              setDetailsItemId(null);
-            }
-          }}
+          onEdit={openEditDialog}
+          onDeactivate={canDelete ? openDeactivateDialog : undefined}
+          onReactivate={canUpdate ? openReactivateDialog : undefined}
         />
       )}
 
