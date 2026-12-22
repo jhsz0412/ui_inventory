@@ -6,6 +6,7 @@ import {
   getInventoryLocationStockBalances,
   getInventoryLocationStockSummary,
   getInventoryLocationStockTransactions,
+  getInventoryStockByBarcode,
   getInventoryStockCard,
   getStorageLocations,
   issueInventoryStock,
@@ -104,6 +105,16 @@ describe("inventory stock API contract", () => {
         reorderLevel: 10,
         remarks: "Initial count",
       },
+    });
+  });
+
+  it("looks up stock by a trimmed six-digit barcode", async () => {
+    await getInventoryStockByBarcode(" 000001 ");
+
+    expect(lastRequest()).toEqual({
+      url: `${API_BASE_URL}/api/inventory/stock/by-barcode/000001`,
+      method: "GET",
+      body: undefined,
     });
   });
 
