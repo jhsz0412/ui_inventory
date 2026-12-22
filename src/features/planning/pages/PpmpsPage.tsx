@@ -1,10 +1,10 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
+  CheckCircle2,
   ClipboardList,
   Eye,
   LoaderCircle,
   Plus,
-  RefreshCw,
   TrendingUp,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
@@ -28,7 +28,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { cn } from "@/lib/utils";
+import { exportPpmps } from "@/features/planning/api/planning-spreadsheet-api";
+import PlanningSpreadsheetActions from "@/features/planning/components/PlanningSpreadsheetActions";
 
 type StatusFilter = PpmpStatus | "all";
 
@@ -57,6 +58,8 @@ export default function PpmpsPage() {
   const navigate = useNavigate();
   const { hasPermission } = usePermissions();
   const canCreate = hasPermission(PLANNING_PERMISSIONS.ppmpCreate);
+  const canRead = hasPermission(PLANNING_PERMISSIONS.ppmpRead);
+  const canUpdate = hasPermission(PLANNING_PERMISSIONS.ppmpUpdate);
   const canViewUtilization = hasPermission(
     PLANNING_PERMISSIONS.utilizationRead,
   );
@@ -65,6 +68,14 @@ export default function PpmpsPage() {
   const [departmentId, setDepartmentId] = useState("");
   const [status, setStatus] = useState<StatusFilter>("all");
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [successMessage, setSuccessMessage] = useState("");
+
+  useEffect(() => {
+    if (!successMessage) return;
+
+    const timeout = window.setTimeout(() => setSuccessMessage(""), 4000);
+    return () => window.clearTimeout(timeout);
+  }, [successMessage]);
 
   const fiscalYearsQuery = useFiscalYears();
   const departmentsQuery = useDepartments();
@@ -130,34 +141,27 @@ export default function PpmpsPage() {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          {canCreate && (
-            <Button
-              onClick={() => setIsCreateOpen(true)}
-              className="h-10 px-4"
-            >
-              <Plus className="size-4" aria-hidden="true" />
-              Create PPMP
-            </Button>
-          )}
-
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => void ppmpsQuery.refetch()}
-            disabled={ppmpsQuery.isFetching}
-            className="h-10 px-4"
-          >
-            <RefreshCw
-              className={cn(
-                "size-4",
-                ppmpsQuery.isFetching && "animate-spin",
-              )}
-              aria-hidden="true"
-            />
-            {ppmpsQuery.isFetching ? "Refreshing..." : "Refresh"}
-          </Button>
+          <PlanningSpreadsheetActions
+            resource="ppmps"
+            exportFile={canRead ? () => exportPpmps(filter) : undefined}
+            canImport={canRead && canCreate && canUpdate}
+            onAdd={canCreate ? () => setIsCreateOpen(true) : undefined}
+            onRefresh={() => void ppmpsQuery.refetch()}
+            isRefreshing={ppmpsQuery.isFetching}
+            onSuccess={setSuccessMessage}
+          />
         </div>
       </div>
+
+      {successMessage && (
+        <div
+          role="status"
+          className="flex items-start gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-400"
+        >
+          <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <span>{successMessage}</span>
+        </div>
+      )}
 
       <div className="rounded-xl border border-border bg-card">
         <div className="border-b border-border p-4">

@@ -41,8 +41,14 @@ function getRowErrors(details: unknown) {
     return [];
   }
 
-  return details.errors.filter((error): error is { rowNumber: number; column: string; message: string } =>
+  return details.errors.filter((error): error is {
+    sheet?: string;
+    rowNumber: number;
+    column: string;
+    message: string;
+  } =>
     error != null &&
+    (error.sheet === undefined || typeof error.sheet === "string") &&
     typeof error.rowNumber === "number" &&
     typeof error.column === "string" &&
     typeof error.message === "string",
@@ -141,6 +147,7 @@ function SpreadsheetImportDialog({
   const rowErrors = importError instanceof ApiError
     ? getRowErrors(importError.details)
     : [];
+  const showSheet = rowErrors.some((error) => error.sheet);
   const feedback = fileError ||
     (importError && errorMessage(importError, `Unable to import ${resourceLabel}.`)) ||
     (templateMutation.error &&
@@ -207,14 +214,16 @@ function SpreadsheetImportDialog({
               <table className="w-full text-left text-sm">
                 <thead className="bg-destructive/10">
                   <tr>
+                    {showSheet && <th scope="col" className="p-2">Sheet</th>}
                     <th scope="col" className="p-2">Row</th>
                     <th scope="col" className="p-2">Column</th>
                     <th scope="col" className="p-2">Error</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {rowErrors.map(({ rowNumber, column, message }) => (
-                    <tr key={`${rowNumber}-${column}`}>
+                  {rowErrors.map(({ sheet, rowNumber, column, message }) => (
+                    <tr key={`${sheet ?? ""}-${rowNumber}-${column}`}>
+                      {showSheet && <td className="p-2">{sheet}</td>}
                       <td className="p-2">{rowNumber}</td>
                       <td className="p-2">{column}</td>
                       <td className="p-2">{message}</td>

@@ -7,8 +7,6 @@ import {
   LoaderCircle,
   Lock,
   Pencil,
-  Plus,
-  RefreshCw,
   Search,
   Trash2,
   Unlock,
@@ -39,7 +37,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
+import { exportFiscalYears } from "@/features/planning/api/planning-spreadsheet-api";
+import PlanningSpreadsheetActions from "@/features/planning/components/PlanningSpreadsheetActions";
 
 type StatusFilter = "all" | "open" | "closed";
 
@@ -55,6 +54,7 @@ const actionSuccessMessages: Record<FiscalYearAction, string> = {
 export default function FiscalYearsPage() {
   const { hasPermission } = usePermissions();
   const canCreate = hasPermission(PLANNING_PERMISSIONS.fiscalYearsCreate);
+  const canRead = hasPermission(PLANNING_PERMISSIONS.fiscalYearsRead);
   const canUpdate = hasPermission(PLANNING_PERMISSIONS.fiscalYearsUpdate);
   const canDelete = hasPermission(PLANNING_PERMISSIONS.fiscalYearsDelete);
 
@@ -156,32 +156,15 @@ export default function FiscalYearsPage() {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          {canCreate && (
-            <Button
-              onClick={() => setIsCreateOpen(true)}
-              className="h-10 px-4"
-            >
-              <Plus className="size-4" aria-hidden="true" />
-              Add fiscal year
-            </Button>
-          )}
-
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => void fiscalYearsQuery.refetch()}
-            disabled={fiscalYearsQuery.isFetching}
-            className="h-10 px-4"
-          >
-            <RefreshCw
-              className={cn(
-                "size-4",
-                fiscalYearsQuery.isFetching && "animate-spin",
-              )}
-              aria-hidden="true"
-            />
-            {fiscalYearsQuery.isFetching ? "Refreshing..." : "Refresh"}
-          </Button>
+          <PlanningSpreadsheetActions
+            resource="fiscal-years"
+            exportFile={canRead ? () => exportFiscalYears(search, statusFilter) : undefined}
+            canImport={canRead && canCreate && canUpdate}
+            onAdd={canCreate ? () => setIsCreateOpen(true) : undefined}
+            onRefresh={() => void fiscalYearsQuery.refetch()}
+            isRefreshing={fiscalYearsQuery.isFetching}
+            onSuccess={setSuccessMessage}
+          />
         </div>
       </div>
 
