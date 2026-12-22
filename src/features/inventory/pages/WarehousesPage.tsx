@@ -1,20 +1,19 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   CheckCircle2,
-  CircleOff,
-  Eye,
   LoaderCircle,
   Lock,
   Pencil,
   Plus,
   Power,
-  Search,
   Trash2,
   Warehouse,
 } from "lucide-react";
 
 import DeleteWarehouseDialog from "@/features/inventory/components/DeleteWarehouseDialog";
 import InventorySpreadsheetActions from "@/features/inventory/components/InventorySpreadsheetActions";
+import InventoryCatalogRowActions from "@/features/inventory/components/InventoryCatalogRowActions";
+import InventoryCatalogToolbar, { type InventoryCatalogStatus } from "@/features/inventory/components/InventoryCatalogToolbar";
 import EditWarehouseDialog from "@/features/inventory/components/EditWarehouseDialog";
 import WarehouseDetailsDialog from "@/features/inventory/components/WarehouseDetailsDialog";
 import WarehouseForm from "@/features/inventory/components/WarehouseForm";
@@ -24,7 +23,6 @@ import { INVENTORY_PERMISSIONS } from "@/features/inventory/permissions";
 import type { Warehouse as WarehouseModel } from "@/features/inventory/types/warehouse";
 import { getInventoryErrorMessage } from "@/features/inventory/utils/errors";
 import { usePermissions } from "@/features/auth/hooks/use-permissions";
-import StatCard from "@/features/organization/shared/components/StatCard";
 import StatusBadge from "@/features/organization/shared/components/StatusBadge";
 import { formatDateTime } from "@/features/organization/shared/utils/date";
 import { Button } from "@/components/ui/button";
@@ -35,13 +33,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
-
-type StatusFilter = "all" | "active" | "inactive";
-
-const filterSelectClassName =
-  "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto";
 
 export default function WarehousesPage() {
   const { hasPermission } = usePermissions();
@@ -51,7 +42,7 @@ export default function WarehousesPage() {
   const canDelete = hasPermission(INVENTORY_PERMISSIONS.warehousesDelete);
 
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [statusFilter, setStatusFilter] = useState<InventoryCatalogStatus>("all");
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editWarehouseId, setEditWarehouseId] = useState<string | null>(null);
   const [detailsWarehouseId, setDetailsWarehouseId] = useState<string | null>(
@@ -95,7 +86,6 @@ export default function WarehousesPage() {
     () => warehouses.filter((warehouse) => warehouse.isActive).length,
     [warehouses],
   );
-  const inactiveCount = warehouses.length - activeCount;
   const hasFilters = search.trim() !== "" || statusFilter !== "all";
 
   useEffect(() => {
@@ -146,7 +136,7 @@ export default function WarehousesPage() {
 
   if (!canRead) {
     return (
-      <section className="space-y-6">
+      <section className="space-y-5">
         <div>
           <p className="text-sm font-medium text-primary">INVENTORY</p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight">
@@ -174,7 +164,7 @@ export default function WarehousesPage() {
   }
 
   return (
-    <section className="space-y-6">
+    <section className="space-y-5">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-sm font-medium text-primary">INVENTORY</p>
@@ -186,38 +176,23 @@ export default function WarehousesPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {canCreate && (
+            <Button type="button" onClick={() => setIsCreateOpen(true)} className="h-10 gap-2 px-4">
+              <Plus className="size-4" aria-hidden="true" />
+              Add warehouse
+            </Button>
+          )}
           <InventorySpreadsheetActions
             resource="warehouses"
             filters={{ search, status: statusFilter }}
             canExport={hasPermission(INVENTORY_PERMISSIONS.warehousesRead)}
             canImport={hasPermission(INVENTORY_PERMISSIONS.warehousesRead) && canCreate && canUpdate}
-            onAdd={canCreate ? () => setIsCreateOpen(true) : undefined}
             onRefresh={() => void warehousesQuery.refetch()}
             isRefreshing={warehousesQuery.isFetching}
             onSuccess={setSuccessMessage}
           />
         </div>
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-3">
-        <StatCard
-          label="Total warehouses"
-          value={warehousesQuery.isSuccess ? warehouses.length : "—"}
-          icon={Warehouse}
-        />
-        <StatCard
-          label="Active"
-          value={warehousesQuery.isSuccess ? activeCount : "—"}
-          icon={CheckCircle2}
-          valueClassName="text-emerald-700 dark:text-emerald-400"
-        />
-        <StatCard
-          label="Inactive"
-          value={warehousesQuery.isSuccess ? inactiveCount : "—"}
-          icon={CircleOff}
-          valueClassName="text-muted-foreground"
-        />
       </div>
 
       {successMessage && (
@@ -234,56 +209,20 @@ export default function WarehousesPage() {
       )}
 
       <div className="rounded-xl border border-border bg-card">
-        <div className="border-b border-border p-4">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <h2 className="font-semibold">Warehouse directory</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {warehousesQuery.isPending
-                  ? "Loading warehouses..."
-                  : `${filteredWarehouses.length} of ${warehouses.length} warehouses`}
-              </p>
-            </div>
-
-            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-              <div className="relative">
-                <label htmlFor="warehouse-search" className="sr-only">
-                  Search warehouses by code, name, or description
-                </label>
-                <Search
-                  className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-                  aria-hidden="true"
-                />
-                <Input
-                  id="warehouse-search"
-                  type="search"
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Search code, name, description..."
-                  className="h-10 pl-9 sm:w-72"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="warehouse-status-filter" className="sr-only">
-                  Filter warehouses by status
-                </label>
-                <select
-                  id="warehouse-status-filter"
-                  value={statusFilter}
-                  onChange={(event) =>
-                    setStatusFilter(event.target.value as StatusFilter)
-                  }
-                  className={filterSelectClassName}
-                >
-                  <option value="all">All statuses</option>
-                  <option value="active">Active</option>
-                  <option value="inactive">Inactive</option>
-                </select>
-              </div>
-            </div>
-          </div>
-        </div>
+        <InventoryCatalogToolbar
+          label="warehouses"
+          placeholder="Search code, name, or description..."
+          search={search}
+          onSearchChange={setSearch}
+          status={statusFilter}
+          onStatusChange={setStatusFilter}
+          total={warehouses.length}
+          active={activeCount}
+          filtered={filteredWarehouses.length}
+          isPending={warehousesQuery.isPending}
+          hasFilters={hasFilters}
+          onClear={clearFilters}
+        />
 
         {warehousesQuery.isPending ? (
           <div
@@ -350,13 +289,7 @@ export default function WarehousesPage() {
                     scope="col"
                     className="whitespace-nowrap px-4 py-3 font-medium"
                   >
-                    Warehouse code
-                  </th>
-                  <th
-                    scope="col"
-                    className="whitespace-nowrap px-4 py-3 font-medium"
-                  >
-                    Warehouse name
+                    Warehouse
                   </th>
                   <th
                     scope="col"
@@ -388,10 +321,17 @@ export default function WarehousesPage() {
               <tbody className="divide-y divide-border">
                 {filteredWarehouses.map((warehouse) => (
                   <tr key={warehouse.id} className="hover:bg-muted/30">
-                    <td className="whitespace-nowrap px-4 py-3 font-medium">
-                      {warehouse.code}
-                    </td>
-                    <td className="px-4 py-3">{warehouse.name}</td>
+                    <th scope="row" className="px-4 py-3 text-left font-normal">
+                      <div className="flex min-w-48 items-center gap-3">
+                        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                          <Warehouse className="size-4" aria-hidden="true" />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="font-medium">{warehouse.name}</p>
+                          <p className="mt-0.5 font-mono text-xs text-muted-foreground">{warehouse.code}</p>
+                        </div>
+                      </div>
+                    </th>
                     <td
                       className="max-w-md truncate px-4 py-3 text-muted-foreground"
                       title={warehouse.description ?? ""}
@@ -405,72 +345,16 @@ export default function WarehousesPage() {
                       {formatDateTime(warehouse.createdAtUtc)}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3">
-                      <div className="flex items-center justify-end gap-1">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => setDetailsWarehouseId(warehouse.id)}
-                          aria-label={`View details for ${warehouse.name}`}
-                          title="View details"
-                          className="text-muted-foreground"
-                        >
-                          <Eye className="size-4" aria-hidden="true" />
-                        </Button>
-
-                        {canUpdate && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => setEditWarehouseId(warehouse.id)}
-                            aria-label={`Edit ${warehouse.name}`}
-                            title="Edit warehouse"
-                            className="text-muted-foreground"
-                          >
-                            <Pencil className="size-4" aria-hidden="true" />
-                          </Button>
-                        )}
-
-                        {canUpdate && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => setStatusWarehouse(warehouse)}
-                            aria-label={
-                              warehouse.isActive
-                                ? `Deactivate ${warehouse.name}`
-                                : `Activate ${warehouse.name}`
-                            }
-                            title={
-                              warehouse.isActive
-                                ? "Deactivate warehouse"
-                                : "Activate warehouse"
-                            }
-                            className={cn(
-                              warehouse.isActive
-                                ? "text-amber-700 hover:bg-amber-500/10 hover:text-amber-700 dark:text-amber-400"
-                                : "text-emerald-700 hover:bg-emerald-500/10 hover:text-emerald-700 dark:text-emerald-400",
-                            )}
-                          >
-                            <Power className="size-4" aria-hidden="true" />
-                          </Button>
-                        )}
-
-                        {canDelete && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => setWarehouseToDelete(warehouse)}
-                            aria-label={`Delete ${warehouse.name}`}
-                            title="Delete warehouse"
-                            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                          >
-                            <Trash2 className="size-4" aria-hidden="true" />
-                          </Button>
-                        )}
+                      <div className="flex justify-end">
+                        <InventoryCatalogRowActions
+                          name={warehouse.name}
+                          onView={() => setDetailsWarehouseId(warehouse.id)}
+                          actions={[
+                            canUpdate && { label: "Edit warehouse", icon: Pencil, onSelect: () => setEditWarehouseId(warehouse.id) },
+                            canUpdate && { label: warehouse.isActive ? "Deactivate warehouse" : "Activate warehouse", icon: Power, destructive: warehouse.isActive, onSelect: () => setStatusWarehouse(warehouse) },
+                            canDelete && { label: "Delete warehouse", icon: Trash2, destructive: true, onSelect: () => setWarehouseToDelete(warehouse) },
+                          ]}
+                        />
                       </div>
                     </td>
                   </tr>
@@ -481,7 +365,7 @@ export default function WarehousesPage() {
         )}
       </div>
 
-      {isCreateOpen && (
+      {canCreate && isCreateOpen && (
         <Dialog
           open
           onOpenChange={(open) => {
