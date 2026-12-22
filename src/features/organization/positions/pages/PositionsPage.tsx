@@ -2,25 +2,21 @@ import { useEffect, useMemo, useState } from "react";
 import {
   Briefcase,
   CheckCircle2,
-  CircleOff,
-  Eye,
   LoaderCircle,
-  Pencil,
   Plus,
-  Power,
   Search,
 } from "lucide-react";
 
 import EditPositionDialog from "@/features/organization/positions/components/EditPositionDialog";
 import PositionDetailsDialog from "@/features/organization/positions/components/PositionDetailsDialog";
 import PositionForm from "@/features/organization/positions/components/PositionForm";
+import PositionRowActionsMenu from "@/features/organization/positions/components/PositionRowActionsMenu";
 import PositionStatusDialog from "@/features/organization/positions/components/PositionStatusDialog";
 import { positionsQueryKey, usePositions } from "@/features/organization/positions/hooks/use-positions";
 import DirectorySpreadsheetActions from "@/features/organization/shared/components/DirectorySpreadsheetActions";
 import type { Position } from "@/features/organization/positions/types/position";
 import { usePermissions } from "@/features/auth/hooks/use-permissions";
 import { ORGANIZATION_PERMISSIONS } from "@/features/organization/shared/permissions";
-import StatCard from "@/features/organization/shared/components/StatCard";
 import StatusBadge from "@/features/organization/shared/components/StatusBadge";
 import { formatDateTime } from "@/features/organization/shared/utils/date";
 import { ApiError } from "@/services/api-error";
@@ -33,11 +29,15 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 
 type StatusFilter = "all" | "active" | "inactive";
 
-const filterSelectClassName =
-  "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto";
+const statusTabs: { value: StatusFilter; label: string }[] = [
+  { value: "all", label: "All" },
+  { value: "active", label: "Active" },
+  { value: "inactive", label: "Inactive" },
+];
 
 export default function PositionsPage() {
   const { hasPermission } = usePermissions();
@@ -88,6 +88,11 @@ export default function PositionsPage() {
     [positions],
   );
   const inactiveCount = positions.length - activeCount;
+  const statusCounts: Record<StatusFilter, number> = {
+    all: positions.length,
+    active: activeCount,
+    inactive: inactiveCount,
+  };
   const hasFilters = search.trim() !== "" || statusFilter !== "all";
 
   useEffect(() => {
@@ -153,8 +158,8 @@ export default function PositionsPage() {
     : "";
 
   return (
-    <section className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <section className="space-y-5">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <p className="text-sm font-medium text-primary">ORGANIZATION</p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight">Positions</h1>
@@ -163,39 +168,29 @@ export default function PositionsPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {canManagePositions && (
+            <Button
+              type="button"
+              onClick={openCreateDialog}
+              className="h-10 gap-2 px-4"
+            >
+              <Plus className="size-4" aria-hidden="true" />
+              Add position
+            </Button>
+          )}
+
           <DirectorySpreadsheetActions
             resource="positions"
             queryKey={positionsQueryKey}
             filters={{ search, status: statusFilter }}
             canExport={hasPermission(ORGANIZATION_PERMISSIONS.positionsRead)}
             canImport={canManagePositions}
-            onAdd={canManagePositions ? openCreateDialog : undefined}
             onRefresh={() => void positionsQuery.refetch()}
             isRefreshing={isRefreshing}
             onSuccess={setSuccessMessage}
           />
         </div>
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-3">
-        <StatCard
-          label="Total positions"
-          value={positionsQuery.isSuccess ? positions.length : "—"}
-          icon={Briefcase}
-        />
-        <StatCard
-          label="Active"
-          value={positionsQuery.isSuccess ? activeCount : "—"}
-          icon={CheckCircle2}
-          valueClassName="text-emerald-700 dark:text-emerald-400"
-        />
-        <StatCard
-          label="Inactive"
-          value={positionsQuery.isSuccess ? inactiveCount : "—"}
-          icon={CircleOff}
-          valueClassName="text-muted-foreground"
-        />
       </div>
 
       {successMessage && (
@@ -212,19 +207,10 @@ export default function PositionsPage() {
       )}
 
       <div className="rounded-xl border border-border bg-card">
-        <div className="border-b border-border p-4">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <h2 className="font-semibold">Position directory</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {positionsQuery.isPending
-                  ? "Loading positions..."
-                  : `${filteredPositions.length} of ${positions.length} positions`}
-              </p>
-            </div>
-
-            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-              <div className="relative">
+        <div className="space-y-4 border-b border-border p-4">
+          <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <div className="relative sm:w-80">
                 <label htmlFor="position-search" className="sr-only">
                   Search positions by code or name
                 </label>
@@ -238,28 +224,63 @@ export default function PositionsPage() {
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
                   placeholder="Search code or name..."
-                  className="h-10 pl-9 sm:w-64"
+                  className="h-10 pl-9"
                 />
               </div>
 
-              <div>
-                <label htmlFor="position-status-filter" className="sr-only">
-                  Filter positions by status
-                </label>
-                <select
-                  id="position-status-filter"
-                  value={statusFilter}
-                  onChange={(event) =>
-                    setStatusFilter(event.target.value as StatusFilter)
-                  }
-                  className={filterSelectClassName}
+              {hasFilters && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={clearFilters}
+                  className="h-9 self-start px-3 text-muted-foreground"
                 >
-                  <option value="all">All statuses</option>
-                  <option value="active">Active</option>
-                  <option value="inactive">Inactive</option>
-                </select>
-              </div>
+                  Clear filters
+                </Button>
+              )}
             </div>
+
+            <p className="text-sm text-muted-foreground">
+              {positionsQuery.isPending
+                ? "Loading positions..."
+                : `${filteredPositions.length} of ${positions.length} positions`}
+            </p>
+          </div>
+
+          <div
+            className="flex flex-wrap items-center gap-1.5"
+            aria-label="Filter positions by status"
+          >
+            {statusTabs.map((tab) => {
+              const isSelected = statusFilter === tab.value;
+
+              return (
+                <button
+                  key={tab.value}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => setStatusFilter(tab.value)}
+                  className={cn(
+                    "inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium transition-colors",
+                    isSelected
+                      ? "border-primary/30 bg-primary/10 text-primary"
+                      : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
+                  )}
+                >
+                  {tab.label}
+                  <span
+                    className={cn(
+                      "rounded-full px-1.5 py-0.5 text-[11px]",
+                      isSelected
+                        ? "bg-primary/15 text-primary"
+                        : "bg-muted text-muted-foreground",
+                    )}
+                  >
+                    {positionsQuery.isSuccess ? statusCounts[tab.value] : "—"}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -318,19 +339,13 @@ export default function PositionsPage() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
+              <thead className="bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
                   <th
                     scope="col"
                     className="whitespace-nowrap px-4 py-3 font-medium"
                   >
-                    Position code
-                  </th>
-                  <th
-                    scope="col"
-                    className="whitespace-nowrap px-4 py-3 font-medium"
-                  >
-                    Position name
+                    Position
                   </th>
                   <th
                     scope="col"
@@ -356,11 +371,21 @@ export default function PositionsPage() {
               <tbody className="divide-y divide-border">
                 {filteredPositions.map((position) => (
                   <tr key={position.id} className="hover:bg-muted/30">
-                    <td className="whitespace-nowrap px-4 py-3 font-medium">
-                      {position.code}
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-3">
+                        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-muted/40 text-muted-foreground">
+                          <Briefcase className="size-4" aria-hidden="true" />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate font-medium">
+                            {position.name}
+                          </p>
+                          <p className="mt-0.5 font-mono text-xs text-muted-foreground">
+                            {position.code}
+                          </p>
+                        </div>
+                      </div>
                     </td>
-
-                    <td className="px-4 py-3">{position.name}</td>
 
                     <td className="whitespace-nowrap px-4 py-3">
                       <StatusBadge isActive={position.isActive} />
@@ -371,58 +396,15 @@ export default function PositionsPage() {
                     </td>
 
                     <td className="whitespace-nowrap px-4 py-3">
-                      <div className="flex items-center justify-end gap-1">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => openDetailsDialog(position.id)}
-                          aria-label={`View details for ${position.name}`}
-                          title="View details"
-                          className="text-muted-foreground"
-                        >
-                          <Eye className="size-4" aria-hidden="true" />
-                        </Button>
-
-                        {canManagePositions && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => openEditDialog(position.id)}
-                            aria-label={`Edit ${position.name}`}
-                            title="Edit position"
-                            className="text-muted-foreground"
-                          >
-                            <Pencil className="size-4" aria-hidden="true" />
-                          </Button>
-                        )}
-
-                        {canManagePositions && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => openStatusDialog(position)}
-                            aria-label={
-                              position.isActive
-                                ? `Deactivate ${position.name}`
-                                : `Activate ${position.name}`
-                            }
-                            title={
-                              position.isActive
-                                ? "Deactivate position"
-                                : "Activate position"
-                            }
-                            className={
-                              position.isActive
-                                ? "text-destructive hover:bg-destructive/10 hover:text-destructive"
-                                : "text-emerald-700 hover:bg-emerald-500/10 hover:text-emerald-700 dark:text-emerald-400 dark:hover:text-emerald-400"
-                            }
-                          >
-                            <Power className="size-4" aria-hidden="true" />
-                          </Button>
-                        )}
+                      <div className="flex justify-end">
+                        <PositionRowActionsMenu
+                          positionLabel={position.name}
+                          isActive={position.isActive}
+                          canManagePositions={canManagePositions}
+                          onViewDetails={() => openDetailsDialog(position.id)}
+                          onEdit={() => openEditDialog(position.id)}
+                          onToggleStatus={() => openStatusDialog(position)}
+                        />
                       </div>
                     </td>
                   </tr>
@@ -433,7 +415,7 @@ export default function PositionsPage() {
         )}
       </div>
 
-      {isCreateOpen && (
+      {canManagePositions && isCreateOpen && (
         <Dialog
           open
           onOpenChange={(open) => {
