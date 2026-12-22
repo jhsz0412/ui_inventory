@@ -1,15 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   CheckCircle2,
-  Eye,
-  KeyRound,
   LoaderCircle,
-  Pencil,
   Plus,
   Search,
   ShieldCheck,
-  Trash2,
-  Users,
 } from "lucide-react";
 
 import DeleteRoleDialog from "@/features/organization/roles/components/DeleteRoleDialog";
@@ -20,11 +15,11 @@ import RoleForm from "@/features/organization/roles/components/RoleForm";
 import RolePermissionsDialog, {
   type RolePermissionsSaveSummary,
 } from "@/features/organization/roles/components/RolePermissionsDialog";
+import RoleRowActionsMenu from "@/features/organization/roles/components/RoleRowActionsMenu";
 import { useRoles } from "@/features/organization/roles/hooks/use-roles";
 import type { Role } from "@/features/organization/roles/types/role";
 import { usePermissions } from "@/features/auth/hooks/use-permissions";
 import { ORGANIZATION_PERMISSIONS } from "@/features/organization/shared/permissions";
-import StatCard from "@/features/organization/shared/components/StatCard";
 import { formatDateTime } from "@/features/organization/shared/utils/date";
 import { ApiError } from "@/services/api-error";
 import { Button } from "@/components/ui/button";
@@ -66,7 +61,11 @@ export default function RolesPage() {
 
     if (!query) return roles;
 
-    return roles.filter((role) => role.name.toLowerCase().includes(query));
+    return roles.filter((role) =>
+      [role.name, role.description ?? ""].some((value) =>
+        value.toLowerCase().includes(query),
+      ),
+    );
   }, [roles, search]);
 
   const hasFilters = search.trim() !== "";
@@ -157,8 +156,8 @@ export default function RolesPage() {
     : "";
 
   return (
-    <section className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <section className="space-y-5">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <p className="text-sm font-medium text-primary">IDENTITY</p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight">Roles</h1>
@@ -167,30 +166,27 @@ export default function RolesPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {canManageRoles && (
+            <Button
+              type="button"
+              onClick={openCreateDialog}
+              className="h-10 gap-2 px-4"
+            >
+              <Plus className="size-4" aria-hidden="true" />
+              Add role
+            </Button>
+          )}
+
           <IdentitySpreadsheetActions
             resource="roles"
             search={search}
             canManage={canManageRoles}
-            onAdd={canManageRoles ? openCreateDialog : undefined}
             onRefresh={() => void rolesQuery.refetch()}
             isRefreshing={rolesQuery.isFetching}
             onSuccess={setSuccessMessage}
           />
         </div>
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-2">
-        <StatCard
-          label="Total roles"
-          value={rolesQuery.isSuccess ? roles.length : "—"}
-          icon={ShieldCheck}
-        />
-        <StatCard
-          label="Matching results"
-          value={rolesQuery.isSuccess ? filteredRoles.length : "—"}
-          icon={Search}
-        />
       </div>
 
       {successMessage && (
@@ -217,33 +213,43 @@ export default function RolesPage() {
 
       <div className="rounded-xl border border-border bg-card">
         <div className="border-b border-border p-4">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <h2 className="font-semibold">Role directory</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {rolesQuery.isPending
-                  ? "Loading roles..."
-                  : `${filteredRoles.length} of ${roles.length} roles`}
-              </p>
+          <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <div className="relative sm:w-80">
+                <label htmlFor="role-search" className="sr-only">
+                  Search roles by name or description
+                </label>
+                <Search
+                  className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <Input
+                  id="role-search"
+                  type="search"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Search name, description..."
+                  className="h-10 pl-9"
+                />
+              </div>
+
+              {hasFilters && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={clearFilters}
+                  className="h-9 self-start px-3 text-muted-foreground"
+                >
+                  Clear search
+                </Button>
+              )}
             </div>
 
-            <div className="relative">
-              <label htmlFor="role-search" className="sr-only">
-                Search roles by name
-              </label>
-              <Search
-                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-                aria-hidden="true"
-              />
-              <Input
-                id="role-search"
-                type="search"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search roles by name..."
-                className="h-10 pl-9 sm:w-64"
-              />
-            </div>
+            <p className="text-sm text-muted-foreground">
+              {rolesQuery.isPending
+                ? "Loading roles..."
+                : `${filteredRoles.length} of ${roles.length} roles`}
+            </p>
           </div>
         </div>
 
@@ -302,13 +308,13 @@ export default function RolesPage() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
+              <thead className="bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
                   <th
                     scope="col"
                     className="whitespace-nowrap px-4 py-3 font-medium"
                   >
-                    Name
+                    Role
                   </th>
                   <th
                     scope="col"
@@ -334,8 +340,13 @@ export default function RolesPage() {
               <tbody className="divide-y divide-border">
                 {filteredRoles.map((role) => (
                   <tr key={role.id} className="hover:bg-muted/30">
-                    <td className="whitespace-nowrap px-4 py-3 font-medium">
-                      {role.name}
+                    <td className="whitespace-nowrap px-4 py-3">
+                      <div className="flex items-center gap-3">
+                        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-muted/40 text-muted-foreground">
+                          <ShieldCheck className="size-4" aria-hidden="true" />
+                        </span>
+                        <span className="font-medium">{role.name}</span>
+                      </div>
                     </td>
 
                     <td className="max-w-xs px-4 py-3 text-muted-foreground">
@@ -352,74 +363,20 @@ export default function RolesPage() {
                     </td>
 
                     <td className="whitespace-nowrap px-4 py-3">
-                      <div className="flex items-center justify-end gap-1">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => openDetailsDialog(role.id)}
-                          aria-label={`View details for ${role.name}`}
-                          title="View details"
-                          className="text-muted-foreground"
-                        >
-                          <Eye className="size-4" aria-hidden="true" />
-                        </Button>
-
-                        {canManageRoles && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => openEditDialog(role.id)}
-                            aria-label={`Edit ${role.name}`}
-                            title="Edit role"
-                            className="text-muted-foreground"
-                          >
-                            <Pencil className="size-4" aria-hidden="true" />
-                          </Button>
-                        )}
-
-                        {canManagePermissions && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => openPermissionsDialog(role)}
-                            aria-label={`Manage permissions for ${role.name}`}
-                            title="Manage permissions"
-                            className="text-muted-foreground"
-                          >
-                            <KeyRound className="size-4" aria-hidden="true" />
-                          </Button>
-                        )}
-
-                        {canManageUserRoles && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => openAssignedUsersDialog(role)}
-                            aria-label={`View assigned users for ${role.name}`}
-                            title="View assigned users"
-                            className="text-muted-foreground"
-                          >
-                            <Users className="size-4" aria-hidden="true" />
-                          </Button>
-                        )}
-
-                        {canManageRoles && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => openDeleteDialog(role)}
-                            aria-label={`Delete ${role.name}`}
-                            title="Delete role"
-                            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                          >
-                            <Trash2 className="size-4" aria-hidden="true" />
-                          </Button>
-                        )}
+                      <div className="flex justify-end">
+                        <RoleRowActionsMenu
+                          roleLabel={role.name}
+                          canManageRoles={canManageRoles}
+                          canManagePermissions={canManagePermissions}
+                          canManageUserRoles={canManageUserRoles}
+                          onViewDetails={() => openDetailsDialog(role.id)}
+                          onManagePermissions={() => openPermissionsDialog(role)}
+                          onViewAssignedUsers={() =>
+                            openAssignedUsersDialog(role)
+                          }
+                          onEdit={() => openEditDialog(role.id)}
+                          onDelete={() => openDeleteDialog(role)}
+                        />
                       </div>
                     </td>
                   </tr>
@@ -430,7 +387,7 @@ export default function RolesPage() {
         )}
       </div>
 
-      {isCreateOpen && (
+      {canManageRoles && isCreateOpen && (
         <Dialog
           open
           onOpenChange={(open) => {
@@ -467,8 +424,10 @@ export default function RolesPage() {
           onClose={() => setDetailsRoleId(null)}
           onEdit={openEditDialog}
           onManagePermissions={openPermissionsDialog}
+          onViewAssignedUsers={openAssignedUsersDialog}
           canEdit={canManageRoles}
           canManagePermissions={canManagePermissions}
+          canViewAssignedUsers={canManageUserRoles}
         />
       )}
 
