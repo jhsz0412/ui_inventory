@@ -10,7 +10,6 @@ import {
   Pencil,
   Plus,
   Power,
-  RefreshCw,
   RotateCcw,
   Search,
   Settings2,
@@ -21,7 +20,7 @@ import MenuItemDetailsDialog from "@/features/menu/components/MenuItemDetailsDia
 import MenuItemForm from "@/features/menu/components/MenuItemForm";
 import MenuStatusBadge from "@/features/menu/components/MenuStatusBadge";
 import ReactivateMenuItemDialog from "@/features/menu/components/ReactivateMenuItemDialog";
-import { useMenuCatalog } from "@/features/menu/hooks/use-menu-items";
+import { menuItemsQueryKey, useMenuCatalog } from "@/features/menu/hooks/use-menu-items";
 import { MENU_PERMISSIONS } from "@/features/menu/permissions";
 import type { MenuItem } from "@/features/menu/types/menu-item";
 import { flattenMenuItems } from "@/features/menu/utils/menu-utils";
@@ -37,7 +36,12 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { cn } from "@/lib/utils";
+import SpreadsheetActions from "@/components/SpreadsheetActions";
+import {
+  downloadMenuTemplate,
+  exportMenuWorkbook,
+  importMenuWorkbook,
+} from "@/features/menu/api/menu-spreadsheet-api";
 
 type StatusFilter = "all" | "active" | "inactive";
 
@@ -48,6 +52,7 @@ export default function MenuItemsPage() {
   const navigate = useNavigate();
   const { hasPermission } = usePermissions();
 
+  const canRead = hasPermission(MENU_PERMISSIONS.read);
   const canCreate = hasPermission(MENU_PERMISSIONS.create);
   const canUpdate = hasPermission(MENU_PERMISSIONS.update);
   const canDelete = hasPermission(MENU_PERMISSIONS.delete);
@@ -188,29 +193,19 @@ export default function MenuItemsPage() {
             Manage group access
           </Button>
 
-          {canCreate && (
-            <Button onClick={openCreateDialog} className="h-10 px-4">
-              <Plus className="size-4" aria-hidden="true" />
-              Add menu item
-            </Button>
-          )}
-
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => void menuQuery.refetch()}
-            disabled={menuQuery.isFetching}
-            className="h-10 px-4"
-          >
-            <RefreshCw
-              className={cn(
-                "size-4",
-                menuQuery.isFetching && "animate-spin",
-              )}
-              aria-hidden="true"
-            />
-            {menuQuery.isFetching ? "Refreshing..." : "Refresh"}
-          </Button>
+          <SpreadsheetActions
+            resourceLabel="menu items"
+            queryKey={menuItemsQueryKey}
+            exportFile={canRead ? () => exportMenuWorkbook(search, statusFilter) : undefined}
+            importFile={canRead && canCreate && canUpdate ? importMenuWorkbook : undefined}
+            downloadTemplate={downloadMenuTemplate}
+            instructions="Match items by Menu Name and use Parent Menu Name for the hierarchy. New items require the code of an active access group."
+            fileHint="Leave Parent Menu Name blank for a root menu. Initial Group Code only applies to new items."
+            onAdd={canCreate ? openCreateDialog : undefined}
+            onRefresh={() => void menuQuery.refetch()}
+            isRefreshing={menuQuery.isFetching}
+            onSuccess={setSuccessMessage}
+          />
         </div>
       </div>
 

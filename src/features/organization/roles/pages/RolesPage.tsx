@@ -6,7 +6,6 @@ import {
   LoaderCircle,
   Pencil,
   Plus,
-  RefreshCw,
   Search,
   ShieldCheck,
   Trash2,
@@ -37,7 +36,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
+import IdentitySpreadsheetActions from "@/features/organization/shared/components/IdentitySpreadsheetActions";
 
 export default function RolesPage() {
   const { hasPermission } = usePermissions();
@@ -169,29 +168,15 @@ export default function RolesPage() {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          {canManageRoles && (
-            <Button onClick={openCreateDialog} className="h-10 px-4">
-              <Plus className="size-4" aria-hidden="true" />
-              Add role
-            </Button>
-          )}
-
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => void rolesQuery.refetch()}
-            disabled={rolesQuery.isFetching}
-            className="h-10 px-4"
-          >
-            <RefreshCw
-              className={cn(
-                "size-4",
-                rolesQuery.isFetching && "animate-spin",
-              )}
-              aria-hidden="true"
-            />
-            {rolesQuery.isFetching ? "Refreshing..." : "Refresh"}
-          </Button>
+          <IdentitySpreadsheetActions
+            resource="roles"
+            search={search}
+            canManage={canManageRoles}
+            onAdd={canManageRoles ? openCreateDialog : undefined}
+            onRefresh={() => void rolesQuery.refetch()}
+            isRefreshing={rolesQuery.isFetching}
+            onSuccess={setSuccessMessage}
+          />
         </div>
       </div>
 

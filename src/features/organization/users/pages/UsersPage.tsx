@@ -8,7 +8,6 @@ import {
   Pencil,
   Plus,
   Power,
-  RefreshCw,
   Search,
   ShieldCheck,
   User as UserIcon,
@@ -43,7 +42,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
+import IdentitySpreadsheetActions from "@/features/organization/shared/components/IdentitySpreadsheetActions";
 import type { User as UserType } from "@/features/organization/users/types/user";
 
 type StatusFilter = "all" | "active" | "inactive";
@@ -264,26 +263,16 @@ export default function UsersPage() {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          {canManageUsers && (
-            <Button onClick={openCreateDialog} className="h-10 px-4">
-              <Plus className="size-4" aria-hidden="true" />
-              Add user
-            </Button>
-          )}
-
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => void usersQuery.refetch()}
-            disabled={isRefreshing}
-            className="h-10 px-4"
-          >
-            <RefreshCw
-              className={cn("size-4", isRefreshing && "animate-spin")}
-              aria-hidden="true"
-            />
-            {isRefreshing ? "Refreshing..." : "Refresh"}
-          </Button>
+          <IdentitySpreadsheetActions
+            resource="users"
+            search={search}
+            status={statusFilter}
+            canManage={canManageUsers}
+            onAdd={canManageUsers ? openCreateDialog : undefined}
+            onRefresh={() => void usersQuery.refetch()}
+            isRefreshing={isRefreshing}
+            onSuccess={setSuccessMessage}
+          />
         </div>
       </div>
 
