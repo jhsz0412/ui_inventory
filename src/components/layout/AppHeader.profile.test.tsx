@@ -6,6 +6,7 @@ import { StrictMode } from "react";
 
 import AppHeader from "@/components/layout/AppHeader";
 import { employeesQueryKey } from "@/features/organization/employees/hooks/use-employees";
+import { THEME_STORAGE_KEY } from "@/features/theme/theme-store";
 
 const mocks = vi.hoisted(() => ({ apiRequest: vi.fn(), apiDownload: vi.fn(), logout: vi.fn() }));
 vi.mock("@/services/api-client", () => ({ apiRequest: mocks.apiRequest, apiDownload: mocks.apiDownload }));
@@ -33,6 +34,9 @@ function renderHeader() {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  window.localStorage.removeItem(THEME_STORAGE_KEY);
+  document.documentElement.classList.remove("dark");
+  document.documentElement.removeAttribute("data-theme");
   mocks.apiRequest.mockResolvedValue({
     id: "employee-1", hasProfilePicture: true, profilePictureUpdatedAtUtc: "2026-12-19T01:00:00Z",
   });
@@ -42,7 +46,12 @@ beforeEach(() => {
     static revokeObjectURL = vi.fn();
   });
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  window.localStorage.removeItem(THEME_STORAGE_KEY);
+  document.documentElement.classList.remove("dark");
+  document.documentElement.removeAttribute("data-theme");
+});
 
 describe("AppHeader employee profile picture", () => {
   it("keeps both image URLs valid when the dropdown is opened, closed, and reopened", async () => {
@@ -73,6 +82,20 @@ describe("AppHeader employee profile picture", () => {
     expect(screen.getByRole("menuitem", { name: "Change password" })).toBeTruthy();
     fireEvent.click(screen.getByRole("menuitem", { name: "Sign Out" }));
     await waitFor(() => expect(mocks.logout).toHaveBeenCalledOnce());
+  });
+
+  it("shows the theme toggle in the header and switches themes without a reload", async () => {
+    renderHeader();
+    const header = screen.getByRole("banner");
+    const toggle = screen.getByRole("button", { name: "Switch to dark mode" });
+    expect(header.contains(toggle)).toBe(true);
+
+    fireEvent.click(toggle);
+    expect(document.documentElement.classList.contains("dark")).toBe(true);
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe("dark");
+    expect(
+      screen.getByRole("button", { name: "Switch to light mode" }),
+    ).toBeTruthy();
   });
 
   it("keeps initials when no photo is uploaded", async () => {

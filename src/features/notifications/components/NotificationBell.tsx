@@ -97,7 +97,7 @@ export default function NotificationBell() {
         {unreadCount > 0 && (
           <span
             data-testid="notification-badge"
-            className="absolute -right-1.5 -top-1.5 flex min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold leading-5 text-white"
+            className="absolute -right-1.5 -top-1.5 flex min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold leading-5 text-destructive-foreground"
           >
             {unreadCount > 99 ? "99+" : unreadCount}
           </span>

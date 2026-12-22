@@ -3,6 +3,8 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
+  color-scheme: light;
+
   font-family:
     Inter,
     ui-sans-serif,
@@ -38,12 +40,45 @@
   --accent-foreground: oklch(0.3 0.04 255);
 
   --destructive: oklch(0.58 0.23 28);
+  --destructive-foreground: oklch(0.99 0.005 250);
 
   --border: oklch(0.91 0.012 255);
   --input: oklch(0.91 0.012 255);
   --ring: oklch(0.65 0.14 255);
 
   --radius: 0.75rem;
+}
+
+.dark {
+  color-scheme: dark;
+
+  --background: oklch(0.145 0.014 255);
+  --foreground: oklch(0.96 0.006 255);
+
+  --card: oklch(0.19 0.016 255);
+  --card-foreground: oklch(0.96 0.006 255);
+
+  --popover: oklch(0.19 0.016 255);
+  --popover-foreground: oklch(0.96 0.006 255);
+
+  --primary: oklch(0.72 0.15 255);
+  --primary-foreground: oklch(0.16 0.02 255);
+
+  --secondary: oklch(0.27 0.02 255);
+  --secondary-foreground: oklch(0.95 0.008 255);
+
+  --muted: oklch(0.25 0.014 255);
+  --muted-foreground: oklch(0.71 0.022 255);
+
+  --accent: oklch(0.28 0.022 255);
+  --accent-foreground: oklch(0.96 0.006 255);
+
+  --destructive: oklch(0.68 0.19 25);
+  --destructive-foreground: oklch(0.17 0.02 25);
+
+  --border: oklch(0.3 0.018 255);
+  --input: oklch(0.35 0.02 255);
+  --ring: oklch(0.68 0.14 255);
 }
 
 @theme inline {
@@ -69,6 +104,7 @@
   --color-accent-foreground: var(--accent-foreground);
 
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
 
   --color-border: var(--border);
   --color-input: var(--input);
@@ -103,6 +139,8 @@ body {
   min-width: 320px;
   min-height: 100vh;
   margin: 0;
+  background-color: var(--background);
+  color: var(--foreground);
 }
 
 button {
@@ -117,4 +155,9 @@ button:focus-visible {
 ::selection {
   background: oklch(0.85 0.08 255);
   color: oklch(0.22 0.02 255);
+}
+
+.dark ::selection {
+  background: oklch(0.42 0.12 255);
+  color: oklch(0.96 0.006 255);
 }
