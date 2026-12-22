@@ -29,6 +29,7 @@ import {
   replaceUserRoles,
 } from "@/features/organization/users/api/user-role-api"
 import { createPermission } from "@/features/organization/permissions/api/permission-api"
+import { exportDirectory } from "@/features/organization/shared/api/directory-spreadsheet-api"
 
 const API_BASE_URL = "http://localhost:5067"
 const fetchMock = vi.fn<typeof fetch>()
@@ -332,5 +333,24 @@ describe("organization API contract", () => {
       method: "GET",
       body: undefined,
     })
+  })
+
+  it("uses the resource, status, and UTC date when the export header is unavailable", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] })
+    vi.setSystemTime(new Date("2026-12-22T12:00:00Z"))
+
+    try {
+      expect((await exportEmployees()).fileName).toBe("employees-all-12-22-2026.xlsx")
+      expect((await exportEmployees({ status: "inactive" })).fileName)
+        .toBe("employees-inactive-12-22-2026.xlsx")
+      expect((await exportDirectory("groups", { search: "admin", status: "active" })).fileName)
+        .toBe("groups-active-12-22-2026.xlsx")
+      expect((await exportDirectory("departments", { search: "", status: "inactive" })).fileName)
+        .toBe("departments-inactive-12-22-2026.xlsx")
+      expect((await exportDirectory("positions", { search: "", status: "all" })).fileName)
+        .toBe("positions-all-12-22-2026.xlsx")
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

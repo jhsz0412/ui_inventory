@@ -99,11 +99,7 @@ export default function EmployeeImportDialog({
   const exportMutation = useMutation({
     mutationFn: () => exportEmployees(exportFilters),
     onSuccess: ({ blob, fileName }) => {
-      saveBlobAsFile(
-        blob,
-        fileName ??
-          `employees-${new Date().toISOString().slice(0, 10)}.xlsx`,
-      );
+      saveBlobAsFile(blob, fileName);
     },
     onError: (error) => {
       setFormError(

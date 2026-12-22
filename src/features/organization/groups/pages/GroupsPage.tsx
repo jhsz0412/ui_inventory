@@ -7,7 +7,6 @@ import {
   Pencil,
   Plus,
   Power,
-  RefreshCw,
   Search,
   UserCog,
   Users,
@@ -18,7 +17,8 @@ import GroupDetailsDialog from "@/features/organization/groups/components/GroupD
 import GroupForm from "@/features/organization/groups/components/GroupForm";
 import GroupMembersDialog from "@/features/organization/groups/components/GroupMembersDialog";
 import GroupStatusDialog from "@/features/organization/groups/components/GroupStatusDialog";
-import { useGroups } from "@/features/organization/groups/hooks/use-groups";
+import { groupsQueryKey, useGroups } from "@/features/organization/groups/hooks/use-groups";
+import DirectorySpreadsheetActions from "@/features/organization/shared/components/DirectorySpreadsheetActions";
 import type { Group } from "@/features/organization/groups/types/group";
 import { usePermissions } from "@/features/auth/hooks/use-permissions";
 import { ORGANIZATION_PERMISSIONS } from "@/features/organization/shared/permissions";
@@ -35,7 +35,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
 
 type StatusFilter = "all" | "active" | "inactive";
 
@@ -169,26 +168,17 @@ export default function GroupsPage() {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          {canManageGroups && (
-            <Button onClick={openCreateDialog} className="h-10 px-4">
-              <Plus className="size-4" aria-hidden="true" />
-              Add group
-            </Button>
-          )}
-
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => void groupsQuery.refetch()}
-            disabled={isRefreshing}
-            className="h-10 px-4"
-          >
-            <RefreshCw
-              className={cn("size-4", isRefreshing && "animate-spin")}
-              aria-hidden="true"
-            />
-            {isRefreshing ? "Refreshing..." : "Refresh"}
-          </Button>
+          <DirectorySpreadsheetActions
+            resource="groups"
+            queryKey={groupsQueryKey}
+            filters={{ search, status: statusFilter }}
+            canExport={hasPermission(ORGANIZATION_PERMISSIONS.groupsRead)}
+            canImport={canManageGroups}
+            onAdd={canManageGroups ? openCreateDialog : undefined}
+            onRefresh={() => void groupsQuery.refetch()}
+            isRefreshing={isRefreshing}
+            onSuccess={setSuccessMessage}
+          />
         </div>
       </div>
 
