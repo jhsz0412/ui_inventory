@@ -1,14 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   CheckCircle2,
-  Eye,
   KeyRound,
   LoaderCircle,
-  Pencil,
   Plus,
   Search,
-  ShieldCheck,
-  Trash2,
 } from "lucide-react";
 
 import DeletePermissionDialog from "@/features/organization/permissions/components/DeletePermissionDialog";
@@ -16,11 +12,15 @@ import EditPermissionDialog from "@/features/organization/permissions/components
 import PermissionDetailsDialog from "@/features/organization/permissions/components/PermissionDetailsDialog";
 import PermissionForm from "@/features/organization/permissions/components/PermissionForm";
 import PermissionRolesDialog from "@/features/organization/permissions/components/PermissionRolesDialog";
+import PermissionRowActionsMenu from "@/features/organization/permissions/components/PermissionRowActionsMenu";
 import { usePermissions } from "@/features/organization/permissions/hooks/use-permissions";
 import type { Permission } from "@/features/organization/permissions/types/permission";
+import {
+  getPermissionModuleKey,
+  getPermissionModuleLabel,
+} from "@/features/organization/permissions/utils/permission-utils";
 import { usePermissions as useTokenPermissions } from "@/features/auth/hooks/use-permissions";
 import { ORGANIZATION_PERMISSIONS } from "@/features/organization/shared/permissions";
-import StatCard from "@/features/organization/shared/components/StatCard";
 import { formatDateTime } from "@/features/organization/shared/utils/date";
 import { ApiError } from "@/services/api-error";
 import { Button } from "@/components/ui/button";
@@ -33,6 +33,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import IdentitySpreadsheetActions from "@/features/organization/shared/components/IdentitySpreadsheetActions";
+import { cn } from "@/lib/utils";
 
 export default function PermissionsPage() {
   const authPermissions = useTokenPermissions();
@@ -41,6 +42,7 @@ export default function PermissionsPage() {
   );
 
   const [search, setSearch] = useState("");
+  const [moduleFilter, setModuleFilter] = useState("all");
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editPermissionId, setEditPermissionId] = useState<string | null>(null);
@@ -61,19 +63,45 @@ export default function PermissionsPage() {
     [permissionsQuery.data],
   );
 
+  const moduleOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+
+    for (const permission of permissions) {
+      const key = getPermissionModuleKey(permission.code);
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+
+    return [...counts.entries()]
+      .map(([key, count]) => ({
+        key,
+        label: getPermissionModuleLabel(key),
+        count,
+      }))
+      .sort((first, second) => first.label.localeCompare(second.label));
+  }, [permissions]);
+
   const filteredPermissions = useMemo(() => {
     const query = search.trim().toLowerCase();
 
-    if (!query) return permissions;
+    return permissions.filter((permission) => {
+      if (
+        moduleFilter !== "all" &&
+        getPermissionModuleKey(permission.code) !== moduleFilter
+      ) {
+        return false;
+      }
 
-    return permissions.filter(
-      (permission) =>
-        permission.code.toLowerCase().includes(query) ||
-        permission.name.toLowerCase().includes(query),
-    );
-  }, [permissions, search]);
+      if (!query) return true;
 
-  const hasFilters = search.trim() !== "";
+      return [
+        permission.code,
+        permission.name,
+        permission.description ?? "",
+      ].some((value) => value.toLowerCase().includes(query));
+    });
+  }, [moduleFilter, permissions, search]);
+
+  const hasFilters = search.trim() !== "" || moduleFilter !== "all";
 
   useEffect(() => {
     if (!successMessage) return;
@@ -110,6 +138,7 @@ export default function PermissionsPage() {
 
   function clearFilters() {
     setSearch("");
+    setModuleFilter("all");
   }
 
   function handleCreateSuccess() {
@@ -138,8 +167,8 @@ export default function PermissionsPage() {
     : "";
 
   return (
-    <section className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <section className="space-y-5">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <p className="text-sm font-medium text-primary">IDENTITY</p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight">
@@ -150,30 +179,27 @@ export default function PermissionsPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {canManagePermissions && (
+            <Button
+              type="button"
+              onClick={openCreateDialog}
+              className="h-10 gap-2 px-4"
+            >
+              <Plus className="size-4" aria-hidden="true" />
+              Add permission
+            </Button>
+          )}
+
           <IdentitySpreadsheetActions
             resource="permissions"
             search={search}
             canManage={canManagePermissions}
-            onAdd={canManagePermissions ? openCreateDialog : undefined}
             onRefresh={() => void permissionsQuery.refetch()}
             isRefreshing={permissionsQuery.isFetching}
             onSuccess={setSuccessMessage}
           />
         </div>
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-2">
-        <StatCard
-          label="Total permissions"
-          value={permissionsQuery.isSuccess ? permissions.length : "—"}
-          icon={KeyRound}
-        />
-        <StatCard
-          label="Matching results"
-          value={permissionsQuery.isSuccess ? filteredPermissions.length : "—"}
-          icon={Search}
-        />
       </div>
 
       {successMessage && (
@@ -196,34 +222,104 @@ export default function PermissionsPage() {
       )}
 
       <div className="rounded-xl border border-border bg-card">
-        <div className="border-b border-border p-4">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <h2 className="font-semibold">Permission catalog</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {permissionsQuery.isPending
-                  ? "Loading permissions..."
-                  : `${filteredPermissions.length} of ${permissions.length} permissions`}
-              </p>
+        <div className="space-y-4 border-b border-border p-4">
+          <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <div className="relative sm:w-80">
+                <label htmlFor="permission-search" className="sr-only">
+                  Search permissions by code, name, or description
+                </label>
+                <Search
+                  className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <Input
+                  id="permission-search"
+                  type="search"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Search code, name, description..."
+                  className="h-10 pl-9"
+                />
+              </div>
+
+              {hasFilters && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={clearFilters}
+                  className="h-9 self-start px-3 text-muted-foreground"
+                >
+                  Clear filters
+                </Button>
+              )}
             </div>
 
-            <div className="relative">
-              <label htmlFor="permission-search" className="sr-only">
-                Search permissions by code or name
-              </label>
-              <Search
-                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-                aria-hidden="true"
-              />
-              <Input
-                id="permission-search"
-                type="search"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search code or name..."
-                className="h-10 pl-9 sm:w-64"
-              />
-            </div>
+            <p className="text-sm text-muted-foreground">
+              {permissionsQuery.isPending
+                ? "Loading permissions..."
+                : `${filteredPermissions.length} of ${permissions.length} permissions`}
+            </p>
+          </div>
+
+          <div
+            className="flex flex-wrap items-center gap-1.5"
+            aria-label="Filter by permission module"
+          >
+            <button
+              type="button"
+              aria-pressed={moduleFilter === "all"}
+              onClick={() => setModuleFilter("all")}
+              className={cn(
+                "inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium transition-colors",
+                moduleFilter === "all"
+                  ? "border-primary/30 bg-primary/10 text-primary"
+                  : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
+              )}
+            >
+              All modules
+              <span
+                className={cn(
+                  "rounded-full px-1.5 py-0.5 text-[11px]",
+                  moduleFilter === "all"
+                    ? "bg-primary/15 text-primary"
+                    : "bg-muted text-muted-foreground",
+                )}
+              >
+                {permissionsQuery.isSuccess ? permissions.length : "—"}
+              </span>
+            </button>
+
+            {moduleOptions.map((moduleOption) => {
+              const isSelected = moduleFilter === moduleOption.key;
+
+              return (
+                <button
+                  key={moduleOption.key}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => setModuleFilter(moduleOption.key)}
+                  className={cn(
+                    "inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium transition-colors",
+                    isSelected
+                      ? "border-primary/30 bg-primary/10 text-primary"
+                      : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
+                  )}
+                >
+                  {moduleOption.label}
+                  <span
+                    className={cn(
+                      "rounded-full px-1.5 py-0.5 text-[11px]",
+                      isSelected
+                        ? "bg-primary/15 text-primary"
+                        : "bg-muted text-muted-foreground",
+                    )}
+                  >
+                    {moduleOption.count}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -260,7 +356,7 @@ export default function PermissionsPage() {
             </p>
             <p className="mt-1 max-w-sm text-sm text-muted-foreground">
               {hasFilters
-                ? "Try adjusting your search."
+                ? "Try adjusting your search or module filter."
                 : "Add your first permission to start building access policies."}
             </p>
             {hasFilters ? (
@@ -270,7 +366,7 @@ export default function PermissionsPage() {
                 onClick={clearFilters}
                 className="mt-4 h-10 px-4"
               >
-                Clear search
+                Clear filters
               </Button>
             ) : canManagePermissions ? (
               <Button onClick={openCreateDialog} className="mt-4 h-10 px-4">
@@ -282,19 +378,19 @@ export default function PermissionsPage() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
+              <thead className="bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
                   <th
                     scope="col"
                     className="whitespace-nowrap px-4 py-3 font-medium"
                   >
-                    Code
+                    Permission
                   </th>
                   <th
                     scope="col"
                     className="whitespace-nowrap px-4 py-3 font-medium"
                   >
-                    Name
+                    Module
                   </th>
                   <th
                     scope="col"
@@ -320,14 +416,28 @@ export default function PermissionsPage() {
               <tbody className="divide-y divide-border">
                 {filteredPermissions.map((permission) => (
                   <tr key={permission.id} className="hover:bg-muted/30">
-                    <td className="whitespace-nowrap px-4 py-3">
-                      <span className="rounded-md bg-muted px-2 py-1 font-mono text-xs font-medium">
-                        {permission.code}
-                      </span>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-3">
+                        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-muted/40 text-muted-foreground">
+                          <KeyRound className="size-4" aria-hidden="true" />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate font-medium">
+                            {permission.name}
+                          </p>
+                          <p className="mt-0.5 font-mono text-xs text-muted-foreground">
+                            {permission.code}
+                          </p>
+                        </div>
+                      </div>
                     </td>
 
-                    <td className="whitespace-nowrap px-4 py-3 font-medium">
-                      {permission.name}
+                    <td className="whitespace-nowrap px-4 py-3">
+                      <span className="rounded-md bg-muted px-2 py-1 text-xs font-medium text-muted-foreground">
+                        {getPermissionModuleLabel(
+                          getPermissionModuleKey(permission.code),
+                        )}
+                      </span>
                     </td>
 
                     <td className="max-w-xs px-4 py-3 text-muted-foreground">
@@ -344,60 +454,17 @@ export default function PermissionsPage() {
                     </td>
 
                     <td className="whitespace-nowrap px-4 py-3">
-                      <div className="flex items-center justify-end gap-1">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => openDetailsDialog(permission.id)}
-                          aria-label={`View details for ${permission.name}`}
-                          title="View details"
-                          className="text-muted-foreground"
-                        >
-                          <Eye className="size-4" aria-hidden="true" />
-                        </Button>
-
-                        {canManagePermissions && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => openRolesDialog(permission)}
-                            aria-label={`View roles assigned to ${permission.name}`}
-                            title="View assigned roles"
-                            className="text-muted-foreground"
-                          >
-                            <ShieldCheck className="size-4" aria-hidden="true" />
-                          </Button>
-                        )}
-
-                        {canManagePermissions && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => openEditDialog(permission.id)}
-                            aria-label={`Edit ${permission.name}`}
-                            title="Edit permission"
-                            className="text-muted-foreground"
-                          >
-                            <Pencil className="size-4" aria-hidden="true" />
-                          </Button>
-                        )}
-
-                        {canManagePermissions && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => openDeleteDialog(permission)}
-                            aria-label={`Delete ${permission.name}`}
-                            title="Delete permission"
-                            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                          >
-                            <Trash2 className="size-4" aria-hidden="true" />
-                          </Button>
-                        )}
+                      <div className="flex justify-end">
+                        <PermissionRowActionsMenu
+                          permissionLabel={permission.name}
+                          canManage={canManagePermissions}
+                          onViewDetails={() =>
+                            openDetailsDialog(permission.id)
+                          }
+                          onViewRoles={() => openRolesDialog(permission)}
+                          onEdit={() => openEditDialog(permission.id)}
+                          onDelete={() => openDeleteDialog(permission)}
+                        />
                       </div>
                     </td>
                   </tr>
@@ -408,7 +475,7 @@ export default function PermissionsPage() {
         )}
       </div>
 
-      {isCreateOpen && (
+      {canManagePermissions && isCreateOpen && (
         <Dialog
           open
           onOpenChange={(open) => {
