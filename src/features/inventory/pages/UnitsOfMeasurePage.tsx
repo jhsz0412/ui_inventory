@@ -1,14 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   CheckCircle2,
-  CircleOff,
-  Eye,
   LoaderCircle,
   Lock,
   Pencil,
   Plus,
   Ruler,
-  Search,
   Trash2,
 } from "lucide-react";
 
@@ -21,7 +18,6 @@ import { INVENTORY_PERMISSIONS } from "@/features/inventory/permissions";
 import type { UnitOfMeasure } from "@/features/inventory/types/unit-of-measure";
 import { getInventoryErrorMessage } from "@/features/inventory/utils/errors";
 import { usePermissions } from "@/features/auth/hooks/use-permissions";
-import StatCard from "@/features/organization/shared/components/StatCard";
 import StatusBadge from "@/features/organization/shared/components/StatusBadge";
 import { Button } from "@/components/ui/button";
 import {
@@ -31,8 +27,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import InventorySpreadsheetActions from "@/features/inventory/components/InventorySpreadsheetActions";
+import InventoryCatalogRowActions from "@/features/inventory/components/InventoryCatalogRowActions";
+import InventoryCatalogToolbar, { type InventoryCatalogStatus } from "@/features/inventory/components/InventoryCatalogToolbar";
 
 export default function UnitsOfMeasurePage() {
   const { hasPermission } = usePermissions();
@@ -42,6 +39,7 @@ export default function UnitsOfMeasurePage() {
   const canDelete = hasPermission(INVENTORY_PERMISSIONS.unitsDelete);
 
   const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<InventoryCatalogStatus>("all");
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editUnitId, setEditUnitId] = useState<string | null>(null);
   const [detailsUnitId, setDetailsUnitId] = useState<string | null>(null);
@@ -54,21 +52,28 @@ export default function UnitsOfMeasurePage() {
   const filteredUnits = useMemo(() => {
     const query = search.trim().toLowerCase();
 
-    if (!query) return units;
+    const candidates = statusFilter === "all"
+      ? units
+      : units.filter((entry) => entry.isActive === (statusFilter === "active"));
+    if (!query) return candidates;
 
-    return units.filter(
+    return candidates.filter(
       (unit) =>
         unit.code.toLowerCase().includes(query) ||
         unit.name.toLowerCase().includes(query),
     );
-  }, [units, search]);
+  }, [units, search, statusFilter]);
 
   const activeCount = useMemo(
     () => units.filter((unit) => unit.isActive).length,
     [units],
   );
-  const inactiveCount = units.length - activeCount;
-  const hasFilters = search.trim() !== "";
+  const hasFilters = search.trim() !== "" || statusFilter !== "all";
+
+  function clearFilters() {
+    setSearch("");
+    setStatusFilter("all");
+  }
 
   useEffect(() => {
     if (!successMessage) return;
@@ -104,7 +109,7 @@ export default function UnitsOfMeasurePage() {
 
   if (!canRead) {
     return (
-      <section className="space-y-6">
+      <section className="space-y-5">
         <div>
           <p className="text-sm font-medium text-primary">INVENTORY</p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight">
@@ -132,7 +137,7 @@ export default function UnitsOfMeasurePage() {
   }
 
   return (
-    <section className="space-y-6">
+    <section className="space-y-5">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-sm font-medium text-primary">INVENTORY</p>
@@ -144,38 +149,23 @@ export default function UnitsOfMeasurePage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {canCreate && (
+            <Button type="button" onClick={() => setIsCreateOpen(true)} className="h-10 gap-2 px-4">
+              <Plus className="size-4" aria-hidden="true" />
+              Add unit of measure
+            </Button>
+          )}
           <InventorySpreadsheetActions
             resource="units-of-measure"
-            filters={{ search }}
+            filters={{ search, status: statusFilter }}
             canExport={hasPermission(INVENTORY_PERMISSIONS.unitsRead)}
             canImport={hasPermission(INVENTORY_PERMISSIONS.unitsRead) && canCreate && canUpdate}
-            onAdd={canCreate ? () => setIsCreateOpen(true) : undefined}
             onRefresh={() => void unitsQuery.refetch()}
             isRefreshing={unitsQuery.isFetching}
             onSuccess={setSuccessMessage}
           />
         </div>
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-3">
-        <StatCard
-          label="Total units"
-          value={unitsQuery.isSuccess ? units.length : "—"}
-          icon={Ruler}
-        />
-        <StatCard
-          label="Active"
-          value={unitsQuery.isSuccess ? activeCount : "—"}
-          icon={CheckCircle2}
-          valueClassName="text-emerald-700 dark:text-emerald-400"
-        />
-        <StatCard
-          label="Inactive"
-          value={unitsQuery.isSuccess ? inactiveCount : "—"}
-          icon={CircleOff}
-          valueClassName="text-muted-foreground"
-        />
       </div>
 
       {successMessage && (
@@ -192,36 +182,20 @@ export default function UnitsOfMeasurePage() {
       )}
 
       <div className="rounded-xl border border-border bg-card">
-        <div className="border-b border-border p-4">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h2 className="font-semibold">Unit directory</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {unitsQuery.isPending
-                  ? "Loading units of measure..."
-                  : `${filteredUnits.length} of ${units.length} units`}
-              </p>
-            </div>
-
-            <div className="relative">
-              <label htmlFor="unit-of-measure-search" className="sr-only">
-                Search units of measure by code or name
-              </label>
-              <Search
-                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-                aria-hidden="true"
-              />
-              <Input
-                id="unit-of-measure-search"
-                type="search"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search code or name..."
-                className="h-10 pl-9 sm:w-64"
-              />
-            </div>
-          </div>
-        </div>
+        <InventoryCatalogToolbar
+          label="units of measure"
+          placeholder="Search code or name..."
+          search={search}
+          onSearchChange={setSearch}
+          status={statusFilter}
+          onStatusChange={setStatusFilter}
+          total={units.length}
+          active={activeCount}
+          filtered={filteredUnits.length}
+          isPending={unitsQuery.isPending}
+          hasFilters={hasFilters}
+          onClear={clearFilters}
+        />
 
         {unitsQuery.isPending ? (
           <div
@@ -263,7 +237,7 @@ export default function UnitsOfMeasurePage() {
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => setSearch("")}
+                onClick={clearFilters}
                 className="mt-4 h-10 px-4"
               >
                 Clear search
@@ -288,13 +262,7 @@ export default function UnitsOfMeasurePage() {
                     scope="col"
                     className="whitespace-nowrap px-4 py-3 font-medium"
                   >
-                    Code
-                  </th>
-                  <th
-                    scope="col"
-                    className="whitespace-nowrap px-4 py-3 font-medium"
-                  >
-                    Name
+                    Unit of measure
                   </th>
                   <th
                     scope="col"
@@ -314,54 +282,30 @@ export default function UnitsOfMeasurePage() {
               <tbody className="divide-y divide-border">
                 {filteredUnits.map((unit) => (
                   <tr key={unit.id} className="hover:bg-muted/30">
-                    <td className="whitespace-nowrap px-4 py-3 font-medium">
-                      {unit.code}
-                    </td>
-                    <td className="px-4 py-3">{unit.name}</td>
+                    <th scope="row" className="px-4 py-3 text-left font-normal">
+                      <div className="flex min-w-48 items-center gap-3">
+                        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                          <Ruler className="size-4" aria-hidden="true" />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="font-medium">{unit.name}</p>
+                          <p className="mt-0.5 font-mono text-xs text-muted-foreground">{unit.code}</p>
+                        </div>
+                      </div>
+                    </th>
                     <td className="whitespace-nowrap px-4 py-3">
                       <StatusBadge isActive={unit.isActive} />
                     </td>
                     <td className="whitespace-nowrap px-4 py-3">
-                      <div className="flex items-center justify-end gap-1">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => setDetailsUnitId(unit.id)}
-                          aria-label={`View details for ${unit.name}`}
-                          title="View details"
-                          className="text-muted-foreground"
-                        >
-                          <Eye className="size-4" aria-hidden="true" />
-                        </Button>
-
-                        {canUpdate && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => setEditUnitId(unit.id)}
-                            aria-label={`Edit ${unit.name}`}
-                            title="Edit unit of measure"
-                            className="text-muted-foreground"
-                          >
-                            <Pencil className="size-4" aria-hidden="true" />
-                          </Button>
-                        )}
-
-                        {canDelete && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => setUnitToDelete(unit)}
-                            aria-label={`Delete ${unit.name}`}
-                            title="Delete unit of measure"
-                            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                          >
-                            <Trash2 className="size-4" aria-hidden="true" />
-                          </Button>
-                        )}
+                      <div className="flex justify-end">
+                        <InventoryCatalogRowActions
+                          name={unit.name}
+                          onView={() => setDetailsUnitId(unit.id)}
+                          actions={[
+                            canUpdate && { label: "Edit unit", icon: Pencil, onSelect: () => setEditUnitId(unit.id) },
+                            canDelete && { label: "Delete unit", icon: Trash2, destructive: true, onSelect: () => setUnitToDelete(unit) },
+                          ]}
+                        />
                       </div>
                     </td>
                   </tr>
@@ -372,7 +316,7 @@ export default function UnitsOfMeasurePage() {
         )}
       </div>
 
-      {isCreateOpen && (
+      {canCreate && isCreateOpen && (
         <Dialog
           open
           onOpenChange={(open) => {
