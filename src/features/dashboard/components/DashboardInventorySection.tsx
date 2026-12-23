@@ -21,19 +21,41 @@ import { formatDateTime } from "@/features/organization/shared/utils/date";
 import { formatQuantity } from "@/features/planning/shared/utils/format";
 import { cn } from "@/lib/utils";
 
+type MetricTone = "primary" | "sky" | "emerald" | "amber" | "rose";
+
+const metricToneStyles: Record<MetricTone, string> = {
+  primary: "bg-primary/10 text-primary",
+  sky: "bg-sky-500/10 text-sky-700 dark:text-sky-400",
+  emerald: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
+  amber: "bg-amber-500/10 text-amber-700 dark:text-amber-400",
+  rose: "bg-rose-500/10 text-rose-700 dark:text-rose-400",
+};
+
 type MetricCardProps = {
   label: string;
   value: string;
   hint: string;
   icon: LucideIcon;
+  tone: MetricTone;
 };
 
-function MetricCard({ label, value, hint, icon: Icon }: MetricCardProps) {
+function MetricCard({
+  label,
+  value,
+  hint,
+  icon: Icon,
+  tone,
+}: MetricCardProps) {
   return (
-    <article className="rounded-xl border border-border bg-card p-5 shadow-sm">
+    <article className="rounded-xl border border-border bg-card p-5 shadow-sm transition-shadow hover:shadow-md">
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm font-medium text-muted-foreground">{label}</p>
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+        <span
+          className={cn(
+            "flex size-9 shrink-0 items-center justify-center rounded-lg",
+            metricToneStyles[tone],
+          )}
+        >
           <Icon className="size-4" aria-hidden="true" />
         </span>
       </div>
@@ -72,30 +94,35 @@ export function InventoryMetricsGrid({
       value: formatQuantity(inventory.totalItems),
       hint: "Registered inventory items",
       icon: Package,
+      tone: "primary",
     },
     {
       label: "Total stocks",
       value: formatQuantity(inventory.totalStockBalances),
       hint: "Stock balance records by location",
       icon: Boxes,
+      tone: "sky",
     },
     {
       label: "Quantity on hand",
       value: formatQuantity(inventory.totalQuantityOnHand),
       hint: "Total units across all locations",
       icon: Activity,
+      tone: "emerald",
     },
     {
       label: "Low-stock items",
       value: formatQuantity(inventory.lowStockItems),
       hint: "Above zero, at or below reorder level",
       icon: CircleAlert,
+      tone: "amber",
     },
     {
       label: "Out-of-stock items",
       value: formatQuantity(inventory.outOfStockItems),
       hint: "Items with no quantity on hand",
       icon: ArrowLeftRight,
+      tone: "rose",
     },
   ];
 
