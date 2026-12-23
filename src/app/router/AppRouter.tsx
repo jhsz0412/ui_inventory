@@ -2,6 +2,8 @@ import { BrowserRouter, Route, Routes } from "react-router-dom";
 import AppLayout from "@/components/layout/AppLayout";
 import PlaceholderPage from "@/components/shared/PlaceholderPage";
 import DashboardPage from "@/features/dashboard/pages/DashboardPage";
+import SystemDashboardPage from "@/features/system-dashboard/pages/SystemDashboardPage";
+import { SYSTEM_DASHBOARD_PERMISSIONS } from "@/features/system-dashboard/permissions";
 import LoginPage from "@/features/auth/pages/LoginPage";
 import ProtectedRoute from "@/app/router/ProtectedRoute";
 import PermissionRoute from "@/app/router/PermissionRoute";
@@ -62,6 +64,18 @@ export default function AppRouter() {
           <Route element={<AppLayout />}>
             <Route index element={<DashboardPage />} />
             <Route path="dashboard" element={<DashboardPage />} />
+            <Route
+              element={
+                <PermissionRoute
+                  permission={SYSTEM_DASHBOARD_PERMISSIONS.read}
+                />
+              }
+            >
+              <Route
+                path="system-dashboard"
+                element={<SystemDashboardPage />}
+              />
+            </Route>
             <Route
               element={
                 <PermissionRoute
