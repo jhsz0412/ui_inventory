@@ -60,3 +60,41 @@ it("hides management controls for a department the API marks read-only", async (
   await waitFor(() => expect(api.getApprovalWorkflowsByDepartment).toHaveBeenCalledWith(finance.id, undefined));
   expect(screen.queryByRole("button", { name: "Create workflow" })).toBeNull();
 });
+
+it("renders workflow status actions and ordered approvers", async () => {
+  api.getApprovalWorkflowDepartments.mockResolvedValue([finance]);
+  api.getApprovalWorkflowsByDepartment.mockResolvedValue([
+    {
+      id: "wf-active",
+      departmentId: finance.id,
+      approvalType: 1,
+      name: "Finance requisition chain",
+      isActive: true,
+      createdAtUtc: "2026-01-01T00:00:00Z",
+      updatedAtUtc: "2026-01-02T00:00:00Z",
+      steps: [
+        { id: "step-2", approverEmployeeId: "a2", approverEmployeeName: "Ben Lim", sequenceOrder: 2 },
+        { id: "step-1", approverEmployeeId: "a1", approverEmployeeName: "Ana Cruz", sequenceOrder: 1 },
+      ],
+    },
+    {
+      id: "wf-inactive",
+      departmentId: finance.id,
+      approvalType: 2,
+      name: "Finance PPMP chain",
+      isActive: false,
+      createdAtUtc: "2026-01-03T00:00:00Z",
+      updatedAtUtc: "2026-01-04T00:00:00Z",
+      steps: [
+        { id: "step-3", approverEmployeeId: "a1", approverEmployeeName: "Ana Cruz", sequenceOrder: 1 },
+      ],
+    },
+  ]);
+  renderPage();
+
+  await screen.findByText("Finance requisition chain");
+  expect(screen.getByText("Ana Cruz · Ben Lim")).toBeTruthy();
+  expect(screen.getByText("Finance PPMP chain")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Edit Finance PPMP chain" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Edit Finance requisition chain" })).toBeNull();
+});

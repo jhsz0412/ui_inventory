@@ -1,20 +1,26 @@
 import {
   ChevronLeft,
   ChevronRight,
+  ClipboardList,
   Eye,
+  FileText,
   Inbox,
   LoaderCircle,
   Lock,
-  RefreshCw,
+  X,
 } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import ApprovalStatusBadge from "@/features/approvals/components/ApprovalStatusBadge";
+import {
+  ApprovalSummaryCard,
+  ApprovalTypeBadge,
+  ApprovalWorkspaceHeader,
+} from "@/features/approvals/components/ApprovalWorkspace";
 import { useApprovalInbox } from "@/features/approvals/hooks/use-approvals";
 import { APPROVAL_PERMISSIONS } from "@/features/approvals/permissions";
 import {
   getApprovalsErrorMessage,
-  getApprovalTypeLabel,
   toPpmpStatus,
   toRequisitionStatus,
 } from "@/features/approvals/utils/approval-utils";
@@ -25,7 +31,6 @@ import { PLANNING_PERMISSIONS } from "@/features/planning/shared/permissions";
 import PpmpStatusBadge from "@/features/planning/components/PpmpStatusBadge";
 import RequisitionStatusBadge from "@/features/requisitions/components/RequisitionStatusBadge";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 
 const PAGE_SIZE = 20;
 
@@ -60,6 +65,9 @@ export default function ApprovalInboxPage() {
   const totalCount = inboxQuery.data?.totalCount ?? 0;
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
   const hasDepartmentFilter = departmentId !== "";
+  const summaryUnavailable = inboxQuery.isPending || inboxQuery.isError;
+  const requisitionCount = items.filter((item) => item.approvalType !== 2).length;
+  const ppmpCount = items.filter((item) => item.approvalType === 2).length;
 
   function updateDepartmentFilter(value: string) {
     const nextParams = new URLSearchParams(searchParams);
@@ -88,12 +96,12 @@ export default function ApprovalInboxPage() {
           <h1 className="mt-1 text-2xl font-bold tracking-tight">
             My Approval Inbox
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
             Requisitions and PPMPs currently waiting for your decision.
           </p>
         </div>
 
-        <div className="flex flex-col items-center rounded-xl border border-border bg-card p-12 text-center">
+        <div className="flex flex-col items-center rounded-xl border border-border bg-card p-12 text-center shadow-sm">
           <span className="flex size-11 items-center justify-center rounded-full bg-muted text-muted-foreground">
             <Lock className="size-5" aria-hidden="true" />
           </span>
@@ -118,41 +126,37 @@ export default function ApprovalInboxPage() {
 
   return (
     <section className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-sm font-medium text-primary">APPROVALS</p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight">
-            My Approval Inbox
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Requisitions and PPMPs currently waiting for your decision. The
-            inbox is limited to your authenticated employee record.
-          </p>
-        </div>
+      <ApprovalWorkspaceHeader
+        title="My Approval Inbox"
+        description="Requisitions and PPMPs currently waiting for your decision. The inbox is limited to your authenticated employee record."
+        onRefresh={() => void inboxQuery.refetch()}
+        isFetching={inboxQuery.isFetching}
+      />
 
-        <div className="flex flex-wrap gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => void inboxQuery.refetch()}
-            disabled={inboxQuery.isFetching}
-            className="h-10 px-4"
-          >
-            <RefreshCw
-              className={cn(
-                "size-4",
-                inboxQuery.isFetching && "animate-spin",
-              )}
-              aria-hidden="true"
-            />
-            {inboxQuery.isFetching ? "Refreshing..." : "Refresh"}
-          </Button>
-        </div>
+      <div className="grid gap-4 sm:grid-cols-3">
+        <ApprovalSummaryCard
+          label="Pending approvals"
+          value={summaryUnavailable ? "—" : String(totalCount)}
+          hint="Waiting for your decision"
+          icon={Inbox}
+        />
+        <ApprovalSummaryCard
+          label="Requisitions"
+          value={summaryUnavailable ? "—" : String(requisitionCount)}
+          hint="Shown on this page"
+          icon={ClipboardList}
+        />
+        <ApprovalSummaryCard
+          label="PPMPs"
+          value={summaryUnavailable ? "—" : String(ppmpCount)}
+          hint="Shown on this page"
+          icon={FileText}
+        />
       </div>
 
-      <div className="rounded-xl border border-border bg-card">
+      <div className="rounded-xl border border-border bg-card shadow-sm">
         <div className="border-b border-border p-4">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
             <div>
               <h2 className="font-semibold">Pending approvals</h2>
               <p className="mt-1 text-sm text-muted-foreground">
@@ -164,13 +168,13 @@ export default function ApprovalInboxPage() {
               </p>
             </div>
 
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              <div>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+              <div className="w-full sm:w-64">
                 <label
                   htmlFor="inbox-department-filter"
-                  className="sr-only"
+                  className="mb-1.5 block text-xs font-medium text-muted-foreground"
                 >
-                  Filter approval inbox by department
+                  Department
                 </label>
                 <select
                   id="inbox-department-filter"
@@ -181,7 +185,7 @@ export default function ApprovalInboxPage() {
                   disabled={
                     departmentsQuery.isPending || departmentsQuery.isError
                   }
-                  className={selectClassName}
+                  className={`${selectClassName} sm:w-full`}
                 >
                   <option value="">All departments</option>
                   {departments.map((department) => (
@@ -192,6 +196,18 @@ export default function ApprovalInboxPage() {
                   ))}
                 </select>
               </div>
+
+              {hasDepartmentFilter && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => updateDepartmentFilter("")}
+                  className="h-10 px-3"
+                >
+                  <X className="size-4" aria-hidden="true" />
+                  Clear filter
+                </Button>
+              )}
             </div>
           </div>
 
@@ -214,9 +230,12 @@ export default function ApprovalInboxPage() {
             Loading pending approvals...
           </div>
         ) : inboxQuery.isError ? (
-          <div className="p-8 text-center">
-            <p className="font-medium">Unable to load your approval inbox</p>
-            <p className="mt-2 text-sm text-muted-foreground">
+          <div className="flex flex-col items-center p-8 text-center">
+            <span className="flex size-11 items-center justify-center rounded-full bg-destructive/10 text-destructive">
+              <Inbox className="size-5" aria-hidden="true" />
+            </span>
+            <p className="mt-3 font-medium">Unable to load your approval inbox</p>
+            <p className="mt-1 max-w-md text-sm text-muted-foreground">
               {loadErrorMessage}
             </p>
             <Button
@@ -257,31 +276,13 @@ export default function ApprovalInboxPage() {
         ) : (
           <>
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
+              <table className="w-full min-w-[58rem] text-left text-sm">
                 <thead className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
                   <tr>
-                    <th
-                      scope="col"
-                      className="whitespace-nowrap px-4 py-3 font-medium"
-                    >
-                      Type
+                    <th scope="col" className="px-4 py-3 font-medium">
+                      Document
                     </th>
-                    <th
-                      scope="col"
-                      className="whitespace-nowrap px-4 py-3 font-medium"
-                    >
-                      Reference
-                    </th>
-                    <th
-                      scope="col"
-                      className="whitespace-nowrap px-4 py-3 font-medium"
-                    >
-                      Department
-                    </th>
-                    <th
-                      scope="col"
-                      className="whitespace-nowrap px-4 py-3 font-medium"
-                    >
+                    <th scope="col" className="px-4 py-3 font-medium">
                       Requester
                     </th>
                     <th
@@ -289,12 +290,6 @@ export default function ApprovalInboxPage() {
                       className="whitespace-nowrap px-4 py-3 font-medium"
                     >
                       Requested
-                    </th>
-                    <th
-                      scope="col"
-                      className="whitespace-nowrap px-4 py-3 font-medium"
-                    >
-                      Approval started
                     </th>
                     <th
                       scope="col"
@@ -331,7 +326,7 @@ export default function ApprovalInboxPage() {
                         (department) =>
                           department.id === item.departmentId,
                       )?.name;
-                    const typeLabel = getApprovalTypeLabel(item.approvalType);
+                    const typeLabel = item.approvalType === 2 ? "ppmp" : "requisition";
                     const isPpmp = item.approvalType === 2;
                     const requisitionStatus = isPpmp
                       ? null
@@ -347,28 +342,35 @@ export default function ApprovalInboxPage() {
                     return (
                       <tr
                         key={item.stepId}
-                        className="hover:bg-muted/30"
+                        className="align-top hover:bg-muted/30"
                       >
-                        <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
-                          {typeLabel}
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-3 font-medium">
-                          {item.subjectNumber || "—"}
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
-                          {departmentName ?? "—"}
+                        <td className="px-4 py-3">
+                          <p className="font-semibold">
+                            {item.subjectNumber || "—"}
+                          </p>
+                          <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                            <ApprovalTypeBadge
+                              approvalType={item.approvalType}
+                            />
+                            <span className="text-xs text-muted-foreground">
+                              {departmentName ?? "—"}
+                            </span>
+                          </div>
                         </td>
                         <td className="px-4 py-3">
                           {item.requestedByEmployeeName ?? "—"}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
-                          {formatDateTime(item.requestedAtUtc)}
+                        <td className="whitespace-nowrap px-4 py-3 text-xs">
+                          <p>{formatDateTime(item.requestedAtUtc)}</p>
+                          <p className="mt-1 text-muted-foreground">
+                            Approval started{" "}
+                            {formatDateTime(item.approvalStartedAtUtc)}
+                          </p>
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
-                          {formatDateTime(item.approvalStartedAtUtc)}
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-3 text-center tabular-nums">
-                          {item.currentSequenceOrder} of {item.totalSteps}
+                        <td className="whitespace-nowrap px-4 py-3 text-center">
+                          <span className="inline-flex items-center rounded-full bg-muted px-2.5 py-1 text-xs font-medium tabular-nums text-muted-foreground">
+                            {item.currentSequenceOrder} of {item.totalSteps}
+                          </span>
                         </td>
                         <td className="whitespace-nowrap px-4 py-3">
                           <ApprovalStatusBadge status={item.approvalStatus} />
@@ -397,20 +399,19 @@ export default function ApprovalInboxPage() {
                             {canOpen ? (
                               <Link
                                 to={detailsPath}
-                                aria-label={`View ${typeLabel.toLowerCase()} ${
-                                  item.subjectNumber
-                                }`}
-                                title={`View ${typeLabel.toLowerCase()}`}
+                                aria-label={`View ${typeLabel} ${item.subjectNumber}`}
+                                title={`View ${typeLabel}`}
                                 className={buttonVariants({
-                                  variant: "ghost",
-                                  size: "icon",
-                                  className: "text-muted-foreground",
+                                  variant: "outline",
+                                  size: "sm",
+                                  className: "gap-1.5",
                                 })}
                               >
                                 <Eye
-                                  className="size-4"
+                                  className="size-3.5"
                                   aria-hidden="true"
                                 />
+                                View
                               </Link>
                             ) : (
                               <span
@@ -429,7 +430,10 @@ export default function ApprovalInboxPage() {
               </table>
             </div>
 
-            <div className="flex flex-col gap-3 border-t border-border p-4 sm:flex-row sm:items-center sm:justify-between">
+            <nav
+              aria-label="Approval inbox pagination"
+              className="flex flex-col gap-3 border-t border-border p-4 sm:flex-row sm:items-center sm:justify-between"
+            >
               <p className="text-sm text-muted-foreground">
                 Page {page} of {totalPages} · {totalCount} approval
                 {totalCount === 1 ? "" : "s"}
@@ -457,7 +461,7 @@ export default function ApprovalInboxPage() {
                   <ChevronRight className="size-4" aria-hidden="true" />
                 </Button>
               </div>
-            </div>
+            </nav>
           </>
         )}
       </div>

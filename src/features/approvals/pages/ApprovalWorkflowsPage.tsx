@@ -8,14 +8,21 @@ import {
   Pencil,
   Plus,
   Power,
-  RefreshCw,
   Workflow,
 } from "lucide-react";
 
 import WorkflowDetailsDialog from "@/features/approvals/components/WorkflowDetailsDialog";
 import WorkflowForm from "@/features/approvals/components/WorkflowForm";
 import WorkflowStatusDialog from "@/features/approvals/components/WorkflowStatusDialog";
-import { useApprovalWorkflowDepartments, useApprovalWorkflowsByDepartment } from "@/features/approvals/hooks/use-approvals";
+import {
+  ApprovalSummaryCard,
+  ApprovalTypeBadge,
+  ApprovalWorkspaceHeader,
+} from "@/features/approvals/components/ApprovalWorkspace";
+import {
+  useApprovalWorkflowDepartments,
+  useApprovalWorkflowsByDepartment,
+} from "@/features/approvals/hooks/use-approvals";
 import { APPROVAL_PERMISSIONS } from "@/features/approvals/permissions";
 import type {
   ApprovalType,
@@ -27,7 +34,6 @@ import {
   getApprovalTypeLabel,
 } from "@/features/approvals/utils/approval-utils";
 import { usePermissions } from "@/features/auth/hooks/use-permissions";
-import StatCard from "@/features/organization/shared/components/StatCard";
 import StatusBadge from "@/features/organization/shared/components/StatusBadge";
 import { formatDateTime } from "@/features/organization/shared/utils/date";
 import { Button } from "@/components/ui/button";
@@ -62,9 +68,14 @@ export default function ApprovalWorkflowsPage() {
 
   const departmentsQuery = useApprovalWorkflowDepartments(canRead);
   const departments = departmentsQuery.data ?? [];
-  const selectedDepartment = departments.find((department) => department.id === selectedDepartmentId)
-    ?? departments.find((department) => department.isActive && department.canManage)
-    ?? departments[0];
+  const selectedDepartment =
+    departments.find(
+      (department) => department.id === selectedDepartmentId,
+    ) ??
+    departments.find(
+      (department) => department.isActive && department.canManage,
+    ) ??
+    departments[0];
   const effectiveDepartmentId = selectedDepartment?.id ?? "";
   const canManage = selectedDepartment?.canManage === true;
 
@@ -80,6 +91,10 @@ export default function ApprovalWorkflowsPage() {
 
   const activeCount = workflows.filter((workflow) => workflow.isActive).length;
   const inactiveCount = workflows.length - activeCount;
+  const summaryUnavailable =
+    !effectiveDepartmentId ||
+    workflowsQuery.isPending ||
+    workflowsQuery.isError;
 
   useEffect(() => {
     if (!successMessage) return;
@@ -143,13 +158,13 @@ export default function ApprovalWorkflowsPage() {
           <h1 className="mt-1 text-2xl font-bold tracking-tight">
             Approval Workflows
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
             Configure the ordered approver chain requisitions and PPMPs must
             pass through, per department and approval type.
           </p>
         </div>
 
-        <div className="flex flex-col items-center rounded-xl border border-border bg-card p-12 text-center">
+        <div className="flex flex-col items-center rounded-xl border border-border bg-card p-12 text-center shadow-sm">
           <span className="flex size-11 items-center justify-center rounded-full bg-muted text-muted-foreground">
             <Lock className="size-5" aria-hidden="true" />
           </span>
@@ -167,20 +182,16 @@ export default function ApprovalWorkflowsPage() {
 
   return (
     <section className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-sm font-medium text-primary">APPROVALS</p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight">
-            Approval Workflows
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Configure the ordered approver chain requisitions and PPMPs must
-            pass through, per department and approval type.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          {canManage && (
+      <ApprovalWorkspaceHeader
+        title="Approval Workflows"
+        description="Configure the ordered approver chain requisitions and PPMPs must pass through, per department and approval type."
+        onRefresh={() => void workflowsQuery.refetch()}
+        isFetching={workflowsQuery.isFetching}
+        refreshDisabled={
+          !effectiveDepartmentId || workflowsQuery.isPending
+        }
+        actions={
+          canManage && (
             <Button
               type="button"
               onClick={() => setIsCreateOpen(true)}
@@ -190,30 +201,9 @@ export default function ApprovalWorkflowsPage() {
               <Plus className="size-4" aria-hidden="true" />
               Create workflow
             </Button>
-          )}
-
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => void workflowsQuery.refetch()}
-            disabled={
-              !effectiveDepartmentId ||
-              workflowsQuery.isFetching ||
-              workflowsQuery.isPending
-            }
-            className="h-10 px-4"
-          >
-            <RefreshCw
-              className={cn(
-                "size-4",
-                workflowsQuery.isFetching && "animate-spin",
-              )}
-              aria-hidden="true"
-            />
-            {workflowsQuery.isFetching ? "Refreshing..." : "Refresh"}
-          </Button>
-        </div>
-      </div>
+          )
+        }
+      />
 
       {successMessage && (
         <div
@@ -228,136 +218,138 @@ export default function ApprovalWorkflowsPage() {
         </div>
       )}
 
-      <div className="rounded-xl border border-border bg-card p-4">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 className="font-semibold">Filters</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Select a department and approval type to view and manage its
-              workflows.
-            </p>
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-2 lg:w-[36rem]">
-            <div>
-              <label
-                htmlFor="workflow-department-filter"
-                className="sr-only"
-              >
-                Select department
-              </label>
-              <select
-                id="workflow-department-filter"
-                value={effectiveDepartmentId}
-                onChange={(event) => {
-                  setSelectedDepartmentId(event.target.value);
-                  setEditWorkflowId(null);
-                  setDetailsWorkflowId(null);
-                }}
-                disabled={
-                  departmentsQuery.isPending || departmentsQuery.isError
-                }
-                className={selectClassName}
-              >
-                {departments.length === 0 && (
-                  <option value="">No departments available</option>
-                )}
-                {departments.map((department) => (
-                  <option key={department.id} value={department.id}>
-                    {department.code ? `${department.code} — ` : ""}{department.name}
-                    {!department.isActive ? " (Inactive)" : ""}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label
-                htmlFor="workflow-approval-type-filter"
-                className="sr-only"
-              >
-                Select approval type
-              </label>
-              <select
-                id="workflow-approval-type-filter"
-                value={selectedApprovalType}
-                onChange={(event) => {
-                  const value = event.target.value;
-
-                  setSelectedApprovalType(
-                    value === "all" ? "all" : (Number(value) as ApprovalType),
-                  );
-                  setEditWorkflowId(null);
-                  setDetailsWorkflowId(null);
-                }}
-                className={selectClassName}
-              >
-                <option value="all">All approval types</option>
-                {APPROVAL_TYPE_OPTIONS.map((approvalType) => (
-                  <option key={approvalType} value={String(approvalType)}>
-                    {getApprovalTypeLabel(approvalType)}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-        </div>
-
-        {departmentsQuery.isError && (
-          <p role="alert" className="mt-3 text-sm text-destructive">
-            {getApprovalsErrorMessage(
-              departmentsQuery.error,
-              "Unable to load departments.",
-            )}
-          </p>
-        )}
-
-        {!departmentsQuery.isPending &&
-          !departmentsQuery.isError &&
-          departments.length === 0 && (
-            <p className="mt-3 text-sm text-muted-foreground">
-              No departments are available. Create a department before
-              configuring approval workflows.
-            </p>
-          )}
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-3">
-        <StatCard
+      <div className="grid gap-4 sm:grid-cols-3">
+        <ApprovalSummaryCard
           label="Workflows"
-          value={workflowsQuery.isSuccess ? workflows.length : "—"}
+          value={
+            summaryUnavailable ? "—" : String(workflows.length)
+          }
+          hint="Matching the selected filters"
           icon={Workflow}
         />
-        <StatCard
+        <ApprovalSummaryCard
           label="Active"
-          value={workflowsQuery.isSuccess ? activeCount : "—"}
+          value={summaryUnavailable ? "—" : String(activeCount)}
+          hint="Currently governing new approvals"
           icon={CheckCircle2}
           valueClassName="text-emerald-700 dark:text-emerald-400"
         />
-        <StatCard
+        <ApprovalSummaryCard
           label="Inactive"
-          value={workflowsQuery.isSuccess ? inactiveCount : "—"}
+          value={summaryUnavailable ? "—" : String(inactiveCount)}
+          hint="Available to edit or reactivate"
           icon={CircleOff}
           valueClassName="text-muted-foreground"
         />
       </div>
 
-      <div className="rounded-xl border border-border bg-card">
+      <div className="rounded-xl border border-border bg-card shadow-sm">
         <div className="border-b border-border p-4">
-          <h2 className="font-semibold">
-            {selectedDepartment
-              ? `${selectedDepartment.name} approval workflows`
-              : "Approval workflows"}
-          </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {!effectiveDepartmentId
-              ? "Select a department to load its workflows."
-              : workflowsQuery.isPending
-                ? "Loading workflows..."
-                : `${workflows.length} workflow${
-                    workflows.length === 1 ? "" : "s"
-                  }`}
-          </p>
+          <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
+            <div>
+              <h2 className="font-semibold">
+                {selectedDepartment
+                  ? `${selectedDepartment.name} approval workflows`
+                  : "Approval workflows"}
+              </h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {!effectiveDepartmentId
+                  ? "Select a department to load its workflows."
+                  : workflowsQuery.isPending
+                    ? "Loading workflows..."
+                    : `${workflows.length} workflow${
+                        workflows.length === 1 ? "" : "s"
+                      }`}
+              </p>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2 xl:w-[34rem]">
+              <div>
+                <label
+                  htmlFor="workflow-department-filter"
+                  className="mb-1.5 block text-xs font-medium text-muted-foreground"
+                >
+                  Department
+                </label>
+                <select
+                  id="workflow-department-filter"
+                  aria-label="Select department"
+                  value={effectiveDepartmentId}
+                  onChange={(event) => {
+                    setSelectedDepartmentId(event.target.value);
+                    setEditWorkflowId(null);
+                    setDetailsWorkflowId(null);
+                  }}
+                  disabled={
+                    departmentsQuery.isPending || departmentsQuery.isError
+                  }
+                  className={selectClassName}
+                >
+                  {departments.length === 0 && (
+                    <option value="">No departments available</option>
+                  )}
+                  {departments.map((department) => (
+                    <option key={department.id} value={department.id}>
+                      {department.code ? `${department.code} — ` : ""}
+                      {department.name}
+                      {!department.isActive ? " (Inactive)" : ""}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="workflow-approval-type-filter"
+                  className="mb-1.5 block text-xs font-medium text-muted-foreground"
+                >
+                  Approval type
+                </label>
+                <select
+                  id="workflow-approval-type-filter"
+                  aria-label="Select approval type"
+                  value={selectedApprovalType}
+                  onChange={(event) => {
+                    const value = event.target.value;
+
+                    setSelectedApprovalType(
+                      value === "all"
+                        ? "all"
+                        : (Number(value) as ApprovalType),
+                    );
+                    setEditWorkflowId(null);
+                    setDetailsWorkflowId(null);
+                  }}
+                  className={selectClassName}
+                >
+                  <option value="all">All approval types</option>
+                  {APPROVAL_TYPE_OPTIONS.map((approvalType) => (
+                    <option key={approvalType} value={String(approvalType)}>
+                      {getApprovalTypeLabel(approvalType)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </div>
+
+          {departmentsQuery.isError && (
+            <p role="alert" className="mt-3 text-sm text-destructive">
+              {getApprovalsErrorMessage(
+                departmentsQuery.error,
+                "Unable to load departments.",
+              )}
+            </p>
+          )}
+
+          {!departmentsQuery.isPending &&
+            !departmentsQuery.isError &&
+            departments.length === 0 && (
+              <p className="mt-3 text-sm text-muted-foreground">
+                No departments are available. Create a department before
+                configuring approval workflows.
+              </p>
+            )}
         </div>
 
         {!effectiveDepartmentId ? (
@@ -379,9 +371,12 @@ export default function ApprovalWorkflowsPage() {
             Loading workflows...
           </div>
         ) : workflowsQuery.isError ? (
-          <div className="p-8 text-center">
-            <p className="font-medium">Unable to load workflows</p>
-            <p className="mt-2 text-sm text-muted-foreground">
+          <div className="flex flex-col items-center p-8 text-center">
+            <span className="flex size-11 items-center justify-center rounded-full bg-destructive/10 text-destructive">
+              <Workflow className="size-5" aria-hidden="true" />
+            </span>
+            <p className="mt-3 font-medium">Unable to load workflows</p>
+            <p className="mt-1 max-w-md text-sm text-muted-foreground">
               {loadErrorMessage}
             </p>
             <Button
@@ -418,17 +413,11 @@ export default function ApprovalWorkflowsPage() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+            <table className="w-full min-w-[52rem] text-left text-sm">
               <thead className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
                   <th scope="col" className="px-4 py-3 font-medium">
-                    Workflow name
-                  </th>
-                  <th
-                    scope="col"
-                    className="whitespace-nowrap px-4 py-3 font-medium"
-                  >
-                    Type
+                    Workflow
                   </th>
                   <th
                     scope="col"
@@ -436,10 +425,7 @@ export default function ApprovalWorkflowsPage() {
                   >
                     Status
                   </th>
-                  <th
-                    scope="col"
-                    className="whitespace-nowrap px-4 py-3 text-right font-medium"
-                  >
+                  <th scope="col" className="px-4 py-3 font-medium">
                     Approvers
                   </th>
                   <th
@@ -458,80 +444,105 @@ export default function ApprovalWorkflowsPage() {
               </thead>
 
               <tbody className="divide-y divide-border">
-                {workflows.map((workflow) => (
-                  <tr key={workflow.id} className="hover:bg-muted/30">
-                    <td className="px-4 py-3 font-medium">{workflow.name}</td>
-                    <td className="whitespace-nowrap px-4 py-3">
-                      <span className="inline-flex items-center rounded-full border border-border bg-muted/50 px-2 py-0.5 text-xs font-medium">
-                        {getApprovalTypeLabel(workflow.approvalType)}
-                      </span>
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3">
-                      <StatusBadge isActive={workflow.isActive} />
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
-                      {workflow.steps.length}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
-                      {formatDateTime(workflow.updatedAtUtc)}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3">
-                      <div className="flex items-center justify-end gap-1">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => setDetailsWorkflowId(workflow.id)}
-                          aria-label={`View details for ${workflow.name}`}
-                          title="View details and audit history"
-                          className="text-muted-foreground"
-                        >
-                          <Eye className="size-4" aria-hidden="true" />
-                        </Button>
+                {workflows.map((workflow) => {
+                  const approverNames = [...workflow.steps]
+                    .sort(
+                      (left, right) => left.sequenceOrder - right.sequenceOrder,
+                    )
+                    .map((step) => step.approverEmployeeName ?? "Unassigned")
+                    .join(" · ");
 
-                        {canManage && !workflow.isActive && (
+                  return (
+                    <tr
+                      key={workflow.id}
+                      className="align-top hover:bg-muted/30"
+                    >
+                      <td className="px-4 py-3">
+                        <p className="font-semibold">{workflow.name}</p>
+                        <div className="mt-1.5">
+                          <ApprovalTypeBadge
+                            approvalType={workflow.approvalType}
+                          />
+                        </div>
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3">
+                        <StatusBadge isActive={workflow.isActive} />
+                      </td>
+                      <td className="px-4 py-3">
+                        <p className="font-medium tabular-nums">
+                          {workflow.steps.length}{" "}
+                          {workflow.steps.length === 1 ? "step" : "steps"}
+                        </p>
+                        {approverNames && (
+                          <p
+                            className="mt-1 max-w-[18rem] truncate text-xs text-muted-foreground"
+                            title={approverNames}
+                          >
+                            {approverNames}
+                          </p>
+                        )}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
+                        {formatDateTime(workflow.updatedAtUtc)}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3">
+                        <div className="flex items-center justify-end gap-1">
                           <Button
                             type="button"
                             variant="ghost"
                             size="icon"
-                            onClick={() => setEditWorkflowId(workflow.id)}
-                            aria-label={`Edit ${workflow.name}`}
-                            title="Edit workflow"
+                            onClick={() => setDetailsWorkflowId(workflow.id)}
+                            aria-label={`View details for ${workflow.name}`}
+                            title="View details and audit history"
                             className="text-muted-foreground"
                           >
-                            <Pencil className="size-4" aria-hidden="true" />
+                            <Eye className="size-4" aria-hidden="true" />
                           </Button>
-                        )}
 
-                        {canManage && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => setStatusWorkflow(workflow)}
-                            aria-label={
-                              workflow.isActive
-                                ? `Deactivate ${workflow.name}`
-                                : `Activate ${workflow.name}`
-                            }
-                            title={
-                              workflow.isActive
-                                ? "Deactivate workflow"
-                                : "Activate workflow"
-                            }
-                            className={cn(
-                              workflow.isActive
-                                ? "text-amber-700 hover:bg-amber-500/10 hover:text-amber-700 dark:text-amber-400"
-                                : "text-emerald-700 hover:bg-emerald-500/10 hover:text-emerald-700 dark:text-emerald-400",
-                            )}
-                          >
-                            <Power className="size-4" aria-hidden="true" />
-                          </Button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                          {canManage && !workflow.isActive && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => setEditWorkflowId(workflow.id)}
+                              aria-label={`Edit ${workflow.name}`}
+                              title="Edit workflow"
+                              className="text-muted-foreground"
+                            >
+                              <Pencil className="size-4" aria-hidden="true" />
+                            </Button>
+                          )}
+
+                          {canManage && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => setStatusWorkflow(workflow)}
+                              aria-label={
+                                workflow.isActive
+                                  ? `Deactivate ${workflow.name}`
+                                  : `Activate ${workflow.name}`
+                              }
+                              title={
+                                workflow.isActive
+                                  ? "Deactivate workflow"
+                                  : "Activate workflow"
+                              }
+                              className={cn(
+                                workflow.isActive
+                                  ? "text-amber-700 hover:bg-amber-500/10 hover:text-amber-700 dark:text-amber-400"
+                                  : "text-emerald-700 hover:bg-emerald-500/10 hover:text-emerald-700 dark:text-emerald-400",
+                              )}
+                            >
+                              <Power className="size-4" aria-hidden="true" />
+                            </Button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
