@@ -1,4 +1,4 @@
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { LoaderCircle } from "lucide-react";
@@ -94,7 +94,7 @@ export default function MenuItemForm({
     register,
     handleSubmit,
     setValue,
-    watch,
+    control,
     formState: { errors, isSubmitting },
   } = useForm<MenuItemFormValues>({
     resolver: zodResolver(
@@ -189,7 +189,7 @@ export default function MenuItemForm({
     ? getSaveErrorMessage(saveMutation.error, isEditing)
     : "";
   const idPrefix = isEditing ? "edit-menu-item" : "create-menu-item";
-  const iconValue = watch("icon") ?? "";
+  const iconValue = useWatch({ control, name: "icon" }) ?? "";
 
   return (
     <form

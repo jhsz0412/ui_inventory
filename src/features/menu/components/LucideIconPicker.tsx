@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { createElement, useCallback, useMemo, useState } from "react";
 import { ChevronDown, Search } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -55,7 +55,11 @@ export default function LucideIconPicker({
     });
   }, [search, componentNames]);
 
-  const Icon = resolveMenuIcon(value || null);
+  const selectedIcon = createElement(resolveMenuIcon(value || null), {
+    size: 14,
+    strokeWidth: 1.8,
+    "aria-hidden": true,
+  });
 
   const handleSelect = useCallback(
     (componentName: string) => {
@@ -98,7 +102,7 @@ export default function LucideIconPicker({
         )}
       >
         <span className="shrink-0 rounded-lg border border-border bg-muted/50 p-1.5 text-muted-foreground">
-          <Icon size={14} strokeWidth={1.8} aria-hidden="true" />
+          {selectedIcon}
         </span>
         <span className="flex-1 truncate text-sm">
           {value || "No icon selected"}

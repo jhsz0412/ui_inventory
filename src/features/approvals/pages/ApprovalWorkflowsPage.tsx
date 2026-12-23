@@ -21,7 +21,7 @@ import {
 } from "@/features/approvals/components/ApprovalWorkspace";
 import {
   useApprovalWorkflowDepartments,
-  useApprovalWorkflowsByDepartment,
+  useApprovalWorkflowsByDepartments,
 } from "@/features/approvals/hooks/use-approvals";
 import { APPROVAL_PERMISSIONS } from "@/features/approvals/permissions";
 import type {
@@ -55,8 +55,9 @@ export default function ApprovalWorkflowsPage() {
   const { hasPermission } = usePermissions();
   const canRead = hasPermission(APPROVAL_PERMISSIONS.workflowsRead);
 
-  const [selectedDepartmentId, setSelectedDepartmentId] =
-    useState(ALL_DEPARTMENTS);
+  const [selectedDepartmentId, setSelectedDepartmentId] = useState(
+    ALL_DEPARTMENTS,
+  );
   const [selectedApprovalType, setSelectedApprovalType] = useState<
     ApprovalType | "all"
   >("all");
@@ -71,15 +72,48 @@ export default function ApprovalWorkflowsPage() {
   const [successMessage, setSuccessMessage] = useState("");
 
   const departmentsQuery = useApprovalWorkflowDepartments(canRead);
-  const departments = departmentsQuery.data ?? [];
-  const selectedDepartment =
-    departments.find((department) => department.id === selectedDepartmentId) ??
-    departments.find(
-      (department) => department.isActive && department.canManage,
-    ) ??
-    departments[0];
-  const effectiveDepartmentId = selectedDepartment?.id ?? "";
-  const canManage = selectedDepartment?.canManage === true;
+  const departments = useMemo(
+    () => departmentsQuery.data ?? [],
+    [departmentsQuery.data],
+  );
+  // The API returns every department only for organization-wide readers
+  // (System Administrator/global read and the processing department). A
+  // department-scoped user receives only their own department.
+  const canViewAllDepartments = departments.length > 1;
+  const departmentById = useMemo(
+    () => new Map(departments.map((department) => [department.id, department])),
+    [departments],
+  );
+
+  const fallbackDepartmentId = canViewAllDepartments
+    ? ALL_DEPARTMENTS
+    : (departments[0]?.id ?? "");
+  const effectiveDepartmentId =
+    selectedDepartmentId === ALL_DEPARTMENTS ||
+    !departmentById.has(selectedDepartmentId)
+      ? fallbackDepartmentId
+      : selectedDepartmentId;
+  const isAllDepartments = effectiveDepartmentId === ALL_DEPARTMENTS;
+  const selectedDepartment = isAllDepartments
+    ? undefined
+    : departmentById.get(effectiveDepartmentId);
+  const workflowDepartmentIds = useMemo(
+    () =>
+      isAllDepartments
+        ? departments.map((department) => department.id)
+        : effectiveDepartmentId
+          ? [effectiveDepartmentId]
+          : [],
+    [departments, effectiveDepartmentId, isAllDepartments],
+  );
+  const canManage = isAllDepartments
+    ? departments.some((department) => department.canManage)
+    : selectedDepartment?.canManage === true;
+  const canCreate = isAllDepartments
+    ? departments.some(
+        (department) => department.canManage && department.isActive,
+      )
+    : selectedDepartment?.canManage === true && selectedDepartment.isActive;
 
   const workflowsQuery = useApprovalWorkflowsByDepartments(
     workflowDepartmentIds,
@@ -243,9 +277,11 @@ export default function ApprovalWorkflowsPage() {
           <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
             <div>
               <h2 className="font-semibold">
-                {selectedDepartment
-                  ? `${selectedDepartment.name} approval workflows`
-                  : "Approval workflows"}
+                {isAllDepartments
+                  ? "All departments approval workflows"
+                  : selectedDepartment
+                    ? `${selectedDepartment.name} approval workflows`
+                    : "Approval workflows"}
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">
                 {!effectiveDepartmentId
@@ -282,6 +318,9 @@ export default function ApprovalWorkflowsPage() {
                 >
                   {departments.length === 0 && (
                     <option value="">No departments available</option>
+                  )}
+                  {canViewAllDepartments && (
+                    <option value={ALL_DEPARTMENTS}>All departments</option>
                   )}
                   {departments.map((department) => (
                     <option key={department.id} value={department.id}>
@@ -416,6 +455,14 @@ export default function ApprovalWorkflowsPage() {
                   <th scope="col" className="px-4 py-3 font-medium">
                     Workflow
                   </th>
+                  {isAllDepartments && (
+                    <th
+                      scope="col"
+                      className="whitespace-nowrap px-4 py-3 font-medium"
+                    >
+                      Department
+                    </th>
+                  )}
                   <th
                     scope="col"
                     className="whitespace-nowrap px-4 py-3 font-medium"
@@ -442,6 +489,11 @@ export default function ApprovalWorkflowsPage() {
 
               <tbody className="divide-y divide-border">
                 {workflows.map((workflow) => {
+                  const workflowDepartment = departmentById.get(
+                    workflow.departmentId,
+                  );
+                  const canManageWorkflow =
+                    workflowDepartment?.canManage === true;
                   const approverNames = [...workflow.steps]
                     .sort(
                       (left, right) => left.sequenceOrder - right.sequenceOrder,
@@ -462,6 +514,11 @@ export default function ApprovalWorkflowsPage() {
                           />
                         </div>
                       </td>
+                      {isAllDepartments && (
+                        <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
+                          {workflowDepartment?.name ?? "—"}
+                        </td>
+                      )}
                       <td className="whitespace-nowrap px-4 py-3">
                         <StatusBadge isActive={workflow.isActive} />
                       </td>
@@ -496,7 +553,7 @@ export default function ApprovalWorkflowsPage() {
                             <Eye className="size-4" aria-hidden="true" />
                           </Button>
 
-                          {canManage && !workflow.isActive && (
+                          {canManageWorkflow && !workflow.isActive && (
                             <Button
                               type="button"
                               variant="ghost"
@@ -510,7 +567,7 @@ export default function ApprovalWorkflowsPage() {
                             </Button>
                           )}
 
-                          {canManage && (
+                          {canManageWorkflow && (
                             <Button
                               type="button"
                               variant="ghost"

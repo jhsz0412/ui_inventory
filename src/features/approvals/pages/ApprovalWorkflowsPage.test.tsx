@@ -198,3 +198,53 @@ it("renders workflow status actions and ordered approvers", async () => {
     screen.queryByRole("button", { name: "Edit Finance requisition chain" }),
   ).toBeNull();
 });
+
+it("defaults organization-wide readers to all departments and loads every department", async () => {
+  api.getApprovalWorkflowDepartments.mockResolvedValue([engineering, finance]);
+  api.getApprovalWorkflowsByDepartment.mockImplementation(
+    async (departmentId: string) =>
+      departmentId === finance.id ? [financeWorkflow] : [],
+  );
+  renderPage();
+
+  await screen.findByRole("option", { name: "All departments" });
+  expect(
+    (screen.getByLabelText("Select department") as HTMLSelectElement).value,
+  ).toBe("all");
+  await waitFor(() => {
+    expect(api.getApprovalWorkflowsByDepartment).toHaveBeenCalledWith(
+      finance.id,
+      undefined,
+    );
+    expect(api.getApprovalWorkflowsByDepartment).toHaveBeenCalledWith(
+      engineering.id,
+      undefined,
+    );
+  });
+  expect(
+    await screen.findByText("All departments approval workflows"),
+  ).toBeTruthy();
+  expect(screen.getByRole("columnheader", { name: "Department" })).toBeTruthy();
+  expect(screen.getByText("Finance approval")).toBeTruthy();
+});
+
+it("defaults department-scoped users to their own department without an all option", async () => {
+  api.getApprovalWorkflowDepartments.mockResolvedValue([
+    { ...finance, canManage: false },
+  ]);
+  renderPage();
+
+  await screen.findByRole("option", { name: /Finance/ });
+  expect(
+    screen.queryByRole("option", { name: "All departments" }),
+  ).toBeNull();
+  expect(
+    (screen.getByLabelText("Select department") as HTMLSelectElement).value,
+  ).toBe(finance.id);
+  await waitFor(() =>
+    expect(api.getApprovalWorkflowsByDepartment).toHaveBeenCalledWith(
+      finance.id,
+      undefined,
+    ),
+  );
+});
