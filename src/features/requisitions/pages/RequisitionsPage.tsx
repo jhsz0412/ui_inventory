@@ -1,11 +1,5 @@
 import { useState } from "react";
-import {
-  ClipboardList,
-  Eye,
-  LoaderCircle,
-  Plus,
-  RefreshCw,
-} from "lucide-react";
+import { ArrowUpRight, Plus } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 import CreateRequisitionForm from "@/features/requisitions/components/CreateRequisitionForm";
@@ -26,7 +20,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { cn } from "@/lib/utils";
+import {
+  RequisitionPagination,
+  RequisitionResultState,
+  RequisitionWorkspaceHeader,
+} from "@/features/requisitions/components/RequisitionWorkspace";
+import { trackingLabel } from "@/features/requisitions/types/requisition-tracking";
 
 export default function RequisitionsPage() {
   const navigate = useNavigate();
@@ -51,46 +50,18 @@ export default function RequisitionsPage() {
 
   return (
     <section className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-sm font-medium text-primary">REQUISITIONS</p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight">
-            Department Requisitions
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Manage all requisitions in your department. Authorized global users see all departments.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          {canCreate && (
-            <Button
-              onClick={() => setIsCreateOpen(true)}
-              className="h-10 px-4"
-            >
-              <Plus className="size-4" aria-hidden="true" />
-              Create requisition
-            </Button>
-          )}
-
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => void requisitionsQuery.refetch()}
-            disabled={requisitionsQuery.isFetching}
-            className="h-10 px-4"
-          >
-            <RefreshCw
-              className={cn(
-                "size-4",
-                requisitionsQuery.isFetching && "animate-spin",
-              )}
-              aria-hidden="true"
-            />
-            {requisitionsQuery.isFetching ? "Refreshing..." : "Refresh"}
+      <RequisitionWorkspaceHeader
+        title="Department Requisitions"
+        description="Find, create, and manage the requisitions you have access to."
+        onRefresh={() => void requisitionsQuery.refetch()}
+        isFetching={requisitionsQuery.isFetching}
+        actions={canCreate && (
+          <Button onClick={() => setIsCreateOpen(true)} className="h-10 px-4">
+            <Plus className="size-4" aria-hidden="true" />
+            Create requisition
           </Button>
-        </div>
-      </div>
+        )}
+      />
 
       <RequisitionListFilters
         key={filterVersion}
@@ -117,137 +88,65 @@ export default function RequisitionsPage() {
         </div>
 
         {requisitionsQuery.isPending ? (
-          <div
-            role="status"
-            className="flex items-center justify-center gap-2 p-12 text-sm text-muted-foreground"
-          >
-            <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-            Loading requisitions...
-          </div>
+          <RequisitionResultState message="Loading requisitions..." loading />
         ) : requisitionsQuery.isError ? (
-          <div role="alert" className="p-8 text-center">
-            <p className="font-medium">Unable to load requisitions</p>
-            <p className="mt-2 text-sm text-muted-foreground">
-              {loadErrorMessage}
-            </p>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => void requisitionsQuery.refetch()}
-              className="mt-4 h-10 px-4"
-            >
-              Try again
-            </Button>
-          </div>
+          <RequisitionResultState message={loadErrorMessage} onRetry={() => void requisitionsQuery.refetch()} />
         ) : requisitions.length === 0 ? (
-          <div className="flex flex-col items-center p-12 text-center">
-            <span className="flex size-11 items-center justify-center rounded-full bg-muted text-muted-foreground">
-              <ClipboardList className="size-5" aria-hidden="true" />
-            </span>
-            <p className="mt-3 font-medium">No matching requisitions</p>
-            <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-              Adjust or clear the filters, or create a requisition for your department.
-            </p>
-            {canCreate && (
-              <Button
-                onClick={() => setIsCreateOpen(true)}
-                className="mt-4 h-10 px-4"
-              >
-                <Plus className="size-4" aria-hidden="true" />
-                Create requisition
-              </Button>
-            )}
-          </div>
+          <RequisitionResultState message="No matching requisitions. Adjust or clear your filters to try again." />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
+            <table className="w-full min-w-[54rem] text-left text-sm">
+              <thead className="bg-muted/50 text-xs font-medium text-muted-foreground">
                 <tr>
-                  <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
-                    Requisition no.
-                  </th>
-                  <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
-                    Creator
-                  </th>
-                  <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
-                    Department
-                  </th>
-                  <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
-                    Fiscal year
-                  </th>
-                  <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
-                    Status
-                  </th>
-                  <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">Approval</th>
-                  <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">Fulfillment progress</th>
-                  <th scope="col" className="px-4 py-3 font-medium">
-                    Purpose
-                  </th>
-                  <th scope="col" className="whitespace-nowrap px-4 py-3 text-right font-medium">
-                    Items
-                  </th>
-                  <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
-                    Requested
-                  </th>
-                  <th scope="col" className="whitespace-nowrap px-4 py-3 text-right font-medium">
-                    Actions
-                  </th>
+                  <th scope="col" className="px-4 py-3 font-medium">Requisition</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Requested by</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Status</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Fulfillment progress</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Requested</th>
+                  <th scope="col" className="px-4 py-3 text-right font-medium">Actions</th>
                 </tr>
               </thead>
-
               <tbody className="divide-y divide-border">
                 {requisitions.map((requisition) => (
-                  <tr key={requisition.id} className="hover:bg-muted/30">
-                    <td className="whitespace-nowrap px-4 py-3 font-medium">
-                      {requisition.requisitionNumber}
+                  <tr key={requisition.id} className="align-top hover:bg-muted/30">
+                    <td className="max-w-[20rem] px-4 py-3">
+                      <p className="font-semibold">{requisition.requisitionNumber}</p>
+                      <p className="mt-1 break-words text-xs text-muted-foreground">{requisition.purpose}</p>
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3">
-                      <span className="block">
-                        {requisition.creatorName ?? "—"}
-                      </span>
-                      {requisition.recipientName && <span className="mt-0.5 block text-xs text-muted-foreground">Recipient: {requisition.recipientName}</span>}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
-                      {requisition.departmentName ?? "—"}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
-                      {requisition.fiscalYearCode ?? "—"}
+                    <td className="px-4 py-3">
+                      <p>{requisition.creatorName ?? "—"}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">{requisition.departmentName ?? "—"}</p>
+                      {requisition.recipientName && (
+                        <p className="mt-1 text-xs text-muted-foreground">Recipient: {requisition.recipientName}</p>
+                      )}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3">
                       <RequisitionStatusBadge status={requisition.status} />
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3">
-                      <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium">{requisition.approvalStatus === "NotStarted" ? "Not started" : requisition.approvalStatus === "InProgress" ? "In progress" : requisition.approvalStatus}</span>
+                      <p className="mt-1 text-xs text-muted-foreground">Approval: {trackingLabel(requisition.approvalStatus)}</p>
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-xs text-muted-foreground">
-                      {requisition.fulfillmentStatus ? <FulfillmentStatusBadge status={requisition.fulfillmentStatus} /> : <span className="block">Not started</span>}
-                      <span className="mt-1 block">Issued {requisition.issuedQuantity} / {requisition.requestedQuantity}; received {requisition.receivedQuantity}</span>
+                      {requisition.fulfillmentStatus
+                        ? <FulfillmentStatusBadge status={requisition.fulfillmentStatus} />
+                        : <span>Not started</span>}
+                      <p className="mt-1 tabular-nums">Issued {requisition.issuedQuantity} / {requisition.requestedQuantity} · Received {requisition.receivedQuantity}</p>
                     </td>
-                    <td className="max-w-sm px-4 py-3 text-muted-foreground">
-                      {requisition.purpose}
+                    <td className="whitespace-nowrap px-4 py-3 text-xs">
+                      <p>{formatDateTime(requisition.requestedAtUtc)}</p>
+                      <p className="mt-1 text-muted-foreground">
+                        {requisition.fiscalYearCode ?? "No fiscal year"} · {requisition.itemCount} {requisition.itemCount === 1 ? "item" : "items"}
+                      </p>
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
-                      {requisition.itemCount}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
-                      {formatDateTime(requisition.requestedAtUtc)}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3">
-                      <div className="flex justify-end">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() =>
-                            navigate(`/requisitions/${requisition.id}`)
-                          }
-                          aria-label={`View ${requisition.requisitionNumber}`}
-                          title="View requisition"
-                          className="text-muted-foreground"
-                        >
-                          <Eye className="size-4" aria-hidden="true" />
-                        </Button>
-                      </div>
+                    <td className="px-4 py-3 text-right">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => navigate(`/requisitions/${requisition.id}`)}
+                        aria-label={`View ${requisition.requisitionNumber}`}
+                      >
+                        View
+                        <ArrowUpRight className="size-3.5" aria-hidden="true" />
+                      </Button>
                     </td>
                   </tr>
                 ))}
@@ -255,17 +154,18 @@ export default function RequisitionsPage() {
             </table>
           </div>
         )}
-      </div>
 
-      {!requisitionsQuery.isPending && !requisitionsQuery.isError && (
-        <nav aria-label="Requisition pagination" className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-muted-foreground">Page {filters.page} of {totalPages} · {totalCount} results</p>
-          <div className="flex gap-2">
-            <Button variant="outline" disabled={filters.page <= 1 || requisitionsQuery.isFetching} onClick={() => setFilters(previous => ({ ...previous, page: previous.page - 1 }))}>Previous</Button>
-            <Button variant="outline" disabled={filters.page >= totalPages || requisitionsQuery.isFetching} onClick={() => setFilters(previous => ({ ...previous, page: previous.page + 1 }))}>Next</Button>
-          </div>
-        </nav>
-      )}
+        {!requisitionsQuery.isPending && !requisitionsQuery.isError && (
+          <RequisitionPagination
+            label="Requisition pagination"
+            page={filters.page}
+            pages={totalPages}
+            total={totalCount}
+            fetching={requisitionsQuery.isFetching}
+            onPageChange={page => setFilters(previous => ({ ...previous, page }))}
+          />
+        )}
+      </div>
 
       {isCreateOpen && (
         <Dialog

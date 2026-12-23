@@ -2,6 +2,9 @@ import { useMemo, useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
+  Check,
+  CheckCircle2,
+  CircleAlert,
   ClipboardCheck,
   ClipboardList,
   FileText,
@@ -11,6 +14,7 @@ import {
   Pause,
   Play,
   RefreshCw,
+  Search,
   Send,
   ShieldCheck,
 } from "lucide-react";
@@ -50,6 +54,7 @@ import { formatQuantity } from "@/features/planning/shared/utils/format";
 import { getApiErrorMessage } from "@/features/planning/shared/utils/errors";
 import { formatDateTime } from "@/features/organization/shared/utils/date";
 import { ApiError } from "@/services/api-error";
+import StatCard from "@/features/organization/shared/components/StatCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -96,10 +101,42 @@ export default function FulfillmentProcessingPage() {
   const queueQuery = useFulfillmentQueue();
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [queueSearch, setQueueSearch] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
   const [actionError, setActionError] = useState("");
 
   const queue = useMemo(() => queueQuery.data ?? [], [queueQuery.data]);
+
+  const filteredQueue = useMemo(() => {
+    const query = queueSearch.trim().toLowerCase();
+    if (!query) return queue;
+
+    return queue.filter(
+      (row) =>
+        row.requisitionNumber.toLowerCase().includes(query) ||
+        departmentLabel(row).toLowerCase().includes(query),
+    );
+  }, [queue, queueSearch]);
+
+  const pendingAcceptanceCount = useMemo(
+    () => queue.filter((row) => !row.fulfillmentId).length,
+    [queue],
+  );
+  const inProgressCount = useMemo(
+    () =>
+      queue.filter(
+        (row) => Boolean(row.fulfillmentId) && !isClosedStatus(row.fulfillmentStatus),
+      ).length,
+    [queue],
+  );
+  const onHoldCount = useMemo(
+    () =>
+      queue.filter(
+        (row) =>
+          Boolean(row.fulfillmentId) && row.fulfillmentStatus === "OnHold",
+      ).length,
+    [queue],
+  );
 
   const effectiveSelectedRequisitionId = useMemo(() => {
     if (queue.length === 0) return null;
@@ -220,65 +257,161 @@ export default function FulfillmentProcessingPage() {
   return (
     <PageShell>
       {successMessage && (
-        <p className="rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-400">
-          {successMessage}
-        </p>
+        <div
+          role="status"
+          className="flex items-start gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-400"
+        >
+          <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <span>{successMessage}</span>
+        </div>
       )}
 
       {actionError && (
-        <p className="rounded-md border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-700 dark:text-red-400">
-          {actionError}
-        </p>
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
+        >
+          <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <span>{actionError}</span>
+        </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[320px_1fr]">
-        <div className="rounded-xl border border-border bg-card">
-          <div className="border-b border-border p-4">
-            <h2 className="font-semibold">Active requisitions</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Select a requisition to process.
-            </p>
-          </div>
-          <ul className="divide-y divide-border">
-            {queue.map((row) => {
-              const isSelected =
-                row.requisitionId === effectiveSelectedRequisitionId;
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard label="Active requisitions" value={queue.length} icon={ClipboardList} />
+        <StatCard
+          label="Waiting acceptance"
+          value={pendingAcceptanceCount}
+          icon={Package}
+          valueClassName={pendingAcceptanceCount > 0 ? "text-amber-700 dark:text-amber-400" : undefined}
+        />
+        <StatCard
+          label="In progress"
+          value={inProgressCount}
+          icon={PackageCheck}
+          valueClassName="text-primary"
+        />
+        <StatCard
+          label="On hold"
+          value={onHoldCount}
+          icon={Pause}
+          valueClassName={onHoldCount > 0 ? "text-orange-700 dark:text-orange-400" : "text-muted-foreground"}
+        />
+      </div>
 
-              return (
-                <li key={row.requisitionId}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedId(row.requisitionId);
-                      setActionError("");
-                    }}
-                    className={cn(
-                      "w-full space-y-2 p-4 text-left transition-colors hover:bg-muted/50",
-                      isSelected && "bg-muted",
-                    )}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-medium">
-                        {row.requisitionNumber}
-                      </span>
-                      <FulfillmentStatusBadge status={row.fulfillmentStatus} />
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      {departmentLabel(row)}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {row.itemsFullyPrepared}/{row.itemCount} items prepared ·{" "}
-                      {formatQuantity(row.totalPreparedQuantity)} /{" "}
-                      {formatQuantity(row.totalApprovedQuantity)} prepared
-                    </p>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+      <div className="grid gap-5 lg:grid-cols-[340px_minmax(0,1fr)]">
+        <div className="h-fit rounded-xl border border-border bg-card">
+          <div className="space-y-3 border-b border-border p-4">
+            <div>
+              <h2 className="font-semibold">Active requisitions</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Select a requisition to process.
+              </p>
+            </div>
+            <div className="relative">
+              <label htmlFor="fulfillment-queue-search" className="sr-only">
+                Search requisitions in processing queue
+              </label>
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <Input
+                id="fulfillment-queue-search"
+                type="search"
+                value={queueSearch}
+                onChange={(event) => setQueueSearch(event.target.value)}
+                placeholder="Search number or department..."
+                className="h-10 pl-9"
+              />
+            </div>
+          </div>
+          {filteredQueue.length === 0 ? (
+            <div className="p-6 text-center text-sm text-muted-foreground">
+              <p className="font-medium text-foreground">
+                No requisitions match your search
+              </p>
+              <p className="mt-1">Try a different requisition number or department.</p>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setQueueSearch("")}
+                className="mt-4 h-9 px-3"
+              >
+                Clear search
+              </Button>
+            </div>
+          ) : (
+            <ul className="max-h-[calc(100vh-18rem)] divide-y divide-border overflow-y-auto">
+              {filteredQueue.map((row) => {
+                const isSelected =
+                  row.requisitionId === effectiveSelectedRequisitionId;
+                const progressPercent =
+                  row.totalApprovedQuantity > 0
+                    ? Math.min(
+                        100,
+                        Math.max(
+                          0,
+                          (row.totalPreparedQuantity /
+                            row.totalApprovedQuantity) *
+                            100,
+                        ),
+                      )
+                    : 0;
+
+                return (
+                  <li key={row.requisitionId}>
+                    <button
+                      type="button"
+                      aria-pressed={isSelected}
+                      onClick={() => {
+                        setSelectedId(row.requisitionId);
+                        setActionError("");
+                      }}
+                      className={cn(
+                        "w-full space-y-3 border-l-2 border-transparent p-4 text-left transition-colors hover:bg-muted/50",
+                        isSelected && "border-primary bg-primary/5",
+                      )}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                            <ClipboardList className="size-4" aria-hidden="true" />
+                          </span>
+                          <span className="truncate text-sm font-semibold">
+                            {row.requisitionNumber}
+                          </span>
+                        </div>
+                        <FulfillmentStatusBadge status={row.fulfillmentStatus} />
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        {departmentLabel(row)}
+                      </p>
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                          <span>
+                            {row.itemsFullyPrepared}/{row.itemCount} items prepared
+                          </span>
+                          <span className="tabular-nums">
+                            {formatQuantity(row.totalPreparedQuantity)} /{" "}
+                            {formatQuantity(row.totalApprovedQuantity)}
+                          </span>
+                        </div>
+                        <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+                          <div
+                            className="h-full rounded-full bg-primary transition-all"
+                            style={{ width: `${progressPercent}%` }}
+                          />
+                        </div>
+                      </div>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </div>
 
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           {selectedQueueItem && !selectedQueueItem.fulfillmentId && (
             <div className="rounded-xl border border-border bg-card p-8 text-center">
               <p className="font-medium">
@@ -359,8 +492,8 @@ export default function FulfillmentProcessingPage() {
 
 function PageShell({ children }: { children: ReactNode }) {
   return (
-    <section className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <section className="space-y-5">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-sm font-medium text-primary">OPERATIONS</p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight">
@@ -381,6 +514,78 @@ function PageShell({ children }: { children: ReactNode }) {
       </div>
       {children}
     </section>
+  );
+}
+
+function MetaTile({ label, value }: { label: string; value: ReactNode }) {
+  return (
+    <div className="min-w-0 rounded-lg border border-border bg-muted/20 p-3">
+      <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        {label}
+      </dt>
+      <dd className="mt-1 break-words text-sm font-medium">{value}</dd>
+    </div>
+  );
+}
+
+function WorkflowStepper({ details }: { details: FulfillmentDetails }) {
+  const steps = [
+    { label: "Accepted", done: true },
+    {
+      label: "Picked",
+      done: details.items.every(
+        (item) => item.preparedQuantity >= item.approvedQuantity,
+      ),
+    },
+    {
+      label: "Packed",
+      done: details.items.every(
+        (item) => item.packedQuantity >= item.preparedQuantity,
+      ),
+    },
+    { label: "Verified", done: details.isVerified },
+    { label: "Issued", done: details.issuances.length > 0 },
+  ];
+  const currentIndex = steps.findIndex((step) => !step.done);
+
+  return (
+    <ol className="grid gap-2 sm:grid-cols-5" aria-label="Fulfillment progress">
+      {steps.map((step, index) => {
+        const isCurrent = !step.done && index === currentIndex;
+
+        return (
+          <li
+            key={step.label}
+            className={cn(
+              "flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium",
+              step.done
+                ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                : isCurrent
+                  ? "border-primary/30 bg-primary/10 text-primary"
+                  : "border-border bg-muted/20 text-muted-foreground",
+            )}
+          >
+            <span
+              className={cn(
+                "flex size-5 shrink-0 items-center justify-center rounded-full border text-[10px]",
+                step.done
+                  ? "border-emerald-500/40 bg-emerald-500/15"
+                  : isCurrent
+                    ? "border-primary/40 bg-primary/15"
+                    : "border-border bg-background",
+              )}
+            >
+              {step.done ? (
+                <Check className="size-3" aria-hidden="true" />
+              ) : (
+                index + 1
+              )}
+            </span>
+            {step.label}
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
@@ -443,95 +648,123 @@ function ProcessingDetails({
   return (
     <div className="space-y-4">
       <div className="rounded-xl border border-border bg-card">
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border p-4">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-lg font-semibold">
-                {details.requisitionNumber}
-              </h2>
-              <FulfillmentStatusBadge status={details.fulfillmentStatus} />
+        <div className="space-y-4 border-b border-border p-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex min-w-0 items-start gap-3">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <PackageCheck className="size-5" aria-hidden="true" />
+              </span>
+              <div className="min-w-0 space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-lg font-semibold tracking-tight">
+                    {details.requisitionNumber}
+                  </h2>
+                  <FulfillmentStatusBadge status={details.fulfillmentStatus} />
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  Purpose: {details.purpose || "—"}
+                </p>
+              </div>
             </div>
-            <p className="text-sm text-muted-foreground">
-              {details.requestingDepartmentName ?? "Requesting department"}
-              {details.requestingDepartmentCode
-                ? ` (${details.requestingDepartmentCode})`
-                : ""}{" "}
-              · Requested by {details.requestedByEmployeeName ?? "—"}
-            </p>
-            <p className="text-sm text-muted-foreground">
-              Purpose: {details.purpose || "—"}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              Accepted by {details.acceptedByEmployeeName ?? "—"} on{" "}
-              {formatDateTime(details.acceptedAtUtc)} · Final approved{" "}
-              {formatDateTime(details.finalApprovedAtUtc)}
-            </p>
-            {details.isVerified && details.verifiedAtUtc && (
-              <p className="text-xs text-emerald-700 dark:text-emerald-400">
-                Verified on {formatDateTime(details.verifiedAtUtc)}
-              </p>
-            )}
+
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setDocumentKind("picking")}
+                className="h-9 gap-2 px-3"
+              >
+                <ClipboardList className="size-4" aria-hidden="true" />
+                Picking document
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setDocumentKind("packing")}
+                className="h-9 gap-2 px-3"
+              >
+                <FileText className="size-4" aria-hidden="true" />
+                Packing document
+              </Button>
+              {canPrepare && !isClosed && !isOnHold && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setIsHoldOpen(true)}
+                  className="h-9 gap-2 px-3"
+                >
+                  <Pause className="size-4" aria-hidden="true" />
+                  Hold
+                </Button>
+              )}
+              {canPrepare && isOnHold && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => resumeMutation.mutate()}
+                  disabled={resumeMutation.isPending}
+                  className="h-9 gap-2 px-3"
+                >
+                  <Play className="size-4" aria-hidden="true" />
+                  Resume
+                </Button>
+              )}
+            </div>
           </div>
 
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setDocumentKind("picking")}
-              className="h-9 px-3"
-            >
-              <ClipboardList className="size-4" aria-hidden="true" />
-              Picking document
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setDocumentKind("packing")}
-              className="h-9 px-3"
-            >
-              <FileText className="size-4" aria-hidden="true" />
-              Packing document
-            </Button>
-            {canPrepare && !isClosed && !isOnHold && (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setIsHoldOpen(true)}
-                className="h-9 px-3"
-              >
-                <Pause className="size-4" aria-hidden="true" />
-                Hold
-              </Button>
-            )}
-            {canPrepare && isOnHold && (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => resumeMutation.mutate()}
-                disabled={resumeMutation.isPending}
-                className="h-9 px-3"
-              >
-                <Play className="size-4" aria-hidden="true" />
-                Resume
-              </Button>
-            )}
-          </div>
+          <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <MetaTile
+              label="Requesting department"
+              value={`${details.requestingDepartmentName ?? "Requesting department"}${
+                details.requestingDepartmentCode
+                  ? ` (${details.requestingDepartmentCode})`
+                  : ""
+              }`}
+            />
+            <MetaTile
+              label="Requested by"
+              value={details.requestedByEmployeeName ?? "—"}
+            />
+            <MetaTile
+              label="Accepted"
+              value={`${details.acceptedByEmployeeName ?? "—"} · ${formatDateTime(
+                details.acceptedAtUtc,
+              )}`}
+            />
+            <MetaTile
+              label="Final approved"
+              value={formatDateTime(details.finalApprovedAtUtc)}
+            />
+          </dl>
+
+          {details.isVerified && details.verifiedAtUtc && (
+            <p className="flex items-center gap-1.5 text-sm font-medium text-emerald-700 dark:text-emerald-400">
+              <CheckCircle2 className="size-4" aria-hidden="true" />
+              Verified on {formatDateTime(details.verifiedAtUtc)}
+            </p>
+          )}
+
+          <WorkflowStepper details={details} />
         </div>
 
         {isOnHold && details.holdReason && (
-          <div className="border-b border-border bg-orange-500/10 p-3 text-sm text-orange-700 dark:text-orange-400">
-            On hold: {details.holdReason}
+          <div className="flex items-start gap-2 border-b border-border bg-orange-500/10 p-3 text-sm text-orange-700 dark:text-orange-400">
+            <CircleAlert
+              className="mt-0.5 size-4 shrink-0"
+              aria-hidden="true"
+            />
+            <span>On hold: {details.holdReason}</span>
           </div>
         )}
 
-        <div className="flex flex-wrap items-center gap-2 border-b border-border p-4">
+        <div className="flex flex-wrap items-center gap-2 border-b border-border bg-muted/20 p-4">
           {canPrepare && (
             <Button
               type="button"
               variant="outline"
               onClick={() => setIsPackageOpen(true)}
               disabled={isClosed || isOnHold || !hasRemainingToPack}
-              className="h-9 px-3"
+              className="h-9 gap-2 px-3"
             >
               <Package className="size-4" aria-hidden="true" />
               Create package
@@ -542,7 +775,7 @@ function ProcessingDetails({
             variant="outline"
             onClick={() => setIsVerifyOpen(true)}
             disabled={!canVerifyNow}
-            className="h-9 px-3"
+            className="h-9 gap-2 px-3"
           >
             <ShieldCheck className="size-4" aria-hidden="true" />
             Verify packed items
@@ -551,7 +784,7 @@ function ProcessingDetails({
             type="button"
             onClick={() => setIsIssueOpen(true)}
             disabled={!canIssueNow}
-            className="h-9 px-3"
+            className="h-9 gap-2 px-3"
           >
             <Send className="size-4" aria-hidden="true" />
             Issue inventory
@@ -576,29 +809,36 @@ function ProcessingDetails({
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-border text-xs uppercase text-muted-foreground">
+            <thead className="border-b border-border bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
               <tr>
-                <th className="px-4 py-3 font-medium">Item</th>
-                <th className="px-4 py-3 font-medium">Approved</th>
-                <th className="px-4 py-3 font-medium">Allocated</th>
-                <th className="px-4 py-3 font-medium">Prepared</th>
-                <th className="px-4 py-3 font-medium">Packed</th>
-                <th className="px-4 py-3 font-medium">Issued</th>
-                <th className="px-4 py-3 font-medium">Available</th>
-                <th className="px-4 py-3 font-medium">Warehouse / location</th>
-                <th className="px-4 py-3 text-right font-medium">Actions</th>
+                <th className="whitespace-nowrap px-4 py-3 font-medium">Item</th>
+                <th className="whitespace-nowrap px-4 py-3 font-medium">Approved</th>
+                <th className="whitespace-nowrap px-4 py-3 font-medium">Allocated</th>
+                <th className="whitespace-nowrap px-4 py-3 font-medium">Prepared</th>
+                <th className="whitespace-nowrap px-4 py-3 font-medium">Packed</th>
+                <th className="whitespace-nowrap px-4 py-3 font-medium">Issued</th>
+                <th className="whitespace-nowrap px-4 py-3 font-medium">Available</th>
+                <th className="whitespace-nowrap px-4 py-3 font-medium">Warehouse / location</th>
+                <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
               {details.items.map((item) => (
-                <tr key={item.fulfillmentItemId} className="align-top">
+                <tr key={item.fulfillmentItemId} className="align-top hover:bg-muted/30">
                   <td className="px-4 py-3">
-                    <p className="font-medium">
-                      {item.itemName ?? "Inventory item"}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {item.stockNumber ?? "—"} · {item.unitOfMeasure ?? "—"}
-                    </p>
+                    <div className="flex min-w-44 items-start gap-3">
+                      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+                        <Package className="size-4" aria-hidden="true" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="font-medium">
+                          {item.itemName ?? "Inventory item"}
+                        </p>
+                        <p className="mt-0.5 font-mono text-xs text-muted-foreground">
+                          {item.stockNumber ?? "—"} · {item.unitOfMeasure ?? "—"}
+                        </p>
+                      </div>
+                    </div>
                   </td>
                   <td className="px-4 py-3">
                     {formatQuantity(item.approvedQuantity)}

@@ -54,7 +54,10 @@ export default function AppRouter() {
 
         <Route element={<ProtectedRoute />}>
           <Route element={<PermissionRoute permission="requisitions.read" />}>
-            <Route path="requisitions/:requisitionId/slip" element={<RequisitionSlipPage />} />
+            <Route
+              path="requisitions/:requisitionId/slip"
+              element={<RequisitionSlipPage />}
+            />
           </Route>
           <Route element={<AppLayout />}>
             <Route index element={<DashboardPage />} />
@@ -204,55 +207,60 @@ export default function AppRouter() {
               />
             </Route>
 
+            <Route path="planning/fiscal-years" element={<FiscalYearsPage />} />
+            <Route path="planning/ppmps" element={<PpmpsPage />} />
             <Route
-              element={
-                <PermissionRoute permission="planning.fiscal-years.read" />
-              }
-            >
-              <Route path="planning/fiscal-years" element={<FiscalYearsPage />} />
-            </Route>
+              path="planning/ppmps/:ppmpId"
+              element={<PpmpDetailsPage />}
+            />
             <Route
-              element={<PermissionRoute permission="planning.ppmp.read" />}
-            >
-              <Route path="planning/ppmps" element={<PpmpsPage />} />
-              <Route
-                path="planning/ppmps/:ppmpId"
-                element={<PpmpDetailsPage />}
-              />
-            </Route>
-            <Route
-              element={
-                <PermissionRoute permission="planning.ppmp.utilization.read" />
-              }
-            >
-              <Route
-                path="planning/ppmps/:ppmpId/utilization"
-                element={<PpmpUtilizationPage />}
-              />
-            </Route>
+              path="planning/ppmps/:ppmpId/utilization"
+              element={<PpmpUtilizationPage />}
+            />
 
             <Route element={<PermissionRoute permission="requisitions.read" />}>
               <Route path="requisitions" element={<RequisitionsPage />} />
-              <Route path="requisitions/overview" element={<RequisitionOverviewPage />} />
-              <Route path="requisitions/tracking" element={<RequisitionTrackingPage />} />
-              <Route path="requisitions/tracking/:requisitionId" element={<RequisitionTrackingDetailsPage />} />
-              <Route path="requisitions/history" element={<RequisitionHistoryPage />} />
-              <Route path="requisitions/history/:requisitionId" element={<RequisitionHistoryPage />} />
-              <Route path="requisitions/:requisitionId" element={<RequisitionDetailsPage />} />
-            </Route>
-
-            <Route element={<PermissionRoute permission="approvals.workflows.read" />}>
-              <Route path="approvals/workflows" element={<ApprovalWorkflowsPage />} />
-            </Route>
-            <Route
-              element={<PermissionRoute permission="approvals.inbox.read" />}
-            >
-              <Route path="approvals/inbox" element={<ApprovalInboxPage />} />
               <Route
-                path="approvals/inbox/:requisitionId"
-                element={<ApprovalDetailsPage />}
+                path="requisitions/overview"
+                element={<RequisitionOverviewPage />}
+              />
+              <Route
+                path="requisitions/tracking"
+                element={<RequisitionTrackingPage />}
+              />
+              <Route
+                path="requisitions/tracking/:requisitionId"
+                element={<RequisitionTrackingDetailsPage />}
+              />
+              <Route
+                path="requisitions/history"
+                element={<RequisitionHistoryPage />}
+              />
+              <Route
+                path="requisitions/history/:requisitionId"
+                element={<RequisitionHistoryPage />}
+              />
+              <Route
+                path="requisitions/:requisitionId"
+                element={<RequisitionDetailsPage />}
               />
             </Route>
+
+            <Route
+              element={
+                <PermissionRoute permission="approvals.workflows.read" />
+              }
+            >
+              <Route
+                path="approvals/workflows"
+                element={<ApprovalWorkflowsPage />}
+              />
+            </Route>
+            <Route path="approvals/inbox" element={<ApprovalInboxPage />} />
+            <Route
+              path="approvals/inbox/:requisitionId"
+              element={<ApprovalDetailsPage />}
+            />
             <Route
               element={
                 <PermissionRoute permission={FULFILLMENT_PERMISSIONS.read} />
@@ -276,8 +284,15 @@ export default function AppRouter() {
                 element={<FulfillmentDetailsPage />}
               />
             </Route>
-            <Route element={<PermissionRoute permission={DELIVERY_PERMISSIONS.read} />}>
-              <Route path="fulfillment/dispatch" element={<DeliveryDispatchPage />} />
+            <Route
+              element={
+                <PermissionRoute permission={DELIVERY_PERMISSIONS.read} />
+              }
+            >
+              <Route
+                path="fulfillment/dispatch"
+                element={<DeliveryDispatchPage />}
+              />
             </Route>
             <Route path="deliveries" element={<PlaceholderPage />} />
             <Route path="reports" element={<PlaceholderPage />} />

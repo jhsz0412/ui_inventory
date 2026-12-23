@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { RequisitionAdvancedFilters } from "@/features/requisitions/components/RequisitionWorkspace";
+import { defaultRequisitionListFilters } from "@/features/requisitions/types/requisition-list";
 import type { RequisitionListFilters as Filters, RequisitionListOption } from "@/features/requisitions/types/requisition-list";
 
 const controlClassName = "mt-1 h-10 w-full rounded-lg border border-input bg-background px-3 text-sm";
@@ -12,6 +14,14 @@ export default function RequisitionListFilters({ filters, creators, fiscalYears,
   onClear: () => void;
 }) {
   const [draft, setDraft] = useState(filters);
+  const advancedCount = [
+    filters.fiscalYearId,
+    filters.creatorId,
+    filters.fromDate,
+    filters.toDate,
+    filters.sortBy !== defaultRequisitionListFilters.sortBy || !filters.descending,
+    filters.pageSize !== defaultRequisitionListFilters.pageSize,
+  ].filter(Boolean).length;
   function update(field: keyof Filters, value: string | number | boolean) {
     setDraft(previous => ({ ...previous, [field]: value }));
   }
@@ -21,7 +31,7 @@ export default function RequisitionListFilters({ filters, creators, fiscalYears,
   }}>
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <label className="text-sm sm:col-span-2">Search
-        <input className={controlClassName} value={draft.search} maxLength={200} onChange={event => update("search", event.target.value)} placeholder="Requisition number, purpose, creator or recipient" />
+        <input type="search" className={controlClassName} value={draft.search} maxLength={200} onChange={event => update("search", event.target.value)} placeholder="Requisition number, purpose, creator or recipient" />
       </label>
       <label className="text-sm">Status
         <select className={controlClassName} value={draft.status} onChange={event => update("status", event.target.value)}>
@@ -35,6 +45,8 @@ export default function RequisitionListFilters({ filters, creators, fiscalYears,
           <option value="InProgress">In progress</option><option value="Approved">Approved</option><option value="Rejected">Rejected</option>
         </select>
       </label>
+    </div>
+    <RequisitionAdvancedFilters count={advancedCount}>
       <label className="text-sm">Fiscal year
         <select className={controlClassName} value={draft.fiscalYearId} onChange={event => update("fiscalYearId", event.target.value)}>
           <option value="">All fiscal years</option>{fiscalYears.map(year => <option key={year.id} value={year.id}>{year.label}</option>)}
@@ -67,11 +79,10 @@ export default function RequisitionListFilters({ filters, creators, fiscalYears,
           {[10, 25, 50, 100].map(size => <option key={size} value={size}>{size}</option>)}
         </select>
       </label>
-    </div>
+    </RequisitionAdvancedFilters>
     <div className="flex flex-wrap items-center gap-3">
       <Button type="submit">Apply filters</Button>
       <Button type="button" variant="outline" onClick={onClear}>Clear filters</Button>
-      <p className="text-xs text-muted-foreground">Filters apply to your authorized department scope. Dates use UTC.</p>
     </div>
   </form>;
 }

@@ -52,8 +52,8 @@ describe("Department Requisitions", () => {
     expect(screen.getAllByText("Alice Requester").length).toBeGreaterThan(0);
     expect(screen.getByText("Recipient: Bob Receiver")).toBeTruthy();
     expect(screen.getByText("Laboratory")).toBeTruthy();
-    expect(screen.getByText("Issued 4 / 10; received 2")).toBeTruthy();
-    expect(screen.getByRole("columnheader", { name: "Approval" })).toBeTruthy();
+    expect(screen.getByText("Issued 4 / 10 · Received 2")).toBeTruthy();
+    expect(screen.getByText(/Approval: Not started/i)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /issue|dispatch|receive|prepare|resolve/i })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "View CS-26-12-001" }));
     expect(screen.getByRole("heading", { name: "Existing details page" })).toBeTruthy();
@@ -66,6 +66,7 @@ describe("Department Requisitions", () => {
     fireEvent.change(screen.getByLabelText("Search"), { target: { value: "  laboratory  " } });
     fireEvent.change(screen.getByLabelText("Status"), { target: { value: "Draft" } });
     fireEvent.change(screen.getByLabelText("Approval"), { target: { value: "NotStarted" } });
+    fireEvent.click(screen.getByText("Advanced filters"));
     fireEvent.change(screen.getByLabelText("Fiscal year"), { target: { value: "fy-1" } });
     fireEvent.change(screen.getByLabelText("Creator"), { target: { value: "colleague" } });
     fireEvent.change(screen.getByLabelText("From date (UTC)"), { target: { value: "2026-12-01" } });
@@ -105,14 +106,14 @@ describe("Department Requisitions", () => {
     state.isError = true; state.error = new Error("Network unavailable"); state.data = undefined;
     renderPage();
     expect(screen.getByRole("alert").textContent).toContain("Unable to load requisitions");
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(state.refetch).toHaveBeenCalledOnce();
   });
 
   it("shows an empty filtered state", () => {
     state.data = { ...state.data!, items: [], totalCount: 0 };
     renderPage();
-    expect(screen.getByText("No matching requisitions")).toBeTruthy();
+    expect(screen.getByText(/No matching requisitions/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Clear filters" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Create requisition" })).toBeNull();
   });

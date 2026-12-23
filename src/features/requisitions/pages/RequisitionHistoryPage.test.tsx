@@ -66,6 +66,7 @@ describe("Requisition History & Audit", () => {
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
     expect(state.filters?.page).toBe(2);
     fireEvent.change(screen.getByLabelText("Search requisition number"), { target: { value: " CS-26 " } });
+    fireEvent.click(screen.getByText("Advanced filters"));
     fireEvent.change(screen.getByLabelText("Creator"), { target: { value: "creator" } });
     fireEvent.change(screen.getByLabelText("Current requisition status"), { target: { value: "Approved" } });
     fireEvent.change(screen.getByLabelText("Action"), { target: { value: "ExceptionResolved" } });

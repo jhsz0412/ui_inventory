@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import RequisitionOverviewPage from "@/features/requisitions/pages/RequisitionOverviewPage";
 import type { RequisitionOverview } from "@/features/requisitions/api/requisition-overview-api";
@@ -11,7 +11,7 @@ const state = vi.hoisted(() => ({
 vi.mock("@/features/requisitions/hooks/use-requisition-overview", () => ({ useRequisitionOverview: () => state }));
 vi.mock("@/features/auth/hooks/use-permissions", () => ({ usePermissions: () => ({ hasPermission: () => true }) }));
 
-function renderPage() { return render(<MemoryRouter><RequisitionOverviewPage /></MemoryRouter>); }
+function renderPage() { return render(<MemoryRouter initialEntries={["/requisitions/overview"]}><RequisitionOverviewPage /></MemoryRouter>); }
 
 beforeEach(() => {
   state.isPending = false; state.isError = false; state.isFetching = false;
@@ -33,12 +33,15 @@ describe("Requisition Overview", () => {
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(state.refetch).toHaveBeenCalledOnce();
   });
-  it("shows an empty state without cross-page navigation links", () => {
+  it("keeps all workspace views available when there are no requisitions", () => {
     renderPage();
     expect(screen.getByText("No requisitions are available in your access scope.")).toBeTruthy();
-    expect(screen.queryByRole("link", { name: "History & Audit" })).toBeNull();
-    expect(screen.queryByRole("link", { name: "Requisition Tracking" })).toBeNull();
-    expect(screen.queryByRole("link", { name: "Department Requisitions" })).toBeNull();
+    const workspace = within(screen.getByRole("navigation", { name: "Requisitions workspace" }));
+    expect(workspace.getByRole("link", { name: "Overview" }).getAttribute("aria-current")).toBe("page");
+    expect(workspace.getByRole("link", { name: "Requisitions" }).getAttribute("href")).toBe("/requisitions");
+    expect(workspace.getByRole("link", { name: "Tracking" }).getAttribute("href")).toBe("/requisitions/tracking");
+    expect(workspace.getByRole("link", { name: "History" }).getAttribute("href")).toBe("/requisitions/history");
+    expect(workspace.getByRole("link", { name: "Requisitions" }).getAttribute("aria-current")).toBeNull();
   });
   it("renders server statistics, status and department detail links", () => {
     state.data = {

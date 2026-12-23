@@ -143,9 +143,6 @@ export default function ChangePasswordForm({
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" noValidate>
       <fieldset className="space-y-4">
-        <legend className="text-sm font-semibold text-foreground">
-          Change password
-        </legend>
         <p className="text-sm text-muted-foreground">
           Enter your current password and a new password to update your
           account.
@@ -167,9 +164,7 @@ export default function ChangePasswordForm({
               aria-required="true"
               aria-invalid={Boolean(errors.currentPassword)}
               aria-describedby={
-                errors.currentPassword
-                  ? `${idPrefix}-current-error`
-                  : `${idPrefix}-current-hint`
+                errors.currentPassword ? `${idPrefix}-current-error` : undefined
               }
               className="h-10 pr-10"
               placeholder="••••••••••••"
@@ -187,12 +182,6 @@ export default function ChangePasswordForm({
               )}
             </button>
           </div>
-          <p
-            id={`${idPrefix}-current-hint`}
-            className="text-xs text-muted-foreground"
-          >
-            ••••••••••••
-          </p>
           {errors.currentPassword && (
             <FieldError
               id={`${idPrefix}-current-error`}
@@ -267,9 +256,7 @@ export default function ChangePasswordForm({
               aria-required="true"
               aria-invalid={Boolean(errors.confirmPassword)}
               aria-describedby={
-                errors.confirmPassword
-                  ? `${idPrefix}-confirm-error`
-                  : `${idPrefix}-confirm-hint`
+                errors.confirmPassword ? `${idPrefix}-confirm-error` : undefined
               }
               className="h-10 pr-10"
               placeholder="••••••••••••"
@@ -287,9 +274,6 @@ export default function ChangePasswordForm({
               )}
             </button>
           </div>
-          <p id={`${idPrefix}-confirm-hint`} className="text-xs text-muted-foreground">
-            ••••••••••••
-          </p>
           {errors.confirmPassword && (
             <FieldError
               id={`${idPrefix}-confirm-error`}
