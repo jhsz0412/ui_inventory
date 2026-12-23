@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import {
   CircleAlert,
   ClipboardList,
@@ -16,6 +17,7 @@ import {
   FulfillmentOperationsPanel,
   RequestingDepartmentPanel,
 } from "@/features/dashboard/components/FulfillmentDashboardSection";
+import { InventoryInsightsSection } from "@/features/dashboard/components/DashboardCharts";
 import { usePermissions } from "@/features/auth/hooks/use-permissions";
 import { FULFILLMENT_PERMISSIONS } from "@/features/fulfillment/permissions";
 import { useFulfillmentDashboard } from "@/features/fulfillment/hooks/use-fulfillment";
@@ -66,6 +68,48 @@ function DashboardErrorState({
         Try again
       </Button>
     </section>
+  );
+}
+
+function DashboardHeader({
+  eyebrow,
+  title,
+  description,
+  actions,
+}: {
+  eyebrow: string;
+  title: string;
+  description?: string;
+  actions?: ReactNode;
+}) {
+  return (
+    <div className="mb-8 overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+      <div className="relative flex flex-col justify-between gap-5 p-6 sm:flex-row sm:items-end">
+        <div
+          className="pointer-events-none absolute -right-16 -top-24 size-64 rounded-full bg-primary/10 blur-3xl"
+          aria-hidden="true"
+        />
+        <div className="relative">
+          <p className="mb-2 text-xs font-semibold tracking-[0.18em] text-primary">
+            {eyebrow}
+          </p>
+          <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
+            {title}
+          </h2>
+          {description && (
+            <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
+              {description}
+            </p>
+          )}
+        </div>
+
+        {actions && (
+          <div className="relative flex flex-wrap items-center gap-2 self-start sm:self-auto">
+            {actions}
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -123,12 +167,7 @@ export default function DashboardPage() {
   if (dashboardQuery.isPending) {
     return (
       <>
-        <div className="mb-8">
-          <p className="mb-2 text-sm font-medium text-primary">OVERVIEW</p>
-          <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
-            Dashboard
-          </h2>
-        </div>
+        <DashboardHeader eyebrow="OVERVIEW" title="Dashboard" />
         <DashboardLoadingState />
       </>
     );
@@ -137,12 +176,7 @@ export default function DashboardPage() {
   if (dashboardQuery.isError || !dashboard) {
     return (
       <>
-        <div className="mb-8">
-          <p className="mb-2 text-sm font-medium text-primary">OVERVIEW</p>
-          <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
-            Dashboard
-          </h2>
-        </div>
+        <DashboardHeader eyebrow="OVERVIEW" title="Dashboard" />
         <DashboardErrorState
           message={getApiErrorMessage(
             dashboardQuery.error,
@@ -157,28 +191,24 @@ export default function DashboardPage() {
   if (dashboard.accessScope === "RequestingDepartment") {
     return (
       <>
-        <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-          <div>
-            <p className="mb-2 text-sm font-medium text-primary">
-              REQUESTING DEPARTMENT
-            </p>
-            <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
-              Department dashboard
-            </h2>
-            <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-              Read-only fulfillment progress for approved requisitions and
-              deliveries owned by your department. Operational delivery
-              workspaces are managed by the central processing department.
-            </p>
-          </div>
-          <DashboardRefreshButton
-            isFetching={dashboardQuery.isFetching}
-            onRefresh={refreshDashboard}
-          />
-        </div>
+        <DashboardHeader
+          eyebrow="REQUESTING DEPARTMENT"
+          title="Department dashboard"
+          description="Read-only fulfillment progress for approved requisitions and deliveries owned by your department. Operational delivery workspaces are managed by the central processing department."
+          actions={
+            <DashboardRefreshButton
+              isFetching={dashboardQuery.isFetching}
+              onRefresh={refreshDashboard}
+            />
+          }
+        />
 
         <div className="mb-6">
           <InventoryMetricsGrid inventory={dashboard.inventory} />
+        </div>
+
+        <div className="mb-8">
+          <InventoryInsightsSection inventory={dashboard.inventory} />
         </div>
 
         <div className="mb-6">
@@ -201,49 +231,48 @@ export default function DashboardPage() {
 
   return (
     <>
-      <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div>
-          <p className="mb-2 text-sm font-medium text-primary">
-            {isGlobal ? "OVERVIEW" : "OPERATIONS"}
-          </p>
-          <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
-            {isGlobal ? "Inventory dashboard" : "Processing dashboard"}
-          </h2>
-          <p className="mt-2 max-w-xl text-sm text-muted-foreground">
-            {isGlobal
-              ? "Monitor inventory, stock movements, and global fulfillment operations in one place."
-              : "Monitor approved requisitions and delivery operations managed by the processing department."}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-          {canExploreItems && (
-            <Link
-              to="/inventory/items"
-              className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-            >
-              <Package size={17} aria-hidden="true" />
-              Explore items
-            </Link>
-          )}
-          {canOpenQueue && (
-            <Link
-              to="/fulfillment"
-              className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-            >
-              <ClipboardList size={17} aria-hidden="true" />
-              Open fulfillment queue
-            </Link>
-          )}
-          <DashboardRefreshButton
-            isFetching={dashboardQuery.isFetching}
-            onRefresh={refreshDashboard}
-          />
-        </div>
-      </div>
+      <DashboardHeader
+        eyebrow={isGlobal ? "OVERVIEW" : "OPERATIONS"}
+        title={isGlobal ? "Inventory dashboard" : "Processing dashboard"}
+        description={
+          isGlobal
+            ? "Monitor inventory, stock movements, and global fulfillment operations in one place."
+            : "Monitor approved requisitions and delivery operations managed by the processing department."
+        }
+        actions={
+          <>
+            {canExploreItems && (
+              <Link
+                to="/inventory/items"
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+              >
+                <Package size={17} aria-hidden="true" />
+                Explore items
+              </Link>
+            )}
+            {canOpenQueue && (
+              <Link
+                to="/fulfillment"
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+              >
+                <ClipboardList size={17} aria-hidden="true" />
+                Open fulfillment queue
+              </Link>
+            )}
+            <DashboardRefreshButton
+              isFetching={dashboardQuery.isFetching}
+              onRefresh={refreshDashboard}
+            />
+          </>
+        }
+      />
 
       <div className="mb-6">
         <InventoryMetricsGrid inventory={dashboard.inventory} />
+      </div>
+
+      <div className="mb-8">
+        <InventoryInsightsSection inventory={dashboard.inventory} />
       </div>
 
       <div className="mb-8">

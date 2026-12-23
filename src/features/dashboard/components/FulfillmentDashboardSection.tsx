@@ -12,6 +12,10 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 
+import {
+  OperationsAnalyticsSection,
+  RequestingAnalyticsSection,
+} from "@/features/dashboard/components/DashboardCharts";
 import { usePermissions } from "@/features/auth/hooks/use-permissions";
 import { DELIVERY_PERMISSIONS } from "@/features/deliveries/permissions";
 import FulfillmentStatusBadge from "@/features/fulfillment/components/FulfillmentStatusBadge";
@@ -30,7 +34,7 @@ type StatCardProps = {
 
 function StatCard({ label, value, hint, icon: Icon }: StatCardProps) {
   return (
-    <article className="rounded-xl border border-border bg-card p-5 shadow-sm">
+    <article className="rounded-xl border border-border bg-card p-5 shadow-sm transition-shadow hover:shadow-md">
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm font-medium text-muted-foreground">{label}</p>
         <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
@@ -365,6 +369,8 @@ export function FulfillmentOperationsPanel({
 
       {operations ? (
         <>
+          <OperationsAnalyticsSection operations={operations} />
+
           <StatusGroup
             title="Requisitions"
             description="Requisition-level fulfillment status, shown once."
@@ -650,6 +656,8 @@ export function RequestingDepartmentPanel({
           </dl>
         </section>
       </div>
+
+      <RequestingAnalyticsSection requesting={requesting} />
 
       <section className="overflow-hidden rounded-xl border border-border bg-card">
         <div className="border-b border-border px-5 py-4">

@@ -299,6 +299,28 @@ describe("role-aware dashboard", () => {
     expect(
       screen.getByText("Issued progress and outstanding quantities"),
     ).toBeTruthy();
+
+    // Scoped inventory and department analytics charts.
+    expect(
+      screen.getByRole("heading", { name: "Inventory insights" }),
+    ).toBeTruthy();
+    expect(screen.getByText("Stock health")).toBeTruthy();
+    expect(screen.getByText("Stock movement volume")).toBeTruthy();
+    expect(
+      screen.getByRole("heading", {
+        name: "Department fulfillment analytics",
+      }),
+    ).toBeTruthy();
+    expect(screen.getByText("Requisition status mix")).toBeTruthy();
+    expect(screen.getByText("Item issuance status")).toBeTruthy();
+    expect(screen.getByText("Quantity fulfillment")).toBeTruthy();
+    expect(screen.getByText("Delivery progress")).toBeTruthy();
+    expect(screen.getByText("Healthy")).toBeTruthy();
+    expect(screen.getByText("Fully issued")).toBeTruthy();
+    expect(screen.getByText("Partially issued")).toBeTruthy();
+    expect(screen.getByText("Not issued")).toBeTruthy();
+    expect(screen.queryByText("Operations analytics")).toBeNull();
+    expect(screen.queryByText("Requisition pipeline")).toBeNull();
     expect(screen.getByText("Related receiving discrepancies")).toBeTruthy();
     expect(screen.getByText("Open shortage")).toBeTruthy();
     expect(screen.getAllByText("Partially received").length).toBeGreaterThan(0);
@@ -350,6 +372,15 @@ describe("role-aware dashboard", () => {
         name: "Processing department operations",
       }),
     ).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { name: "Operations analytics" }),
+    ).toBeTruthy();
+    expect(screen.getByText("Requisition pipeline")).toBeTruthy();
+    expect(screen.getByText("Item preparation")).toBeTruthy();
+    expect(screen.getByText("Delivery pipeline")).toBeTruthy();
+    expect(screen.getByText("Discrepancy status")).toBeTruthy();
+    expect(screen.getByText("Stock health")).toBeTruthy();
+    expect(screen.getByText("Stock movement volume")).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Requisitions" })).toBeTruthy();
     expect(
       screen.getByRole("heading", { name: "Fulfillment items" }),
@@ -445,6 +476,12 @@ describe("role-aware dashboard", () => {
     expect(
       screen.getByRole("heading", { name: "Global fulfillment operations" }),
     ).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { name: "Operations analytics" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { name: "Inventory insights" }),
+    ).toBeTruthy();
     expect(screen.getByText("Total items")).toBeTruthy();
     expect(screen.getByText("250")).toBeTruthy();
     expect(screen.getByText("Out-of-stock items")).toBeTruthy();
@@ -500,6 +537,56 @@ describe("role-aware dashboard", () => {
 
     const refreshing = screen.getByRole("button", { name: "Refreshing..." });
     expect((refreshing as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("renders safe empty states for charts when operational data is all zero", () => {
+    dashboardState.data = makeDashboard({
+      accessScope: "ProcessingDepartment",
+      departmentId: "processing-department",
+      inventory: makeInventory({
+        totalItems: 0,
+        totalStockBalances: 0,
+        lowStockItems: 0,
+        outOfStockItems: 0,
+        totalQuantityOnHand: 0,
+        recentStockMovements: [],
+        recentRequisitions: [],
+      }),
+      operations: makeOperations({
+        pendingAcceptance: 0,
+        inProgress: 0,
+        onHold: 0,
+        completedFulfillments: 0,
+        preparingDeliveries: 0,
+        readyForDispatchDeliveries: 0,
+        dispatchedDeliveries: 0,
+        itemsBeingPrepared: 0,
+        itemsAwaitingVerification: 0,
+        itemsReadyForIssuance: 0,
+        dispatchedAwaitingReceivingDeliveries: 0,
+        partiallyReceivedDeliveries: 0,
+        openDiscrepancies: 0,
+        underReviewDiscrepancies: 0,
+        resolvedDiscrepancies: 0,
+      }),
+    });
+
+    renderDashboard();
+
+    expect(screen.getByText("No inventory items to chart yet.")).toBeTruthy();
+    expect(
+      screen.getByText("No recent stock movements to chart yet."),
+    ).toBeTruthy();
+    expect(
+      screen.getByText("No requisitions in the pipeline yet."),
+    ).toBeTruthy();
+    expect(screen.getByText("No items in preparation yet.")).toBeTruthy();
+    expect(
+      screen.getByText("No deliveries in the pipeline yet."),
+    ).toBeTruthy();
+    expect(
+      screen.getByText("No receiving discrepancies recorded."),
+    ).toBeTruthy();
   });
 
   it("shows a safe error state without operational links when the dashboard fails", () => {
