@@ -129,6 +129,16 @@ describe("ApprovalInboxPage", () => {
     expect(screen.getByText("Requisition")).toBeTruthy();
     expect(screen.getByText("PPMP")).toBeTruthy();
     expect(screen.getByText("2 pending approvals")).toBeTruthy();
+
+    const requisitionCard = screen
+      .getByText("Requisitions")
+      .closest("article") as HTMLElement;
+    const ppmpCard = screen
+      .getByText("PPMPs")
+      .closest("article") as HTMLElement;
+
+    expect(within(requisitionCard).getByText("1")).toBeTruthy();
+    expect(within(ppmpCard).getByText("1")).toBeTruthy();
   });
 
   it("routes each approval to the correct details page", () => {
